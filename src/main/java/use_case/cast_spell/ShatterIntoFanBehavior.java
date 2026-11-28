@@ -13,6 +13,7 @@ public final class ShatterIntoFanBehavior implements ProjectileImpactBehavior {
      * Receives domain fan settings from application wiring.
      *
      * @param fan non-null fan geometry and shard definition
+     * @throws NullPointerException if fan is null
      */
     public ShatterIntoFanBehavior(ShardFan fan) {
         this.fan = Objects.requireNonNull(fan);

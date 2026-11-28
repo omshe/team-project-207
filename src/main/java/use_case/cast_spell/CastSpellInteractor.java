@@ -19,6 +19,10 @@ public final class CastSpellInteractor implements CastSpellInputBoundary {
     /**
      * Creates a launch use case with injected session access and spell definitions.
      *
+     * <p>This compatibility constructor gives every spell the same flight settings
+     * and uses its spell ID as its projectile type. Use per-spell definitions
+     * when a spell needs distinct flight settings or secondary projectile types.
+     *
      * @param dataAccess access to the shared player and projectile collection
      * @param presenter where launch results are sent
      * @param spells supported spell definitions indexed by their identifiers
@@ -59,6 +63,8 @@ public final class CastSpellInteractor implements CastSpellInputBoundary {
      * @param dataAccess shared player and projectile storage
      * @param presenter success/failure output boundary
      * @param definitions initial projectile definitions indexed by spell ID
+     * @throws NullPointerException if a collaborator, key or definition is null
+     * @throws IllegalArgumentException if a key differs from its definition's spell ID
      */
     public CastSpellInteractor(CastSpellDataAccessInterface dataAccess,
                                CastSpellOutputBoundary presenter,

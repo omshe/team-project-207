@@ -20,6 +20,9 @@ public final class Projectile {
     /**
      * Creates a projectile at the given top-left position.
      *
+     * <p>This compatibility constructor uses the spell ID as the projectile type.
+     * Use the definition-based constructor when those identities differ.
+     *
      * @param spell the spell represented by this projectile
      * @param positionX the initial left edge in world pixels
      * @param positionY the initial top edge in world pixels
@@ -46,6 +49,8 @@ public final class Projectile {
      * @param positionY initial top edge
      * @param velocityX finite horizontal pixels per tick, unchanged during flight
      * @param velocityY finite vertical pixels per tick, unchanged during flight
+     * @throws NullPointerException if definition is null
+     * @throws IllegalArgumentException if position or velocity is not finite
      */
     public Projectile(ProjectileDefinition definition, double positionX, double positionY,
                       double velocityX, double velocityY) {
@@ -95,17 +100,29 @@ public final class Projectile {
         return spell;
     }
 
-    /** Returns the domain projectile type, independently of spell identity. */
+    /**
+     * Returns the domain projectile type, independently of spell identity.
+     *
+     * @return the domain projectile type, independent of spell identity
+     */
     public String getProjectileTypeId() {
         return projectileTypeId;
     }
 
-    /** Returns the fixed horizontal velocity in pixels per tick. */
+    /**
+     * Returns the fixed horizontal velocity in pixels per tick.
+     *
+     * @return the fixed horizontal displacement in pixels per tick
+     */
     public double getVelocityX() {
         return velocityX;
     }
 
-    /** Returns the fixed vertical velocity in pixels per tick. */
+    /**
+     * Returns the fixed vertical velocity in pixels per tick.
+     *
+     * @return the fixed vertical displacement in pixels per tick
+     */
     public double getVelocityY() {
         return velocityY;
     }

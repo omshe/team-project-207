@@ -15,6 +15,9 @@ public final class ProjectileDisplayData {
     /**
      * Creates display values without choosing a sprite or animation frame.
      *
+     * <p>This compatibility constructor uses the spell ID as the projectile type.
+     * Use the explicit-type constructor when those identities differ.
+     *
      * @param spellId the spell identifier used to select its visuals
      * @param centerX horizontal hitbox center in world pixels
      * @param centerY vertical hitbox center in world pixels
@@ -50,7 +53,11 @@ public final class ProjectileDisplayData {
         this.angleRadians = angleRadians;
     }
 
-    /** Returns the domain projectile type used for renderer registration. */
+    /**
+     * Returns the domain projectile type used for renderer registration.
+     *
+     * @return the domain projectile type used to select its renderer
+     */
     public String getProjectileTypeId() {
         return projectileTypeId;
     }

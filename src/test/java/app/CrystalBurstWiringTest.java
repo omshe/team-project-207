@@ -10,8 +10,6 @@ import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Player;
 import entity.Projectile;
-import entity.ProjectileDefinition;
-import entity.ShardFan;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.cast_spell.CastSpellPresenter;
 import interface_adapter.cast_spell.CastSpellViewModel;
@@ -21,22 +19,19 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.List;
-import java.util.Map;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import use_case.cast_spell.CastSpellInteractor;
-import use_case.cast_spell.ShatterIntoFanBehavior;
-import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import view.CrystalCastInput;
-import view.CrystalSprite;
 import view.MouseCastInput;
 import view.ProjectileLayer;
 
 /** Connects both inputs to real storage, simulation, presentation and approved resources. */
 class CrystalBurstWiringTest {
-    private static final String ROOT = "/sprites/spells/crystal_burst/";
+    private final ProjectileConfiguration configuration = Main.createProjectileConfiguration(
+            new FireballSpell(), new CrystalBurstSpell());
 
     @Test
     void keyPressQueuesOneCastAndCoreImpactPublishesRenderableShards() throws Exception {
@@ -62,11 +57,7 @@ class CrystalBurstWiringTest {
         assertEquals(3, data.getProjectiles().size());
         assertEquals("Cast Crystal Burst.", model.getState().getStatusMessage());
         SwingUtilities.invokeAndWait(() -> {
-            ProjectileLayer layer = new ProjectileLayer(model, Map.of(
-                    "crystal_core", new CrystalSprite(ROOT + "crystal-core-flight.png",
-                            ROOT + "crystal-core-shatter.png"),
-                    "crystal_shard", new CrystalSprite(ROOT + "crystal-shard-flight.png",
-                            ROOT + "crystal-shard-impact.png")));
+            ProjectileLayer layer = new ProjectileLayer(model, configuration.getSprites());
             BufferedImage image = new BufferedImage(300, 220, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = image.createGraphics();
             try {
@@ -134,23 +125,13 @@ class CrystalBurstWiringTest {
                 model.getState().getStatusMessage());
     }
 
-    private static CastSpellController casting(InMemoryCastSpellDataAccessObject data,
-                                               CastSpellViewModel model) {
-        CrystalBurstSpell spell = new CrystalBurstSpell();
-        ProjectileDefinition core = new ProjectileDefinition(spell, "crystal_core", 8, 16, 16);
-        ProjectileDefinition shard = new ProjectileDefinition(spell, "crystal_shard", 10, 8, 8);
-        ProjectileDefinition fireball = new ProjectileDefinition(
-                new FireballSpell(), "fireball", 8, 24, 16);
+    private CastSpellController casting(InMemoryCastSpellDataAccessObject data,
+                                        CastSpellViewModel model) {
         CastSpellPresenter presenter = new CastSpellPresenter(model);
-        TerminalImpactBehavior terminal = new TerminalImpactBehavior();
         return new CastSpellController(
-                new CastSpellInteractor(data, presenter,
-                        Map.of("fireball", fireball, spell.getId(), core)),
-                new UpdateProjectilesInteractor(data, presenter, 300, 220, Map.of(
-                        "fireball", terminal,
-                        "crystal_core", new ShatterIntoFanBehavior(
-                                new ShardFan(shard, List.of(-25.0, 0.0, 25.0))),
-                        "crystal_shard", terminal)));
+                new CastSpellInteractor(data, presenter, configuration.getCastDefinitions()),
+                new UpdateProjectilesInteractor(data, presenter, 300, 220,
+                        configuration.getImpactBehaviors()));
     }
 
     private static KeyEvent keyPress(PointerSurface surface) {

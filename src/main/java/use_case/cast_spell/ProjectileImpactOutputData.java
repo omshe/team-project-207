@@ -12,6 +12,9 @@ public final class ProjectileImpactOutputData {
     /**
      * Creates an impact event for visual playback.
      *
+     * <p>This compatibility constructor uses the spell ID as the projectile type.
+     * Use the explicit-type constructor when those identities differ.
+     *
      * @param spellId the spell whose projectile hit an enemy
      * @param positionX the projectile centre's horizontal world coordinate at contact
      * @param positionY the projectile centre's vertical world coordinate at contact
@@ -36,7 +39,11 @@ public final class ProjectileImpactOutputData {
         this.positionY = positionY;
     }
 
-    /** Returns the domain projectile type used for renderer registration. */
+    /**
+     * Returns the domain projectile type used for renderer registration.
+     *
+     * @return the domain projectile type used to select its renderer
+     */
     public String getProjectileTypeId() {
         return projectileTypeId;
     }

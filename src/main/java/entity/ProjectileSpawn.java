@@ -18,6 +18,8 @@ public final class ProjectileSpawn {
      * @param centerY finite birth centre Y
      * @param velocityX finite fixed horizontal velocity
      * @param velocityY finite fixed vertical velocity
+     * @throws NullPointerException if definition is null
+     * @throws IllegalArgumentException if a position or velocity is not finite
      */
     public ProjectileSpawn(ProjectileDefinition definition, double centerX, double centerY,
                            double velocityX, double velocityY) {
@@ -32,7 +34,11 @@ public final class ProjectileSpawn {
         this.velocityY = velocityY;
     }
 
-    /** Returns a new independent projectile; the spawn description remains unchanged. */
+    /**
+     * Returns a new independent projectile; the spawn description remains unchanged.
+     *
+     * @return a new projectile at the stored centre with the stored fixed velocity
+     */
     public Projectile createProjectile() {
         return new Projectile(definition, centerX - definition.getWidth() / 2,
                 centerY - definition.getHeight() / 2, velocityX, velocityY);

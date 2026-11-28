@@ -35,27 +35,47 @@ public final class ProjectileDefinition {
         this.height = height;
     }
 
-    /** Returns the originating spell. */
+    /**
+     * Returns the originating spell.
+     *
+     * @return the originating spell shared by projectiles of this type
+     */
     public Spell getSpell() {
         return spell;
     }
 
-    /** Returns the domain projectile type. */
+    /**
+     * Returns the domain projectile type.
+     *
+     * @return the non-blank domain projectile type
+     */
     public String getProjectileTypeId() {
         return projectileTypeId;
     }
 
-    /** Returns the configured speed in pixels per tick. */
+    /**
+     * Returns the configured speed in pixels per tick.
+     *
+     * @return the positive, finite speed in pixels per tick
+     */
     public double getSpeed() {
         return speed;
     }
 
-    /** Returns the hitbox width. */
+    /**
+     * Returns the hitbox width.
+     *
+     * @return the positive, finite hitbox width in world pixels
+     */
     public double getWidth() {
         return width;
     }
 
-    /** Returns the hitbox height. */
+    /**
+     * Returns the hitbox height.
+     *
+     * @return the positive, finite hitbox height in world pixels
+     */
     public double getHeight() {
         return height;
     }

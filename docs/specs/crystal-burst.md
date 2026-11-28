@@ -51,7 +51,16 @@ Movement and F3 bindings, the controller and all public boundaries stay unchange
 - View: `CrystalCastInput` captures E/cursor/focus state without game rules. One reusable
   `CrystalSprite` renders both kinds through the existing `ProjectileSprite`
   interface. Fixed (50, 50) cell origins preserve alignment during rotation.
-- App: `Main` chooses and injects all concrete strategies, definitions and renderers.
+- App: `Main.createProjectileConfiguration` builds the production definitions, strategies
+  and renderers. `ProjectileConfiguration` copies the registries and validates every
+  registered type, including non-castable shards, before the game loop can start.
+  A missing strategy or sprite is reported as a startup configuration error.
+  Registry keys come from the definitions; tuning values have named constants.
+
+Startup validation covers the registered definitions, not arbitrary code inside a future
+strategy. The interactor retains its defensive missing-strategy exception for stored or
+dynamically requested unknown types; the input boundary documents this configuration error.
+Renderer validation stays in app, so the use case has no rendering dependency.
 
 The old Fireball casting constructor remains available to callers using shared settings. The
 new constructor accepts per-spell definitions. Ordinary projectile construction also remains
@@ -62,8 +71,7 @@ compatible with existing callers. New simulation callers inject the impact-strat
 Four PNG strips under `sprites/spells/crystal_burst/` each contain four transparent 100 by 100
 frames. Flight loops and impacts play once, at five simulation ticks per frame. Flight is drawn
 at 2x source scale and impacts at 3x, matching the approved preview. Decorative shatter fragments
-are visual only; the gameplay creates exactly three projectiles. The saved prompt is historical
-provenance and does not override the three-shard implementation.
+are visual only; the gameplay creates exactly three projectiles.
 
 ## Verification
 
@@ -74,7 +82,10 @@ Input tests cover E press/release cycles, repeat suppression, pointer capture, n
 pointer failure, unrelated keys and focus loss/return. Wiring tests exercise simultaneous
 left-click Fireball and E-key Crystal Burst through the real shared queue and storage, check
 that E uses its captured cursor aim, and preserve coincident-aim failure output. The Crystal
-wiring test also exercises simulation, presentation and rendering of the approved sprites.
+wiring test uses the same configuration factory as Main and exercises simulation,
+presentation and rendering of the approved sprites. Configuration tests reject missing
+core or shard strategies and sprites before any game tick, and check defensive copies.
+Existing compatibility-constructor tests remain; those constructors are intentionally kept.
 
 Run `mvn -q -Djava.awt.headless=true test`, the AGENTS dependency checks, and
 `mvn checkstyle:check`. Checkstyle warnings are reported without failing Maven in this repository,

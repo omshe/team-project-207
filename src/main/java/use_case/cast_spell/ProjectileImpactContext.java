@@ -14,6 +14,7 @@ public final class ProjectileImpactContext {
      * @param centerY finite collision centre Y
      * @param velocityX finite horizontal incoming velocity
      * @param velocityY finite vertical incoming velocity
+     * @throws IllegalArgumentException if a centre coordinate or velocity is not finite
      */
     public ProjectileImpactContext(double centerX, double centerY,
                                    double velocityX, double velocityY) {
@@ -27,22 +28,38 @@ public final class ProjectileImpactContext {
         this.velocityY = velocityY;
     }
 
-    /** Returns the collision centre X. */
+    /**
+     * Returns the collision centre X.
+     *
+     * @return the finite horizontal collision centre in world pixels
+     */
     public double getCenterX() {
         return centerX;
     }
 
-    /** Returns the collision centre Y. */
+    /**
+     * Returns the collision centre Y.
+     *
+     * @return the finite vertical collision centre in world pixels
+     */
     public double getCenterY() {
         return centerY;
     }
 
-    /** Returns the fixed incoming horizontal velocity. */
+    /**
+     * Returns the fixed incoming horizontal velocity.
+     *
+     * @return the fixed horizontal incoming displacement in pixels per tick
+     */
     public double getVelocityX() {
         return velocityX;
     }
 
-    /** Returns the fixed incoming vertical velocity. */
+    /**
+     * Returns the fixed incoming vertical velocity.
+     *
+     * @return the fixed vertical incoming displacement in pixels per tick
+     */
     public double getVelocityY() {
         return velocityY;
     }

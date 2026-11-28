@@ -456,8 +456,13 @@ original snapshot. Newborns are displayed immediately and first move on the next
 
 The presenter propagates both IDs and actual velocity into immutable display values.
 `ProjectileLayer` selects a registered `ProjectileSprite` by type. `CrystalSprite` renders both
-approved Obsidian Lance strips with fixed frame origins. `Main` wires definitions and strategies;
-no entity imports a use case or graphics class. See [the feature spec](docs/specs/crystal-burst.md)
+approved Obsidian Lance strips with fixed frame origins. `Main.createProjectileConfiguration`
+builds the production registrations; `ProjectileConfiguration` validates that all registered
+types, including shards, have impact behaviors and sprites before the loop starts. Registry
+keys come from definitions and tuning values use named constants. The integration tests
+use that same factory. Missing registrations produce a startup error; the simulation keeps
+a documented defensive exception for unknown runtime types. Legacy constructors remain
+available. No entity imports a use case or graphics class. See [the feature spec](docs/specs/crystal-burst.md)
 and [the diagrams](docs/diagrams/crystal-burst.puml).
 
 Left click keeps the existing Fireball control. A fresh E press casts Crystal Burst toward

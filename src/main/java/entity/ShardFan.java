@@ -14,6 +14,9 @@ public final class ShardFan {
      *
      * @param shard definition of every secondary projectile
      * @param anglesDegrees non-empty finite offsets from the incoming direction
+     * @throws NullPointerException if shard, the angle list or an angle is null
+     * @throws IllegalArgumentException if the angle list is empty or an angle
+     *                                  is not finite within [-180, 180]
      */
     public ShardFan(ProjectileDefinition shard, List<Double> anglesDegrees) {
         this.shard = Objects.requireNonNull(shard);
@@ -34,12 +37,15 @@ public final class ShardFan {
     /**
      * Calculates fixed velocities at the collision centre, with equal configured speeds.
      *
+     * <p>The incoming horizontal and vertical components must not both be zero.
+     *
      * @param centerX finite collision centre X
      * @param centerY finite collision centre Y
-     * @param incomingX finite nonzero incoming velocity component pair
-     * @param incomingY finite nonzero incoming velocity component pair
+     * @param incomingX finite incoming horizontal velocity
+     * @param incomingY finite incoming vertical velocity
      * @return immutable finite spawns, independent of targets or later movement
-     * @throws IllegalArgumentException if the incoming direction is not representable
+     * @throws IllegalArgumentException if a centre coordinate is not finite, or the
+     *                                  incoming direction is zero or not representable
      */
     public List<ProjectileSpawn> createSpawns(double centerX, double centerY,
                                                double incomingX, double incomingY) {

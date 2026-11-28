@@ -11,6 +11,8 @@ public final class CrystalSprite implements ProjectileSprite {
     private static final int FRAME_SIZE = 100;
     private static final int FRAME_COUNT = 4;
     private static final int TICKS_PER_FRAME = 5;
+    private static final double FLIGHT_SCALE = 2;
+    private static final double IMPACT_SCALE = 3;
     private final SpriteSheet flight;
     private final SpriteSheet impact;
 
@@ -19,6 +21,8 @@ public final class CrystalSprite implements ProjectileSprite {
      *
      * @param flightResource absolute resource path of the flight strip
      * @param impactResource absolute resource path of the impact strip
+     * @throws NullPointerException if a resource path is null
+     * @throws IllegalStateException if a strip is missing, unreadable or invalid
      */
     public CrystalSprite(String flightResource, String impactResource) {
         this(new SpriteSheet(flightResource, FRAME_SIZE, FRAME_SIZE),
@@ -30,6 +34,7 @@ public final class CrystalSprite implements ProjectileSprite {
      *
      * @param flight non-null four-frame flight sheet
      * @param impact non-null four-frame impact sheet
+     * @throws NullPointerException if either sheet is null
      * @throws IllegalStateException if either sheet has a different frame count
      */
     public CrystalSprite(SpriteSheet flight, SpriteSheet impact) {
@@ -46,14 +51,14 @@ public final class CrystalSprite implements ProjectileSprite {
                            long animationTick) {
         long frame = animationTick / TICKS_PER_FRAME;
         draw(graphics, flight, frame, projectile.getCenterX(), projectile.getCenterY(),
-                projectile.getAngleRadians(), 2);
+                projectile.getAngleRadians(), FLIGHT_SCALE);
     }
 
     /** {@inheritDoc} */
     @Override
     public void drawImpact(Graphics2D graphics, ProjectileImpactDisplayData event, int frameIndex) {
         Objects.checkIndex(frameIndex, FRAME_COUNT);
-        draw(graphics, impact, frameIndex, event.getCenterX(), event.getCenterY(), 0, 3);
+        draw(graphics, impact, frameIndex, event.getCenterX(), event.getCenterY(), 0, IMPACT_SCALE);
     }
 
     /** {@inheritDoc} */

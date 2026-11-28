@@ -16,6 +16,9 @@ public final class ProjectileOutputData {
     /**
      * Creates a projectile snapshot.
      *
+     * <p>This compatibility constructor uses the spell ID as the projectile type.
+     * Use the explicit-type constructor when those identities differ.
+     *
      * @param spellId the spell identifier
      * @param positionX the left edge in world pixels
      * @param positionY the top edge in world pixels
@@ -56,7 +59,11 @@ public final class ProjectileOutputData {
         this.velocityY = velocityY;
     }
 
-    /** Returns the domain projectile type used for renderer registration. */
+    /**
+     * Returns the domain projectile type used for renderer registration.
+     *
+     * @return the domain projectile type used to select its renderer
+     */
     public String getProjectileTypeId() {
         return projectileTypeId;
     }

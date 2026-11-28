@@ -13,6 +13,9 @@ public final class ProjectileImpactDisplayData {
      * Creates one visual event. Separate instances represent separate impacts,
      * even when their spell identifiers and positions match.
      *
+     * <p>This compatibility constructor uses the spell ID as the projectile type.
+     * Use the explicit-type constructor when those identities differ.
+     *
      * @param spellId the impacting spell's identifier
      * @param centerX horizontal impact center in world pixels
      * @param centerY vertical impact center in world pixels
@@ -37,7 +40,11 @@ public final class ProjectileImpactDisplayData {
         this.centerY = centerY;
     }
 
-    /** Returns the domain projectile type used for renderer registration. */
+    /**
+     * Returns the domain projectile type used for renderer registration.
+     *
+     * @return the domain projectile type used to select its renderer
+     */
     public String getProjectileTypeId() {
         return projectileTypeId;
     }

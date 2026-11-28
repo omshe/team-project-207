@@ -27,7 +27,16 @@ package use_case.cast_spell {
   UpdateProjectilesInteractor --> UpdateProjectilesDataAccessInterface
   UpdateProjectilesInteractor --> UpdateProjectilesOutputBoundary
 }
+package app {
+  class Main
+  class ProjectileConfiguration
+  Main --> ProjectileConfiguration : build and validate before starting loop
+  ProjectileConfiguration --> ProjectileDefinition
+  ProjectileConfiguration --> ProjectileImpactBehavior
+  ProjectileConfiguration --> ProjectileSprite
+}
 package view {
+  interface ProjectileSprite
   class MouseCastInput
   class CrystalCastInput
 }
