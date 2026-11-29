@@ -10,12 +10,21 @@ public final class DrawingCaptureOutputData {
         INTERRUPTED_ON_RELEASE, INVALID, POINT_LIMIT, UNAVAILABLE, DELIVERY_FAILED
     }
 
+    private final long sessionId;
+    private final long submissionId;
     private final boolean penDown;
     private final Result result;
     private final List<DrawingSubmission.Stroke> strokes;
 
     DrawingCaptureOutputData(Result result, List<DrawingSubmission.Stroke> strokes,
                              boolean penDown) {
+        this(result, strokes, penDown, 0, 0);
+    }
+
+    DrawingCaptureOutputData(Result result, List<DrawingSubmission.Stroke> strokes,
+                             boolean penDown, long sessionId, long submissionId) {
+        this.sessionId = sessionId;
+        this.submissionId = submissionId;
         this.penDown = penDown;
         this.result = result;
         this.strokes = List.copyOf(strokes);
@@ -46,5 +55,23 @@ public final class DrawingCaptureOutputData {
      */
     public List<DrawingSubmission.Stroke> strokes() {
         return strokes;
+    }
+
+    /**
+     * Identifies the capture session for a submission notification.
+     *
+     * @return identifier or zero for other outcomes
+     */
+    public long sessionId() {
+        return sessionId;
+    }
+
+    /**
+     * Identifies the admitted drawing for a submission notification.
+     *
+     * @return identifier or zero for other outcomes
+     */
+    public long submissionId() {
+        return submissionId;
     }
 }

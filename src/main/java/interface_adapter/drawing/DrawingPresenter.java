@@ -14,6 +14,9 @@ import use_case.prepare_spell.DrawingSubmission.Stroke;
 public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
     private final DrawingViewModel model;
     private final LongSupplier clock;
+    private long sessionId;
+    private long visibleId;
+    private boolean closed;
 
     /**
      * Connects capture presentation to view storage.
@@ -29,6 +32,7 @@ public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
 
     @Override
     public void present(DrawingCaptureOutputData output) {
+        visibleId = output.submissionId();
         final long now = clock.getAsLong();
         switch (output.result()) {
             case ARMED:
@@ -37,6 +41,7 @@ public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
                         output.penDown()));
                 break;
             case SUBMITTED:
+                sessionId = output.sessionId();
                 model.setState(new State(List.of(), paths(output.strokes()),
                         "Drawing submitted", now, now, false));
                 break;
@@ -48,6 +53,7 @@ public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
 
     @Override
     public void presentFailure(DrawingCaptureOutputData output) {
+        visibleId = 0;
         final String message;
         switch (output.result()) {
             case CANCELLED:
@@ -73,6 +79,23 @@ public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
                 break;
         }
         model.setState(new State(List.of(), List.of(), message, 0, clock.getAsLong(), false));
+    }
+
+    /** Invalidates results still in flight when this game window closes. */
+    public void closeSession() {
+        closed = true;
+    }
+
+    boolean ownsSession(long id) {
+        return !closed && sessionId == id;
+    }
+
+    void recognitionFeedback(long id, String message) {
+        if (id == visibleId) {
+            final State state = model.state();
+            model.setState(new State(state.live(), state.fading(), message, state.fadeStarted(),
+                    clock.getAsLong(), state.penDown()));
+        }
     }
 
     private static List<Path> paths(List<Stroke> strokes) {

@@ -125,7 +125,8 @@ public final class DrawingCaptureInteractor implements DrawingCaptureInputBounda
                 sessionId, ++nextId, finished.closed, input.viewport, finished.bounds());
         if (submissions.offer(submission)) {
             visibleSubmission = submission.id();
-            show(Result.SUBMITTED, submission.strokes());
+            output.present(new DrawingCaptureOutputData(Result.SUBMITTED, submission.strokes(),
+                    false, sessionId, visibleSubmission));
         } else {
             fail(Result.UNAVAILABLE);
         }

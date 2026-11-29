@@ -1,11 +1,13 @@
 package app;
 
 import data_access.InMemoryDrawingDataAccessObject;
+import data_access.recognition.OnnxSpellRecognizer;
 import interface_adapter.drawing.DrawingController;
 import interface_adapter.drawing.DrawingController.Surface;
 import interface_adapter.drawing.DrawingImageHandoffAdapter;
 import interface_adapter.drawing.DrawingPresenter;
 import interface_adapter.drawing.DrawingViewModel;
+import interface_adapter.drawing.RecognitionPresenter;
 import java.awt.GraphicsConfiguration;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
@@ -19,11 +21,14 @@ import java.awt.geom.AffineTransform;
 import java.beans.PropertyChangeListener;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import use_case.prepare_spell.CapturedDrawing;
 import use_case.prepare_spell.DrawingCaptureInteractor;
 import use_case.prepare_spell.DrawingSubmission;
+import use_case.prepare_spell.RecognitionInteractor;
 import view.CleanDrawingRasterizer;
 import view.DrawingInput;
 import view.DrawingLayer;
@@ -39,9 +44,10 @@ final class DrawingFeature {
     private final InMemoryDrawingDataAccessObject queue = new InMemoryDrawingDataAccessObject();
     private final DrawingImageHandoffAdapter image =
             new DrawingImageHandoffAdapter(new CleanDrawingRasterizer());
+    private final DrawingPresenter presenter = new DrawingPresenter(model, () -> System.nanoTime());
+    private final Runnable releaseWorker;
     private final DrawingController controller = new DrawingController(
-            new DrawingCaptureInteractor(new DrawingPresenter(model, () -> System.nanoTime()),
-                    queue));
+            new DrawingCaptureInteractor(presenter, queue));
     private final DrawingInput input;
     private final Timer preview;
     private final CapturedDrawing.Consumer consumer;
@@ -91,8 +97,14 @@ final class DrawingFeature {
     private volatile boolean closed;
 
     DrawingFeature(GamePanel panel, CapturedDrawing.Consumer consumer) {
+        this(panel, ignored -> consumer, () -> {});
+    }
+
+    private DrawingFeature(GamePanel panel,
+            Function<DrawingPresenter, CapturedDrawing.Consumer> factory, Runnable releaseWorker) {
+        this.releaseWorker = releaseWorker;
         this.panel = Objects.requireNonNull(panel);
-        this.consumer = Objects.requireNonNull(consumer);
+        this.consumer = Objects.requireNonNull(factory.apply(presenter));
         input = new DrawingInput(controller, () -> displayedSurface());
         preview = new Timer(PREVIEW_INTERVAL_MILLIS, event -> refresh());
         worker = new Thread(() -> deliver(), "drawing-delivery");
@@ -111,13 +123,19 @@ final class DrawingFeature {
         worker.start();
     }
 
-    static Optional<DrawingFeature> installForCurrentMode(GamePanel panel,
-            MouseListener developmentInput, CapturedDrawing.Consumer consumer) {
+    static Optional<DrawingFeature> installRecognition(GamePanel panel,
+            MouseListener developmentInput, Set<String> spells,
+            RecognitionPresenter.CastQueue casts) {
         if (Boolean.getBoolean("spellbook.developmentCasting")) {
             panel.addMouseListener(developmentInput);
             return Optional.empty();
         }
-        return Optional.of(new DrawingFeature(panel, consumer));
+        final OnnxSpellRecognizer recognizer = new OnnxSpellRecognizer();
+        final DrawingFeature feature = new DrawingFeature(panel,
+                display -> new RecognitionInteractor(recognizer, spells,
+                        new RecognitionPresenter(display, SwingUtilities::invokeLater, casts)),
+                recognizer::close);
+        return Optional.of(feature);
     }
 
     void watchWindow(Window gameWindow) {
@@ -131,6 +149,7 @@ final class DrawingFeature {
             return;
         }
         closed = true;
+        presenter.closeSession();
         preview.stop();
         queue.close();
         worker.interrupt();
@@ -182,6 +201,8 @@ final class DrawingFeature {
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+        } finally {
+            releaseWorker.run();
         }
     }
 

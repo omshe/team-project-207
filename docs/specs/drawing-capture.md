@@ -60,7 +60,7 @@ at the recorded logical surface size. It uses black 0, white 255, round caps and
 a 3-logical-pixel pen, a 4× binary raster and a 4 × 4 average rounded to the nearest integer.
 The image uses original paths only, including separations and any enclosed holes. Glow, cursor,
 UI and scenery never enter this raster. This feature retains it with the original immutable
-vectors and aim. The default consumer holds the latest result in memory.
+vectors and aim. The recognition worker consumes the completed payload in FIFO order.
 
 **`vector-64-v1`** is the separate recognition contract. Generate it directly from the retained
 vectors using one all-stroke box. The model uses a 50-pixel geometric span on the longer axis
@@ -70,7 +70,27 @@ with grayscale samples divided by 255.0. Avoid resizing the source image into th
 Preserve pen-up gaps, rotation, aspect ratio and the original gesture. Recognition owns
 degenerate and tiny-gesture rejection, Java parity against the exported model's vector,
 tensor, logit and decision fixtures, and selection of the identified spell. A recognition
-rejection yields no cast. Recognition and casting wiring belong to their own work.
+rejection yields no cast.
+
+The pre-fit input policy requires at least 6 logical pixels in the longer dimension and
+6 pixels of traced length across strokes, excluding pen-up travel. This gameplay guard
+is independent of the frozen CNN thresholds.
+
+The single drawing worker lazily loads one local CPU session using the bundled model and
+compact recognition-config.json containing the exported labels and frozen thresholds. It verifies resource SHA-256 digests and releases per-inference
+native resources after each prediction. The worker closes its session on exit.
+`RecognitionInteractor` compares an accepted ID with the casting registry.
+`RecognitionPresenter` delivers the decision on Swing's thread. A registered ID queues one
+cast for the game loop, an unavailable ID produces named feedback, and rejection prompts a
+redraw. Model failure shows a retry message. Closing a session discards pending results;
+starting a newer gesture suppresses obsolete drawing feedback while still allowing earlier
+accepted casts from the same active session.
+
+The Java CPU dependency is ONNX Runtime 1.20.0; the export reference used Python 1.20.1.
+Public-fixture tests compare 18 exact raster hashes, all loop measurements (absolute tolerance
+1e-7), logits (relative 1e-4 plus absolute 1e-5), labels and decisions. These are compatibility
+tests. The exported model's known Whirlwind rejection rate remains a gameplay limitation.
+Model attribution accompanies the resources under `recognition/ATTRIBUTION.txt`.
 
 ## Threads and walkthrough
 
