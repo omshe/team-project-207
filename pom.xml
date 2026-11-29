@@ -17,6 +17,11 @@
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.10.1</version>
+        </dependency>
         <!-- JUnit 5 (Jupiter), the same version as the CSC207 course notes POM. -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

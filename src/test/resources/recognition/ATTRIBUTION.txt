@@ -1,0 +1,30 @@
+Quick, Draw! data attribution
+
+Data: The Quick, Draw! Dataset, made available by Google Creative Lab, drawn by
+Quick, Draw! game participants. Nine official simplified vector categories:
+zigzag, star, tornado, mushroom, snowflake, circle, line, diamond and square.
+Dataset documentation: https://github.com/googlecreativelab/quickdraw-dataset
+Official files: https://storage.googleapis.com/quickdraw_dataset/full/simplified/CLASS.ndjson
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Original license notice: https://github.com/googlecreativelab/quickdraw-dataset/blob/master/LICENSE
+
+Changes by the SpellBook project: class-compatibility screening, bounded visual
+audit, exact-geometry duplicate grouping, deterministic selection and splitting,
+normalization and antialiased rasterization. Square examples are rotated and
+vertically stretched as explicitly derived Crystal Burst supplementation.
+Training augmentation rotates/scales/translates images and varies line width;
+Fireball also receives controlled oval stretching. These are modifications of
+human source drawings, not additional independent human drawings.
+
+Retain this credit and linked license with prepared datasets, exported model
+packages and the distributed game. No endorsement by Google or contributors
+is implied. Source URLs and SHA-256 hashes are in the data provenance manifest.
+No optional $P/MMG or removed-spell datasets enter this prepared package.
+
+Player samples are separately permissioned private project material. They are
+not relicensed under CC BY 4.0. Contributors permitted project training/testing
+and distributing the resulting classifier; permission to publish raw drawings
+was not granted. Do not publish the private prepared ZIP or development folder.
+Only the eventual model and appropriate non-private metadata/notices belong in
+the game's distribution.
