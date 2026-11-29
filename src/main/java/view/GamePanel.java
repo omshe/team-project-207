@@ -17,6 +17,7 @@ public class GamePanel extends JPanel {
     private final MapLayer mapLayer;
     private final EnemyWaveLayer enemyWaveLayer;
     private final ProjectileLayer projectileLayer;
+    private DrawingLayer drawingLayer;
     private final PropertyChangeListener mapListener = event -> repaint();
 
     /**
@@ -47,6 +48,16 @@ public class GamePanel extends JPanel {
         setFocusable(true);
     }
 
+    /**
+     * Installs or removes the optional surface ink layer on Swing's event thread.
+     *
+     * @param layer drawing renderer, or null to remove it
+     */
+    public void setDrawingLayer(DrawingLayer layer) {
+        drawingLayer = layer;
+        repaint();
+    }
+
     @Override
     public void addNotify() {
         super.addNotify();
@@ -72,6 +83,9 @@ public class GamePanel extends JPanel {
         enemyWaveLayer.paint(g2);
         playerSprite.draw(g2, state);
         projectileLayer.paint(g2, getHeight());
+        if (drawingLayer != null) {
+            drawingLayer.paint(g2, getHeight());
+        }
         mapLayer.drawError(g2, getWidth());
     }
 }

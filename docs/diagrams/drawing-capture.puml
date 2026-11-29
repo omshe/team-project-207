@@ -1,0 +1,95 @@
+@startuml
+title Prepare a Spell — drawing capture dependencies
+skinparam packageStyle rectangle
+package app {
+  class DrawingFeature
+}
+package view {
+  class DrawingInput
+  class DrawingLayer
+  class CleanDrawingRasterizer
+}
+package interface_adapter.drawing {
+  class DrawingController
+  class DrawingPresenter
+  class DrawingViewModel
+  class DrawingImageHandoffAdapter
+  interface Rasterizer
+}
+package use_case.prepare_spell {
+  interface DrawingCaptureInputBoundary
+  interface DrawingCaptureOutputBoundary
+  interface DrawingSubmissionDataAccessInterface
+  class DrawingCaptureInteractor
+  class DrawingSubmission
+  class CapturedDrawing
+}
+package data_access {
+  class InMemoryDrawingDataAccessObject
+}
+DrawingFeature ..> DrawingInput
+DrawingFeature ..> DrawingLayer
+DrawingFeature ..> CleanDrawingRasterizer
+DrawingFeature ..> DrawingImageHandoffAdapter
+DrawingFeature ..> InMemoryDrawingDataAccessObject
+DrawingInput --> DrawingController
+DrawingLayer --> DrawingViewModel
+DrawingController --> DrawingCaptureInputBoundary
+DrawingCaptureInteractor ..|> DrawingCaptureInputBoundary
+DrawingCaptureInteractor --> DrawingCaptureOutputBoundary
+DrawingCaptureInteractor --> DrawingSubmissionDataAccessInterface
+DrawingCaptureInteractor ..> DrawingSubmission
+DrawingPresenter ..|> DrawingCaptureOutputBoundary
+DrawingPresenter --> DrawingViewModel
+InMemoryDrawingDataAccessObject ..|> DrawingSubmissionDataAccessInterface
+CleanDrawingRasterizer ..|> Rasterizer
+DrawingImageHandoffAdapter --> Rasterizer
+DrawingImageHandoffAdapter ..> CapturedDrawing
+CapturedDrawing --> DrawingSubmission
+@enduml
+
+@startuml
+title Prepare a Spell — input, preview and delivery
+actor Player
+participant DrawingInput as Input
+participant DrawingController as Controller
+participant DrawingCaptureInteractor as Capture
+participant DrawingPresenter as Presenter
+participant DrawingViewModel as Model
+participant DrawingLayer as Ink
+queue "In-memory FIFO" as FIFO
+participant "Delivery worker" as Worker
+participant DrawingImageHandoffAdapter as Raster
+participant "Injected consumer" as Consumer
+
+Player -> Input: Hold Left Shift
+Input -> Controller: Arm
+Controller -> Capture: Execute
+loop One or more separate strokes
+  Player -> Input: Primary down, drag, up
+  Input -> Controller: Logical samples and timestamps
+  Controller -> Capture: Execute each event
+  Capture -> Presenter: Coalesced immutable preview
+  Presenter -> Model: Update
+  Ink -> Model: Read during Swing paint
+end
+alt Capture interrupted or cancelled
+  Input -> Controller: Interrupt or cancel
+  Controller -> Capture: Execute
+  Capture -> Presenter: Clear and prompt rearm
+else Player releases Left Shift
+  Player -> Input: Release Left Shift
+  Input -> Controller: Submit with displayed viewport
+  Controller -> Capture: Execute
+  Capture -> FIFO: Offer frozen paths and world aim
+  alt Admitted
+    Capture -> Presenter: Submission feedback and frozen fade
+    Worker -> FIFO: Take oldest entry
+    Worker -> Raster: Prepare clean source image from original paths
+    Raster --> Worker: Completed drawing
+    Worker -> Consumer: Deliver drawing from worker thread
+  else Refused
+    Capture -> Presenter: Clear and show retry feedback
+  end
+end
+@enduml
