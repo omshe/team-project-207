@@ -3,6 +3,8 @@
 | File(s) | Source |
 | --- | --- |
 | `enemy/slime/slime-idle.png`, `enemy/slime/slime-walk.png`, `enemy/slime/slime-death.png` | *Tiny RPG Character Asset Pack v1.03b – Full 20 Characters*, `Characters(100x100)/Slime/Slime/Slime-Idle.png`, `Slime-Walk.png` and `Slime-Death.png`, copied unchanged and renamed to lowercase. |
+| `enemy/orc/armored-orc-idle.png`, `-walk.png`, `-attack.png`, `-death.png` | The same pack's `Characters(100x100)/Armored Orc/Armored Orc/Armored Orc-Idle.png`, `-Walk.png`, `-Attack01.png` (the axe swing) and `-Death.png`, copied unchanged and renamed to lowercase. |
+| `enemy/skeleton-archer/skeleton-archer-idle.png`, `-walk.png`, `-attack.png`, `-death.png`, `enemy/skeleton-archer/arrow.png` | The same pack's `Characters(100x100)/Skeleton Archer/Skeleton Archer/Skeleton Archer-Idle.png`, `-Walk.png`, `-Attack.png`, `-Death.png` and `Skeleton Archer/Arrow(projectile)/Arrow03(32x32).png`, copied unchanged and renamed to lowercase. |
 | `wizard/Wizard-*.png` | The same pack's Wizard character sheets (Idle, Walk, Attack01, Attack02, Hurt, DEATH). The game uses Idle and Walk so far. |
 
 Licence: the asset pack was purchased by Jordan Lin for the team, and its art is used under
@@ -13,4 +15,8 @@ for Idle and Walk, four for Death; wizard: six for Idle, eight for Walk). The wi
 row 59; the game lines those up with the player's box. The
 slime itself only fills about 28 x 17 px near the bottom middle of each frame; the rest is
 transparent padding. The game measures that visible area when it loads the sheets and scales
-it to the enemy's hitbox.
+it to the enemy's hitbox. The armored orc's idle and walk frames fill about 25 x 21 px (six
+idle, eight walk, seven attack, four death frames); its 50 x 42 hitbox is exactly 2x. The
+skeleton archer's fill about 21 x 23 px (six idle, eight walk, nine attack, four death); its
+42 x 46 hitbox is exactly 2x. The arrow is a single 32 x 32 frame pointing right (visible part
+20 x 7 px), drawn at 1.5x and rotated to its flight direction.

@@ -18,6 +18,9 @@ public class PlayerSprite {
     private final int frameSize;
     private final int scale;
     private final double bodyCenterX;
+    /** Animations whose art puts the body somewhere else in the frame than the usual centre. */
+    private final Map<PlayerAnimation, Double> bodyCenterOverrides =
+            new EnumMap<>(PlayerAnimation.class);
     private final int feetY;
 
     /**
@@ -61,7 +64,25 @@ public class PlayerSprite {
                 new SpriteAnimation("/sprites/wizard/Wizard-Idle.png", 100, 10));
         animations.put(PlayerAnimation.WALK,
                 new SpriteAnimation("/sprites/wizard/Wizard-Walk.png", 100, 6));
-        return new PlayerSprite(animations, 100, scale, 51.5, 60);
+        // Four hurt frames at 3 ticks each: one pass, red flash included, per 12-tick knockback.
+        animations.put(PlayerAnimation.HURT,
+                new SpriteAnimation("/sprites/wizard/Wizard-Hurt.png", 100, 3));
+        PlayerSprite wizard = new PlayerSprite(animations, 100, scale, 51.5, 60);
+        // The hurt frames draw the body one sheet pixel further left (x 42..58, not 43..59).
+        wizard.setBodyCenterX(PlayerAnimation.HURT, 50.5);
+        return wizard;
+    }
+
+    /**
+     * Sets where the body's centre is in one animation's frames, for art that is not drawn at
+     * the usual place. Without this, switching to that animation would make the player jump
+     * sideways.
+     *
+     * @param animation   the animation whose frames differ
+     * @param centerX     x of the body centre inside those frames, in sheet pixels
+     */
+    public void setBodyCenterX(PlayerAnimation animation, double centerX) {
+        bodyCenterOverrides.put(animation, centerX);
     }
 
     /**
@@ -92,16 +113,17 @@ public class PlayerSprite {
     public void draw(Graphics2D g2, PlayerAnimation animation, int tick, double centerX,
                      int feetBottom, boolean facingLeft) {
         BufferedImage frame = animations.get(animation).frameAt(tick);
+        double bodyX = bodyCenterOverrides.getOrDefault(animation, bodyCenterX);
         int size = frameSize * scale;
         int top = feetBottom - feetY * scale;
 
         if (facingLeft) {
             // Mirror the frame by drawing it with its left and right edges swapped.
-            int left = (int) Math.round(centerX - (frameSize - bodyCenterX) * scale);
+            int left = (int) Math.round(centerX - (frameSize - bodyX) * scale);
             g2.drawImage(frame, left + size, top, left, top + size,
                     0, 0, frameSize, frameSize, null);
         } else {
-            int left = (int) Math.round(centerX - bodyCenterX * scale);
+            int left = (int) Math.round(centerX - bodyX * scale);
             g2.drawImage(frame, left, top, left + size, top + size,
                     0, 0, frameSize, frameSize, null);
         }

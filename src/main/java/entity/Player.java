@@ -1,19 +1,40 @@
 package entity;
 
 /**
- * The player character. Holds only data and rules (position, size, speed, facing).
+ * The player character. Holds only data and rules (position, size, speed, facing, health).
  * Knows nothing about Swing, threads or the screen.
+ *
+ * <p><b>Health.</b> The player starts with its maximum health. {@link #takeDamage(int)} lowers
+ * it, never below 0, and {@link #heal(int)} restores it, never above the maximum. At 0 the
+ * player is defeated: {@link #isAlive()} turns false for good, and a defeated player no longer
+ * moves, takes damage or heals.
+ *
+ * <p><b>Knockback.</b> {@link #knockBack(double, double, double, int)} pushes the player a set
+ * distance over a set number of ticks. While the push lasts the player is <em>stunned</em>:
+ * each {@link #move(int, int)} call slides it one equal part of the push and ignores the
+ * requested direction, then control returns.
  */
 public class Player {
+    /** Health used by the constructor that does not take one: the game's starting health. */
+    public static final int DEFAULT_MAX_HEALTH = 10;
+
     private double positionX;
     private double positionY;
     private final int size;
     private final double speed;
     private boolean facingLeft;
     private boolean moving;
+    private final int maxHealth;
+    private int health;
+    /** Distance the knockback still moves the player each tick, in pixels. */
+    private double knockbackStepX;
+    private double knockbackStepY;
+    /** Ticks of knockback left; while above 0 the player is stunned. */
+    private int knockbackTicksLeft;
 
     /**
-     * Creates a player that starts facing right and not moving.
+     * Creates a player with {@link #DEFAULT_MAX_HEALTH} health that starts facing right and not
+     * moving.
      *
      * @param x     starting x position (top-left corner, in pixels)
      * @param y     starting y position (top-left corner, in pixels)
@@ -21,20 +42,51 @@ public class Player {
      * @param speed distance moved per tick, in pixels
      */
     public Player(double x, double y, int size, double speed) {
+        this(x, y, size, speed, DEFAULT_MAX_HEALTH);
+    }
+
+    /**
+     * Creates a player at full health that starts facing right and not moving.
+     *
+     * @param x         starting x position (top-left corner, in pixels)
+     * @param y         starting y position (top-left corner, in pixels)
+     * @param size      width and height of the player box, in pixels
+     * @param speed     distance moved per tick, in pixels
+     * @param maxHealth starting and largest health; must be at least 1
+     * @throws IllegalArgumentException if {@code maxHealth} is below 1
+     */
+    public Player(double x, double y, int size, double speed, int maxHealth) {
+        if (maxHealth < 1) {
+            throw new IllegalArgumentException("Player health must be at least 1, got "
+                    + maxHealth);
+        }
         this.positionX = x;
         this.positionY = y;
         this.size = size;
         this.speed = speed;
+        this.maxHealth = maxHealth;
+        this.health = maxHealth;
     }
 
     /**
      * Moves the player one tick in the given direction.
      * dx and dy are -1, 0 or 1. Diagonal movement is normalized so it is not faster.
      * Moving sideways turns the player to face that way; moving straight up or down keeps the old
-     * facing.
+     * facing. A defeated player does not move. A stunned player ignores the direction and slides
+     * one tick of its knockback instead (see {@link #knockBack(double, double, double, int)}).
+     *
+     * @param dx horizontal direction: -1 (left), 0 or 1 (right)
+     * @param dy vertical direction: -1 (up), 0 or 1 (down)
      */
     public void move(int dx, int dy) {
-        moving = dx != 0 || dy != 0;
+        if (isAlive() && isStunned()) {
+            moving = false;
+            positionX += knockbackStepX;
+            positionY += knockbackStepY;
+            knockbackTicksLeft = knockbackTicksLeft - 1;
+            return;
+        }
+        moving = isAlive() && (dx != 0 || dy != 0);
         if (!moving) {
             return;
         }
@@ -65,6 +117,120 @@ public class Player {
 
     public int getSize() {
         return size;
+    }
+
+    /**
+     * Lowers the player's health by the given amount, never below 0. A defeated player ignores
+     * further damage.
+     *
+     * @param amount how much health to remove; must not be negative
+     * @throws IllegalArgumentException if {@code amount} is negative
+     */
+    public void takeDamage(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Damage must not be negative, got " + amount);
+        }
+        health = Math.max(0, health - amount);
+        if (health == 0) {
+            moving = false;
+        }
+    }
+
+    /**
+     * Starts pushing the player away from a hit. The push replaces any knockback still going on,
+     * and does nothing to a defeated player or when the distance or duration is 0.
+     *
+     * <p>The push points along ({@code awayX}, {@code awayY}); only the direction of that vector
+     * matters. If it has no length (the attacker is exactly on the player), the player is pushed
+     * backwards, away from the way it faces.
+     *
+     * @param awayX    horizontal part of the push direction
+     * @param awayY    vertical part of the push direction
+     * @param distance how far the push moves the player in total, in pixels; must be finite and
+     *                 not negative
+     * @param ticks    over how many ticks the push is spread, and so how long the player is
+     *                 stunned; must not be negative
+     * @throws IllegalArgumentException if a direction part is not finite, the distance is not
+     *     finite or negative, or the tick count is negative
+     */
+    public void knockBack(double awayX, double awayY, double distance, int ticks) {
+        if (!Double.isFinite(awayX) || !Double.isFinite(awayY) || !Double.isFinite(distance)
+                || distance < 0 || ticks < 0) {
+            throw new IllegalArgumentException("Knockback must be finite and not negative");
+        }
+        if (!isAlive() || distance == 0 || ticks == 0) {
+            return;
+        }
+        double length = Math.hypot(awayX, awayY);
+        double directionX = awayX / length;
+        double directionY = awayY / length;
+        if (length == 0) {
+            // Pushed from straight in front: slide backwards.
+            directionX = 1;
+            if (!facingLeft) {
+                directionX = -1;
+            }
+            directionY = 0;
+        }
+        knockbackStepX = directionX * distance / ticks;
+        knockbackStepY = directionY * distance / ticks;
+        knockbackTicksLeft = ticks;
+    }
+
+    /**
+     * Returns whether a knockback is still pushing the player, so it cannot be steered.
+     *
+     * @return {@code true} while knockback ticks remain
+     */
+    public boolean isStunned() {
+        return knockbackTicksLeft > 0;
+    }
+
+    /**
+     * Restores health, never above the maximum. A defeated player cannot be healed.
+     *
+     * @param amount how much health to restore; must not be negative
+     * @return how much health was actually restored: {@code amount}, or less when that would
+     *     pass the maximum, or 0 for a defeated player
+     * @throws IllegalArgumentException if {@code amount} is negative
+     */
+    public int heal(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Healing must not be negative, got " + amount);
+        }
+        if (!isAlive()) {
+            return 0;
+        }
+        int restored = Math.min(amount, maxHealth - health);
+        health = health + restored;
+        return restored;
+    }
+
+    /**
+     * Returns whether the player still has health left.
+     *
+     * @return {@code false} once health has reached 0; it never becomes {@code true} again
+     */
+    public boolean isAlive() {
+        return health > 0;
+    }
+
+    /**
+     * Returns the player's current health.
+     *
+     * @return between 0 and {@link #getMaxHealth()}
+     */
+    public int getHealth() {
+        return health;
+    }
+
+    /**
+     * Returns the health the player started with.
+     *
+     * @return the largest health the player can have, at least 1
+     */
+    public int getMaxHealth() {
+        return maxHealth;
     }
 
     /** True if the player last turned left; players start facing right. */

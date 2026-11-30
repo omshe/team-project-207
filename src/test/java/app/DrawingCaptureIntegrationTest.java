@@ -23,10 +23,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import use_case.prepare_spell.CapturedDrawing;
+import view.ArrowSprite;
+import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.GamePanel;
 import view.MapLayer;
 import view.MapRenderer;
+import view.PlayerHealthHud;
 import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.SlimeSprite;
@@ -85,11 +88,13 @@ class DrawingCaptureIntegrationTest {
 
     static GamePanel panel() {
         final GameViewModel game = new GameViewModel(
-                new GameState(4, 4, 16, PlayerAnimation.IDLE, false, 0));
+                new GameState(4, 4, 16, PlayerAnimation.IDLE, false, 0, 10, 10));
         final MapLayer map = new MapLayer(new MapViewModel(), new MapRenderer(path -> null));
         final GamePanel panel = new GamePanel(game, PlayerSprite.wizard(), map,
-                new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite()),
-                new ProjectileLayer(new CastSpellViewModel(), Map.of()), 96, 72);
+                new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
+                        new EnemyHealthBar(), new ArrowSprite()),
+                new ProjectileLayer(new CastSpellViewModel(), Map.of()), new PlayerHealthHud(),
+                96, 72);
         panel.setSize(96, 72);
         return panel;
     }
