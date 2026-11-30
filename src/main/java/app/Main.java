@@ -45,10 +45,12 @@ import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.ArrowShot;
 import use_case.generate_mob_waves.ContactBehavior;
 import use_case.generate_mob_waves.EnemyKind;
+import use_case.generate_mob_waves.FirstAvailableSpawnPositionStrategy;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.Knockback;
 import use_case.generate_mob_waves.MobOdds;
 import use_case.generate_mob_waves.MobWaveSettings;
+import use_case.generate_mob_waves.NearPlayerSpawnPositionStrategy;
 import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.RangedBehavior;
 import use_case.generate_mob_waves.ReachSwingBehavior;
@@ -157,8 +159,13 @@ public class Main {
     private static final double ORC_START_CHANCE = 0.25;
     private static final double ORC_CAP_CHANCE = 0.40;
     private static final double CHANCE_GROWTH_PER_WAVE = 0.02;
+    // Waves spawn just off-screen: 1 to 5 tiles past the edge of the view centred on the player,
+    // so they arrive quickly wherever the player is in the dungeon.
+    private static final double SPAWN_OFFSCREEN_MARGIN = TILE_SIZE;
+    private static final double SPAWN_OFFSCREEN_BAND = 4 * TILE_SIZE;
+    // Fallback for maps that fit on one screen (nothing is off-screen): random spots 16 to 80 px
+    // in from the world's edge, at least 192 px (6 tiles) from the player.
     private static final double SPAWN_EDGE_MARGIN = 16;
-    // Random spawns land 16 to 80 px in from an edge, at least 192 px (6 tiles) from the player.
     private static final double SPAWN_BAND_DEPTH = 64;
     private static final double SPAWN_MIN_PLAYER_DISTANCE = 192;
     private static final int SPAWN_CANDIDATES = 200;
@@ -369,8 +376,12 @@ public class Main {
                                                     WaveRoster roster) {
         GenerateMobWavesInteractor generateMobWaves = new GenerateMobWavesInteractor(
                 session, new EnemyWavePresenter(viewModel),
-                new RandomEdgeSpawnPositionStrategy(spawnRandom, SPAWN_EDGE_MARGIN,
-                        SPAWN_BAND_DEPTH, SPAWN_MIN_PLAYER_DISTANCE, SPAWN_CANDIDATES),
+                new FirstAvailableSpawnPositionStrategy(
+                        new NearPlayerSpawnPositionStrategy(spawnRandom, SCREEN_WIDTH,
+                                SCREEN_HEIGHT, SPAWN_OFFSCREEN_MARGIN, SPAWN_OFFSCREEN_BAND,
+                                SPAWN_CANDIDATES),
+                        new RandomEdgeSpawnPositionStrategy(spawnRandom, SPAWN_EDGE_MARGIN,
+                                SPAWN_BAND_DEPTH, SPAWN_MIN_PLAYER_DISTANCE, SPAWN_CANDIDATES)),
                 new MobWaveSettings(ENEMIES_PER_WAVE, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
                         ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE,
                         HEAL_PER_WAVE),

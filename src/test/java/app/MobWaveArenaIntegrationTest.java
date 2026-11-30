@@ -235,6 +235,28 @@ class MobWaveArenaIntegrationTest {
     }
 
     @Test
+    void dungeonWavesSpawnJustOffScreenAroundThePlayer() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load("dungeon1.txt");
+        for (int seed = 0; seed < 10; seed++) {
+            InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt", dungeon);
+            EnemyWaveController controller = Main.createWaveController(session, dungeon,
+                    new EnemyWaveViewModel(), 0, new Random(seed),
+                    Main.createWaveRoster(new Random(seed)));
+            controller.tick(false, false, false, true);
+            Player start = session.getPlayer();
+            Hitbox view = new Hitbox(start.getX() + 24 - 480, start.getY() + 24 - 320, 960, 640);
+            for (Enemy enemy : session.getEnemyWave().getActiveEnemies()) {
+                double gap = enemy.getHitbox().separationFrom(view);
+                // Out of view, but no more than five tiles past its edge.
+                assertTrue(gap >= TILE_SIZE - 1e-6, "seed " + seed + " spawned on screen");
+                assertTrue(gap <= 5 * TILE_SIZE + 1e-6, "seed " + seed + " spawned far away");
+                assertTrue(session.isWalkable(enemy.getHitbox()));
+            }
+        }
+    }
+
+    @Test
     void randomOutskirtsWavesUpToTheCapSpawnApartOnLandForManySeeds() {
         for (long seed = 0; seed < 25; seed++) {
             player = new Player(456, 296, 48, 4);
