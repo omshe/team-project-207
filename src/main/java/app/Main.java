@@ -23,6 +23,11 @@ import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
+import interface_adapter.main_menu.MainMenuController;
+import interface_adapter.main_menu.QuitGamePresenter;
+import interface_adapter.main_menu.StartRunPresenter;
+import interface_adapter.screen.Screen;
+import interface_adapter.screen.ScreenViewModel;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -39,6 +44,8 @@ import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
 import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
 import use_case.prepare_spell.CapturedDrawing;
+import use_case.quit_game.QuitGameInteractor;
+import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
 import view.CrystalCastInput;
 import view.CrystalSprite;
@@ -48,11 +55,13 @@ import view.GamePanel;
 import view.GameWindow;
 import view.HitboxOverlayKey;
 import view.KeyboardInput;
+import view.MainMenuPanel;
 import view.MapLayer;
 import view.MouseCastInput;
 import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.ProjectileSprite;
+import view.ScreenDeck;
 import view.SlimeSprite;
 
 /** Assembles the game, prepares its map, and starts it on Swing's event thread. */
@@ -63,6 +72,8 @@ public class Main {
     private static final double PLAYER_SPEED = 4;
     private static final int TILE_SIZE = 32;
     private static final String STARTING_MAP = "level1.txt";
+    // The main menu shows the same wizard twice as large as in the arena.
+    private static final int MENU_WIZARD_SCALE = 6;
 
     // Mob waves (tunable MVP defaults). The 56 x 34 hitbox matches the slime art at exactly
     // 2x scale, which keeps the pixel art crisp. Speed is half the player's, so they can outrun it.
@@ -164,7 +175,7 @@ public class Main {
             GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
             return;
         }
-        CastSpellController castSpellController = new CastSpellController(
+        final CastSpellController castSpellController = new CastSpellController(
                 new CastSpellInteractor(castDataAccess, castSpellPresenter,
                         projectiles.getCastDefinitions()),
                 new UpdateProjectilesInteractor(castDataAccess, castSpellPresenter,
@@ -179,7 +190,17 @@ public class Main {
                 projectileLayer, SCREEN_WIDTH, SCREEN_HEIGHT);
         panel.addKeyListener(keyboard);
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
-        GameWindow window = new GameWindow(panel);
+
+        // Screens: the window opens on the main menu; Play shows the arena, Exit closes it.
+        ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
+        MainMenuController menuController = new MainMenuController(
+                new StartRunInteractor(new StartRunPresenter(screens)),
+                new QuitGameInteractor(new QuitGamePresenter(screens)));
+        ScreenDeck deck = new ScreenDeck(screens);
+        deck.addScreen(Screen.MAIN_MENU, new MainMenuPanel(menuController,
+                PlayerSprite.wizard(MENU_WIZARD_SCALE), SCREEN_WIDTH, SCREEN_HEIGHT));
+        deck.addScreen(Screen.GAME, panel);
+        GameWindow window = new GameWindow(deck);
         // Retain the latest complete handoff in memory for development and future integration.
         AtomicReference<CapturedDrawing> latestDrawing = new AtomicReference<>();
         DrawingFeature.installForCurrentMode(panel,
@@ -192,9 +213,16 @@ public class Main {
                     panel.addFocusListener(crystalInput);
                 });
         window.setVisible(true);
-        panel.requestFocusInWindow();
+        deck.showActiveScreen();
 
-        new GameLoop(controller, enemyWaveController, castSpellController, keyboard, panel).start();
+        // The game only runs once a run has started, so nothing moves behind the menu.
+        GameLoop loop = new GameLoop(controller, enemyWaveController, castSpellController,
+                keyboard, panel);
+        screens.addPropertyChangeListener(ScreenViewModel.ACTIVE_SCREEN, event -> {
+            if (screens.getActiveScreen() == Screen.GAME) {
+                loop.start();
+            }
+        });
     }
 
     /**
