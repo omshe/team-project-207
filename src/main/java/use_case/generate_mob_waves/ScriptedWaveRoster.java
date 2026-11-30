@@ -13,8 +13,9 @@ import java.util.Random;
  *   <li><b>Wave 1:</b> only slimes.</li>
  *   <li><b>Wave 2:</b> slimes, except one archer.</li>
  *   <li><b>Wave 3:</b> one orc, one archer, and slimes for the rest.</li>
- *   <li><b>Wave 4 on:</b> each mob is, independently, an archer with the archer chance, an orc
- *       with the orc chance, and otherwise a slime.</li>
+ *   <li><b>Wave 4 on:</b> each mob makes one roll, independently: an archer with the archer
+ *       chance, an orc with the orc chance, and otherwise a slime. Both chances can rise every
+ *       wave up to their caps ({@link MobOdds}), so later waves hold more archers and orcs.</li>
  * </ul>
  * If a scripted wave is too small to hold its special mobs, the archer is placed before the orc.
  * Slimes come first in spawn order, so the special mobs are placed last.
@@ -23,15 +24,18 @@ import java.util.Random;
  * waves every run.
  */
 public final class ScriptedWaveRoster implements WaveRoster {
+    /** The first wave made by random rolls instead of the script. */
+    private static final int FIRST_RANDOM_WAVE = 4;
+
     private final EnemyKind slime;
     private final EnemyKind archer;
     private final EnemyKind orc;
     private final Random random;
-    private final double archerChance;
-    private final double orcChance;
+    private final MobOdds archerOdds;
+    private final MobOdds orcOdds;
 
     /**
-     * Creates the roster.
+     * Creates a roster whose chances from wave 4 on never change.
      *
      * @param slime        the basic mob
      * @param archer       the ranged mob
@@ -45,20 +49,39 @@ public final class ScriptedWaveRoster implements WaveRoster {
      */
     public ScriptedWaveRoster(EnemyKind slime, EnemyKind archer, EnemyKind orc, Random random,
                               double archerChance, double orcChance) {
+        this(slime, archer, orc, random, MobOdds.fixed(archerChance), MobOdds.fixed(orcChance));
+    }
+
+    /**
+     * Creates a roster whose archer and orc chances rise every wave from wave 4 on.
+     *
+     * @param slime      the basic mob
+     * @param archer     the ranged mob
+     * @param orc        the brute
+     * @param random     where the randomness for wave 4 on comes from
+     * @param archerOdds how likely a mob is to be an archer, wave by wave
+     * @param orcOdds    how likely a mob is to be an orc, wave by wave; the two caps together must
+     *                   be at most 1, so the chances never add up to more than 1
+     * @throws NullPointerException     if a kind, the random source or the odds are null
+     * @throws IllegalArgumentException if the caps add up to more than 1, or two kinds share a
+     *     type
+     */
+    public ScriptedWaveRoster(EnemyKind slime, EnemyKind archer, EnemyKind orc, Random random,
+                              MobOdds archerOdds, MobOdds orcOdds) {
         this.slime = Objects.requireNonNull(slime);
         this.archer = Objects.requireNonNull(archer);
         this.orc = Objects.requireNonNull(orc);
         this.random = Objects.requireNonNull(random);
-        if (archerChance < 0 || orcChance < 0 || archerChance + orcChance > 1) {
-            throw new IllegalArgumentException("Chances must be between 0 and 1 in total");
+        this.archerOdds = Objects.requireNonNull(archerOdds);
+        this.orcOdds = Objects.requireNonNull(orcOdds);
+        if (archerOdds.getCap() + orcOdds.getCap() > 1) {
+            throw new IllegalArgumentException("The archer and orc caps must add up to at most 1");
         }
         if (slime.getTypeId().equals(archer.getTypeId())
                 || slime.getTypeId().equals(orc.getTypeId())
                 || archer.getTypeId().equals(orc.getTypeId())) {
             throw new IllegalArgumentException("The three kinds need different type IDs");
         }
-        this.archerChance = archerChance;
-        this.orcChance = orcChance;
     }
 
     @Override
@@ -73,8 +96,11 @@ public final class ScriptedWaveRoster implements WaveRoster {
             return scripted(enemyCount, 1, 1);
         }
         List<EnemyKind> kinds = new ArrayList<>();
+        int wavesAfterScript = waveNumber - FIRST_RANDOM_WAVE;
+        double archerChance = archerOdds.chanceAt(wavesAfterScript);
+        double orcChance = orcOdds.chanceAt(wavesAfterScript);
         for (int index = 0; index < enemyCount; index++) {
-            kinds.add(randomKind());
+            kinds.add(randomKind(archerChance, orcChance));
         }
         return kinds;
     }
@@ -103,7 +129,7 @@ public final class ScriptedWaveRoster implements WaveRoster {
     }
 
     /** One draw: archer below the archer chance, orc in the next band, slime otherwise. */
-    private EnemyKind randomKind() {
+    private EnemyKind randomKind(double archerChance, double orcChance) {
         double roll = random.nextDouble();
         if (roll < archerChance) {
             return archer;

@@ -37,6 +37,7 @@ import use_case.generate_mob_waves.ContactBehavior;
 import use_case.generate_mob_waves.EnemyKind;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.Knockback;
+import use_case.generate_mob_waves.MobOdds;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.RangedBehavior;
@@ -126,8 +127,13 @@ public class Main {
     private static final double ARROW_SPEED = 5;
     private static final double ARROW_SIZE = 10;
     // From wave 4 on, each mob is an archer 35% of the time, an orc 25%, and otherwise a slime.
-    private static final double ARCHER_CHANCE = 0.35;
-    private static final double ORC_CHANCE = 0.25;
+    // Both chances then grow 2 points every wave until archers reach 50% and orcs 40% (from
+    // wave 12), so the game keeps getting harder while at least 10% of mobs stay slimes.
+    private static final double ARCHER_START_CHANCE = 0.35;
+    private static final double ARCHER_CAP_CHANCE = 0.50;
+    private static final double ORC_START_CHANCE = 0.25;
+    private static final double ORC_CAP_CHANCE = 0.40;
+    private static final double CHANCE_GROWTH_PER_WAVE = 0.02;
     private static final double SPAWN_EDGE_MARGIN = 16;
     // Random spawns land 16 to 80 px in from an edge, at least 192 px (6 tiles) from the player.
     private static final double SPAWN_BAND_DEPTH = 64;
@@ -270,7 +276,8 @@ public class Main {
 
     /**
      * Builds the game's wave line-up: slimes, then an archer in wave 2, an orc and an archer in
-     * wave 3, then random mixes (see {@link ScriptedWaveRoster}).
+     * wave 3, then random mixes whose archer and orc odds grow every wave (see
+     * {@link ScriptedWaveRoster}).
      *
      * @param random where the randomness for wave 4 on comes from
      * @return the roster with the game's three kinds of mob
@@ -285,7 +292,9 @@ public class Main {
                 ARCHER_HEALTH, new RangedBehavior(ARCHER_SHOOT_RANGE, ARCHER_RETREAT_RANGE,
                         ARCHER_RELEASE_TICKS, ARCHER_SHOT_TICKS, ARCHER_COOLDOWN_TICKS,
                         new ArrowShot(ARROW_DAMAGE, ARROW_SPEED, ARROW_SIZE)));
-        return new ScriptedWaveRoster(slime, archer, orc, random, ARCHER_CHANCE, ORC_CHANCE);
+        return new ScriptedWaveRoster(slime, archer, orc, random,
+                new MobOdds(ARCHER_START_CHANCE, CHANCE_GROWTH_PER_WAVE, ARCHER_CAP_CHANCE),
+                new MobOdds(ORC_START_CHANCE, CHANCE_GROWTH_PER_WAVE, ORC_CAP_CHANCE));
     }
 
     /**

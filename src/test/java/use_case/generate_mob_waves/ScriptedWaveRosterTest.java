@@ -66,6 +66,55 @@ class ScriptedWaveRosterTest {
         assertEquals(0.25, (double) orcs / total, 0.02);
     }
 
+    /** Shares of archers and orcs over many slots of one wave number. */
+    private static double[] shares(ScriptedWaveRoster roster, int waveNumber,
+                                   EnemyKind archer, EnemyKind orc) {
+        int archers = 0;
+        int orcs = 0;
+        int total = 0;
+        for (int sample = 0; sample < 400; sample++) {
+            List<EnemyKind> kinds = roster.chooseKinds(waveNumber, 10);
+            archers = archers + count(kinds, archer);
+            orcs = orcs + count(kinds, orc);
+            total = total + kinds.size();
+        }
+        return new double[] {(double) archers / total, (double) orcs / total};
+    }
+
+    @Test
+    void rampedOddsGrowEveryWaveUpToTheirCaps() {
+        ScriptedWaveRoster ramping = new ScriptedWaveRoster(slime, archer, orc, new Random(3),
+                new MobOdds(0.35, 0.02, 0.50), new MobOdds(0.25, 0.02, 0.40));
+
+        final double[] wave4 = shares(ramping, 4, archer, orc);
+        final double[] wave8 = shares(ramping, 8, archer, orc);
+        final double[] wave20 = shares(ramping, 20, archer, orc);
+
+        assertEquals(0.35, wave4[0], 0.03);
+        assertEquals(0.25, wave4[1], 0.03);
+        assertEquals(0.43, wave8[0], 0.03);
+        assertEquals(0.33, wave8[1], 0.03);
+        assertEquals(0.50, wave20[0], 0.03);
+        assertEquals(0.40, wave20[1], 0.03);
+    }
+
+    @Test
+    void rampedRosterKeepsTheScriptedWaves() {
+        ScriptedWaveRoster ramping = new ScriptedWaveRoster(slime, archer, orc, new Random(3),
+                new MobOdds(0.35, 0.02, 0.50), new MobOdds(0.25, 0.02, 0.40));
+
+        assertEquals(List.of(slime, slime, slime), ramping.chooseKinds(1, 3));
+        assertEquals(List.of(slime, slime, slime, archer), ramping.chooseKinds(2, 4));
+        assertEquals(List.of(slime, slime, slime, archer, orc), ramping.chooseKinds(3, 5));
+    }
+
+    @Test
+    void rejectsCapsThatAddUpToMoreThanOne() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ScriptedWaveRoster(slime, archer, orc, new Random(),
+                        new MobOdds(0.35, 0.02, 0.60), new MobOdds(0.25, 0.02, 0.50)));
+    }
+
     @Test
     void sameSeedGivesTheSameWaves() {
         ScriptedWaveRoster again =
