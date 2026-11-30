@@ -23,6 +23,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import use_case.cast_spell.CastSpellInputData;
 import use_case.cast_spell.CastSpellInteractor;
+import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import view.GamePanel;
 
@@ -41,7 +42,8 @@ class RecognizedCastIntegrationTest {
         final CastSpellController casts = new CastSpellController(request -> {
             requests.add(request);
             launch.execute(request);
-        }, new UpdateProjectilesInteractor(storage, output, 960, 640));
+        }, new UpdateProjectilesInteractor(storage, output, 960, 640,
+                Map.of(fireball.getId(), new TerminalImpactBehavior())));
         final CountDownLatch enqueued = new CountDownLatch(1);
         final DrawingFeature[] feature = new DrawingFeature[1];
         try {

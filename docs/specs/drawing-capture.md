@@ -21,10 +21,9 @@ surface coordinates.
 | 4a | Queue is full or closed | Clear ink and show retry feedback. Requests are neither overwritten nor retried automatically. |
 | 4b | Raster or consumer fails | Show delivery failure for the most recent visible submission only. A newer capture cannot be cleared by an older failure. |
 
-Drawing mode is the default. The existing developer Fireball shortcut can be enabled for a
-separate launch using the VM option `-Dspellbook.developmentCasting=true`. Only one mode
-receives the primary mouse button. This checkout contains no Crystal shortcut. Coordinate any
-future development shortcut with the same application mode before registering it.
+Drawing mode is the default. To test spells directly, launch with the VM option
+`-Dspellbook.developmentCasting=true`. In development casting mode, left-click
+requests Fireball and a fresh E press requests Crystal Burst toward the cursor.
 
 ## Values and responsibilities
 
