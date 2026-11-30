@@ -7,6 +7,7 @@ import data_access.InMemoryEnemyWaveDataAccessObject;
 import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
+import entity.Hitbox;
 import entity.Player;
 import entity.ProjectileDefinition;
 import entity.ShardFan;
@@ -74,7 +75,10 @@ public class Main {
     private static final int PLAYER_SIZE = 48;
     private static final double PLAYER_SPEED = 4;
     private static final int TILE_SIZE = 32;
-    private static final String STARTING_MAP = "dungeon1.txt";
+    private static final String DUNGEON_MAP = "dungeon1.txt";
+    private static final String STARTING_MAP = DUNGEON_MAP;
+    private static final int DUNGEON_START_COLUMN = 44;
+    private static final int DUNGEON_START_ROW = 36;
     // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
 
@@ -178,7 +182,7 @@ public class Main {
 
     private static void start() {
         // Load and prepare the map before opening the window or starting the loop. The map file
-        // is read once: drawing loads it first, and the enemies get the same remembered map.
+        // is read once and shared by rendering, spawn validation and the game rules.
         MapDataAccessInterface maps = new CachingMapDataAccessObject(
                 new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE));
         MapLayer mapLayer = new MapBuilder().build(maps, STARTING_MAP, TILE_SIZE,
@@ -186,26 +190,25 @@ public class Main {
         if (mapLayer == null) {
             return;
         }
-        TileMap enemyTerrain = loadEnemyTerrain(maps);
-        if (enemyTerrain == null) {
+        TileMap terrain = loadStartingTerrain(maps);
+        if (terrain == null) {
             return;
         }
-
-        // Entities
-        Player player = new Player((SCREEN_WIDTH - PLAYER_SIZE) / 2.0,
-                (SCREEN_HEIGHT - PLAYER_SIZE) / 2.0, PLAYER_SIZE, PLAYER_SPEED,
-                PLAYER_MAX_HEALTH);
-        EnemyWave enemyWave = new EnemyWave();
+        InMemoryEnemyWaveDataAccessObject session;
+        try {
+            session = createSession(STARTING_MAP, terrain);
+        } catch (IllegalArgumentException error) {
+            GameWindow.showStartupError(error.getMessage());
+            return;
+        }
+        Player player = session.getPlayer();
 
         // Interface adapters + use case
         GameViewModel viewModel = new GameViewModel(
                 new GameState((int) player.getX(), (int) player.getY(), player.getSize(),
                         PlayerAnimation.IDLE, player.isFacingLeft(), 0, player.getHealth(),
                         player.getMaxHealth()));
-        GamePresenter presenter = new GamePresenter(viewModel);
-        UpdateGameInteractor updateGame = new UpdateGameInteractor(player, SCREEN_WIDTH,
-                SCREEN_HEIGHT, presenter);
-        final GameController controller = new GameController(updateGame);
+        final GameController controller = createMovementController(player, terrain, viewModel);
 
         // Generate Mob Waves: shares the same player object, so enemies chase where it really is.
         // A defeated mob stays exactly as long as the longest death animation takes to play once.
@@ -215,24 +218,11 @@ public class Main {
             defeatTicks = Math.max(defeatTicks, sprite.getDeathAnimationTicks());
         }
         EnemyWaveViewModel enemyWaveViewModel = new EnemyWaveViewModel();
-        GenerateMobWavesInteractor generateMobWaves = new GenerateMobWavesInteractor(
-                new InMemoryEnemyWaveDataAccessObject(player, enemyWave, enemyTerrain),
-                new EnemyWavePresenter(enemyWaveViewModel),
-                new RandomEdgeSpawnPositionStrategy(new Random(), SPAWN_EDGE_MARGIN,
-                        SPAWN_BAND_DEPTH, SPAWN_MIN_PLAYER_DISTANCE, SPAWN_CANDIDATES),
-                new MobWaveSettings(ENEMIES_PER_WAVE, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
-                        ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE,
-                        HEAL_PER_WAVE),
-                createWaveRoster(new Random()),
-                new Knockback(KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
-                SCREEN_WIDTH, SCREEN_HEIGHT);
-        final EnemyWaveController enemyWaveController = new EnemyWaveController(generateMobWaves);
+        final EnemyWaveController enemyWaveController = createWaveController(session, terrain,
+                enemyWaveViewModel, defeatTicks, new Random(), createWaveRoster(new Random()));
 
         // Cast a Spell: shares the same player and enemy wave.
         CastSpellViewModel castSpellViewModel = new CastSpellViewModel();
-        CastSpellPresenter castSpellPresenter = new CastSpellPresenter(castSpellViewModel);
-        InMemoryCastSpellDataAccessObject castDataAccess =
-                new InMemoryCastSpellDataAccessObject(player, enemyWave);
         FireballSpell fireball = new FireballSpell();
         CrystalBurstSpell crystal = new CrystalBurstSpell();
         ProjectileConfiguration projectiles;
@@ -242,11 +232,8 @@ public class Main {
             GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
             return;
         }
-        final CastSpellController castSpellController = new CastSpellController(
-                new CastSpellInteractor(castDataAccess, castSpellPresenter,
-                        projectiles.getCastDefinitions()),
-                new UpdateProjectilesInteractor(castDataAccess, castSpellPresenter,
-                        SCREEN_WIDTH, SCREEN_HEIGHT, projectiles.getImpactBehaviors()));
+        final CastSpellController castSpellController = createCastController(
+                player, session.getEnemyWave(), terrain, castSpellViewModel, projectiles);
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
@@ -256,8 +243,8 @@ public class Main {
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
                 projectileLayer, new PlayerHealthHud(), SCREEN_WIDTH, SCREEN_HEIGHT);
-        if (enemyTerrain.getWidthInPixels() > SCREEN_WIDTH
-                || enemyTerrain.getHeightInPixels() > SCREEN_HEIGHT) {
+        if (terrain.getWidthInPixels() > SCREEN_WIDTH
+                || terrain.getHeightInPixels() > SCREEN_HEIGHT) {
             panel.followPlayer();
         }
         panel.addKeyListener(keyboard);
@@ -277,6 +264,61 @@ public class Main {
         panel.requestFocusInWindow();
 
         new GameLoop(controller, enemyWaveController, castSpellController, keyboard, panel).start();
+    }
+
+    /** Prepares the shared entities and checks the configured spawn before opening the window. */
+    static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain) {
+        double x;
+        double y;
+        if (DUNGEON_MAP.equals(mapName)) {
+            x = (double) DUNGEON_START_COLUMN * terrain.getTileSize();
+            y = (double) DUNGEON_START_ROW * terrain.getTileSize();
+        } else {
+            x = (terrain.getWidthInPixels() - PLAYER_SIZE) / 2.0;
+            y = (terrain.getHeightInPixels() - PLAYER_SIZE) / 2.0;
+        }
+        Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH);
+        InMemoryEnemyWaveDataAccessObject session =
+                new InMemoryEnemyWaveDataAccessObject(player, new EnemyWave(), terrain);
+        if (!session.isWalkable(new Hitbox(x, y, PLAYER_SIZE, PLAYER_SIZE))) {
+            throw new IllegalArgumentException("The wizard's starting position in " + mapName
+                    + " must fit entirely on walkable ground.");
+        }
+        return session;
+    }
+
+    static GameController createMovementController(Player player, TileMap terrain,
+                                                  GameViewModel viewModel) {
+        return new GameController(new UpdateGameInteractor(player, terrain.getWidthInPixels(),
+                terrain.getHeightInPixels(), new GamePresenter(viewModel)));
+    }
+
+    static EnemyWaveController createWaveController(InMemoryEnemyWaveDataAccessObject session,
+                                                    TileMap terrain, EnemyWaveViewModel viewModel,
+                                                    int defeatTicks, Random spawnRandom,
+                                                    WaveRoster roster) {
+        GenerateMobWavesInteractor generateMobWaves = new GenerateMobWavesInteractor(
+                session, new EnemyWavePresenter(viewModel),
+                new RandomEdgeSpawnPositionStrategy(spawnRandom, SPAWN_EDGE_MARGIN,
+                        SPAWN_BAND_DEPTH, SPAWN_MIN_PLAYER_DISTANCE, SPAWN_CANDIDATES),
+                new MobWaveSettings(ENEMIES_PER_WAVE, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
+                        ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE,
+                        HEAL_PER_WAVE),
+                roster, new Knockback(KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
+                terrain.getWidthInPixels(), terrain.getHeightInPixels());
+        return new EnemyWaveController(generateMobWaves);
+    }
+
+    static CastSpellController createCastController(Player player, EnemyWave wave, TileMap terrain,
+                                                   CastSpellViewModel viewModel,
+                                                   ProjectileConfiguration projectiles) {
+        CastSpellPresenter presenter = new CastSpellPresenter(viewModel);
+        InMemoryCastSpellDataAccessObject data =
+                new InMemoryCastSpellDataAccessObject(player, wave);
+        return new CastSpellController(
+                new CastSpellInteractor(data, presenter, projectiles.getCastDefinitions()),
+                new UpdateProjectilesInteractor(data, presenter, terrain.getWidthInPixels(),
+                        terrain.getHeightInPixels(), projectiles.getImpactBehaviors()));
     }
 
     static BiConsumer<Integer, Integer> pointerCast(GamePanel panel, CastSpellController controller,
@@ -364,14 +406,14 @@ public class Main {
     }
 
     /**
-     * Gets the starting map's terrain for the enemies' walkability checks. MapBuilder has already
+     * Gets the starting terrain shared by movement, waves and spells. MapBuilder has already
      * loaded it through the same caching source, so this returns that map without reading the
      * file again.
      *
      * @param maps the shared map source that MapBuilder used
      * @return the terrain, or {@code null} after reporting an error
      */
-    private static TileMap loadEnemyTerrain(MapDataAccessInterface maps) {
+    private static TileMap loadStartingTerrain(MapDataAccessInterface maps) {
         try {
             return maps.load(STARTING_MAP);
         } catch (MapLoadingException error) {

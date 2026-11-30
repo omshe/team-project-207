@@ -10,11 +10,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
+import entity.Player;
 import entity.TileMap;
+import entity.TileType;
 import entity.TileTypeRegistry;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
@@ -63,6 +66,48 @@ class DungeonMapTest {
         });
         assertTileArtwork(map, canvas, map.getColumnCount() / 2, map.getRowCount() / 2);
         assertTileArtwork(map, canvas, map.getColumnCount() - 1, map.getRowCount() - 1);
+    }
+
+    @Test
+    void startsAtTheRecommendedDungeonTileWithTheWholePlayerOnFloor() throws Exception {
+        TileMap map = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load(DUNGEON);
+        Player player = Main.createSession(DUNGEON, map).getPlayer();
+        assertEquals(1408, player.getX());
+        assertEquals(1152, player.getY());
+        assertEquals(48, player.getSize());
+        for (int row = 36; row <= 37; row++) {
+            for (int col = 44; col <= 45; col++) {
+                assertTrue(map.getTile(col, row).isWalkable());
+            }
+        }
+    }
+
+    @Test
+    void rejectsSpawnThatOverlapsOneBlockedTileOrTheMapEdge() {
+        TileTypeRegistry types = MapBuilder.standardTileTypes();
+        TileType[][] tiles = new TileType[38][46];
+        for (TileType[] row : tiles) {
+            Arrays.fill(row, types.fromId(100));
+        }
+        tiles[37][45] = types.fromId(500);
+        TileMap blocked = new TileMap(tiles, TILE_SIZE);
+        TileMap tooShort = new TileMap(Arrays.copyOf(tiles, 37), TILE_SIZE);
+
+        for (TileMap invalid : List.of(blocked, tooShort)) {
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                    () -> Main.createSession(DUNGEON, invalid));
+            assertTrue(error.getMessage().contains("starting position"));
+        }
+    }
+
+    @Test
+    void originalArenaStillStartsWithThePlayerAtItsCentre() throws Exception {
+        TileMap arena = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load("level1.txt");
+        Player player = Main.createSession("level1.txt", arena).getPlayer();
+        assertEquals(456, player.getX());
+        assertEquals(296, player.getY());
     }
 
     private void assertTileArtwork(TileMap map, BufferedImage canvas, int col, int row)

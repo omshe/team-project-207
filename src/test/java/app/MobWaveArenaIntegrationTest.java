@@ -14,6 +14,7 @@ import entity.Player;
 import entity.TileMap;
 import entity.TileTypeRegistry;
 import entity.WaterTileType;
+import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.enemy_wave.EnemyWavePresenter;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
 import java.util.List;
@@ -196,6 +197,41 @@ class MobWaveArenaIntegrationTest {
                 interactor.execute(new GenerateMobWavesInputData(0, 0));
             }
         }
+    }
+
+    @Test
+    void dungeonWavesUpToTheCapFitOnWalkableGroundAcrossTheWorld() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load("dungeon1.txt");
+        double farthestRight = 0;
+        double farthestBottom = 0;
+        for (int seed = 0; seed < 5; seed++) {
+            InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt", dungeon);
+            EnemyWaveController controller = Main.createWaveController(session, dungeon,
+                    new EnemyWaveViewModel(), 0, new Random(seed),
+                    Main.createWaveRoster(new Random(seed)));
+            EnemyWave dungeonWave = session.getEnemyWave();
+            for (int number = 1; number <= 8; number++) {
+                // A blocked set of candidates retries on a later tick, just as in the game.
+                for (int tick = 0; tick < 60 && dungeonWave.getWaveNumber() < number; tick++) {
+                    controller.tick(false, false, false, true);
+                }
+                assertEquals(number, dungeonWave.getWaveNumber(), "seed " + seed);
+                List<Enemy> enemies = dungeonWave.getActiveEnemies();
+                assertEquals(number + 2, enemies.size());
+                for (Enemy enemy : enemies) {
+                    Hitbox box = enemy.getHitbox();
+                    assertTrue(session.isWalkable(box));
+                    assertTrue(box.isInsideWorld(dungeon.getWidthInPixels(),
+                            dungeon.getHeightInPixels()));
+                    farthestRight = Math.max(farthestRight, box.getRight());
+                    farthestBottom = Math.max(farthestBottom, box.getBottom());
+                    enemy.defeat();
+                }
+            }
+        }
+        assertTrue(farthestRight > 960);
+        assertTrue(farthestBottom > 640);
     }
 
     @Test

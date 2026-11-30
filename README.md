@@ -53,7 +53,7 @@ As a player, I want to be able to explore the map so I can fight new enemies, an
 #### Current map MVP — Seran Naventhan
 As a player, I want to enter a world with visible dirt and water terrain so that I can see the arena where I will play.
 
-#### Dungeon exploration — Seran Naventhan (planned)
+#### Dungeon exploration — Seran Naventhan
 
 As a player, I want to explore a larger dungeon while my wizard stays centred on screen
 so that I can see the surrounding terrain and enemies as I move.
@@ -99,7 +99,7 @@ The player shows a hurt animation while being pushed, then movement keys work ag
 2c: The player has been defeated (health 0)
 The player no longer moves
 
-#### Dungeon camera extension (planned)
+#### Dungeon camera extension
 
 Success outcome: The player explores the dungeon with the wizard centred in a 960 × 640
 view. Terrain, enemies and spells move across the view together; health, wave information
@@ -288,24 +288,23 @@ Automated tests cover the startup builder, panel drawing and existing movement c
 Final verification is complete; the live display and keyboard checks were confirmed by Seran.
 Enemy spawning, player collision and camera behaviour are outside this map MVP.
 
-#### Dungeon arena variant (planned)
+#### Dungeon arena variant
 
-Success outcome: The player enters a larger dungeon, starting at its exact centre on
-walkable ground, with the nearby terrain visible at its original tile size. The full player
-hitbox fits on walkable ground. The window remains 960 × 640.
+The player starts on walkable floor beside the central brazier. The wizard is centred in
+a 960 × 640 window, with the surrounding dungeon visible at its original tile size.
 
 Main success scenario:
 
 1. The player starts a game.
-2. The game obtains the dungeon terrain and a valid starting position at its centre.
-3. The player sees the surrounding dungeon, with the wizard centred and ready to move.
+2. The game loads the dungeon and checks that the wizard fits on the designated starting tiles.
+3. The player sees the surrounding dungeon, with the wizard centred on screen and ready to move.
 
 The existing loading and display failure outcomes also apply to the dungeon.
 
 Additional extension:
 
-- 2d. The dungeon's centre cannot accommodate the player on walkable ground: the player sees
-  a starting-position error and no new run begins.
+- 2d. If the starting position extends outside the dungeon or overlaps blocked terrain,
+  the player sees a starting-position error before the run begins.
 
 
 ### Use Case 6
@@ -632,7 +631,8 @@ The map MVP is implemented and verified, including startup and game-panel integr
 - `view/GameWindow.showStartupError`: displays a failure dialog before a playable window is opened.
 - `app/MapTiles`: registers the original arena and dungeon terrain and selects one PNG per distinct ID in the loaded map.
 - `app/MapBuilder`: connects the map source, loading use case, presenter and renderer. It prepares the tile images before returning a drawable layer and reports startup errors through the supplied callback.
-- `app/Main`: supplies the starting map, tile size 32 and one shared caching map source to `MapBuilder`, then reuses that already loaded map for the enemies' walkability checks. It opens the window and starts the existing loop only after map preparation succeeds.
+- `app/Main` shares the loaded terrain between the display and gameplay. It validates the wizard's
+  full starting hitbox before opening the window and starting the game loop.
 
 The map flow is separate from per-tick player updates. Interactor tests use in-memory data
 access; an integration test connects the real file reader, controller, interactor, presenter
@@ -695,13 +695,14 @@ the shipped map and tile images, with a placeholder player at its starting posit
 `interface_adapter/camera/CameraViewport` describes one frame using the rounded player
 position from `GameState` and the viewport dimensions in logical pixels. Its origin is the
 world position at the top-left of the window. Drawing subtracts this origin and aiming adds
-it back. The 960 × 640 starting arena uses a fixed view. When the selected map is larger
+it back. The original 960 × 640 arena uses a fixed view. When the selected map is larger
 than the window, the panel follows the wizard in both directions.
 
 `maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
 960 × 640 window. IDs 100–233 are walkable and 500–756 are blocked, with images at
-`tiles/dungeon/<ID>.png`. A walkable start at its exact centre and full dungeon bounds
-for movement, spawning and projectile travel are planned.
+`tiles/dungeon/<ID>.png`. The wizard's top-left corner starts at tile (44, 36), world pixel
+(1408, 1152). Movement, knockback, wave spawning and projectile travel use the loaded map's
+pixel dimensions. The original arena uses its centred spawn when selected.
 
 The camera can extend beyond the map; uncovered space is black. The dungeon has no added
 padding. One camera snapshot follows the same player display state used to draw the frame:
@@ -718,8 +719,7 @@ worldY = screenY + cameraY
 Terrain, enemies, enemy health bars, arrows, hitbox outlines, spells and effects follow the
 camera. Player health, wave information, healing popups, drawing ink, messages and overlays
 stay fixed on screen. The panel reuses the cached terrain image as the camera moves.
-Offscreen objects keep updating, colliding and expiring. Skipping draw calls for artwork
-fully outside the viewport is planned.
+Offscreen objects keep updating, colliding and expiring.
 
 Drawing submission converts the gesture's centre to a world aim using the last painted frame.
 That aim stays fixed during recognition and later movement. Camera movement alone does not
@@ -729,7 +729,7 @@ once before queuing a cast.
 Seran owns map integration, camera and culling. Jordan owns player collision, hitbox and UI;
 Aayaan owns valid enemy spawning and navigation; Omer owns drawing, recognition and casting.
 Player terrain collision remains a separate dependency, including during knockback.
-Valid dungeon spawning still needs verification for every enemy size and wave size.
+Dungeon waves grow from three enemies to ten and use the existing walkable-edge spawn rules.
 
 ### Architecture (Generate Mob Waves, Aayaan)
 
