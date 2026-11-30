@@ -65,6 +65,27 @@ class PlayerSpriteTest {
         assertTrue(anyDifferent, "the art is symmetric, so this test cannot see the flip");
     }
 
+    @Test
+    void largerWizardStaysCentredOnItsFeetForEveryAnimation() {
+        final int scale = 6;
+        final int centerX = 250;
+        final int feetBottom = 400;
+        for (PlayerAnimation animation : PlayerAnimation.values()) {
+            for (boolean facingLeft : new boolean[] {false, true}) {
+                BufferedImage canvas = new BufferedImage(500, 500, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D graphics = canvas.createGraphics();
+                PlayerSprite.wizard(scale).draw(graphics, animation, 0, centerX, feetBottom,
+                        facingLeft);
+                graphics.dispose();
+                Rectangle drawn = opaqueBounds(canvas);
+                String label = animation + " left=" + facingLeft;
+
+                assertEquals(feetBottom, drawn.y + drawn.height, "feet " + label);
+                assertEquals(centerX, drawn.x + drawn.width / 2.0, 1.0, "centre " + label);
+            }
+        }
+    }
+
     private static BufferedImage draw(PlayerAnimation animation, boolean facingLeft) {
         BufferedImage canvas = new BufferedImage(500, 500, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
