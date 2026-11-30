@@ -9,7 +9,7 @@ This milestone adds the first enemy (Aayaan), the first spell, a fireball (Omer)
 | Owner | Feature | Branch (proposed) | Done when |
 | --- | --- | --- | --- |
 | Aayaan | Enemy that chases the player | `feat/enemy` | An animated enemy walks to the player and stops on contact |
-| Omer | Fireball spell | `feat/fireball-spell` | Drawing a circle, then clicking, launches an animated fireball toward the click |
+| Omer | Fireball spell | `feat/fireball-spell` | The development shortcut launches an animated fireball toward the pointer |
 | Seran | Tile map from a text file | `feat/tile-map` | The game draws a dirt-and-water map read from a file of tile numbers |
 
 All three features build on `feature/core-loop` (the movable player), which is open as PR #2 and not on `main` yet. Branch from it, or wait until it merges. Commits follow Conventional Commits, and each feature goes in by pull request with one teammate reviewing.
@@ -138,19 +138,16 @@ are the next implementation steps.
 
 ### Development input
 
-A temporary left click supplies the fireball spell ID and a fixed world
-reference point through the casting boundary. Each click requests one projectile.
+Launch with the VM option `-Dspellbook.developmentCasting=true` to enable the temporary
+left-click Fireball shortcut. Each click supplies the spell ID and a fixed world reference point.
+The default drawing session reserves primary mouse input for strokes.
 
-### Future preparation integration
+### Drawing and recognition integration
 
-Prepare a Spell owns drawing capture and recognition. The player holds a
-drawing key across mouse strokes and releases it to submit the gesture.
-Successful recognition automatically supplies one spell ID and the captured
-world reference point to Cast a Spell. Rejection produces feedback and
-zero cast requests.
-
-The proposed drawing reference point is its bounding-box centre.
-The drawing key and final CNN or $P recognizer remain to be chosen.
+[Prepare a Spell capture](drawing-capture.md) collects strokes while Left Shift is held.
+Release submits the whole gesture and freezes its bounding-box centre in world coordinates.
+The separate recognition integration will supply the recognized spell ID and aim to Cast a
+Spell. A rejection produces zero cast requests.
 
 ### Projectile behavior
 

@@ -26,6 +26,7 @@ import interface_adapter.game.PlayerAnimation;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import use_case.cast_spell.CastSpellInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
@@ -37,6 +38,7 @@ import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
 import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
+import use_case.prepare_spell.CapturedDrawing;
 import use_case.update_game.UpdateGameInteractor;
 import view.CrystalCastInput;
 import view.CrystalSprite;
@@ -177,13 +179,18 @@ public class Main {
                 projectileLayer, SCREEN_WIDTH, SCREEN_HEIGHT);
         panel.addKeyListener(keyboard);
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
-        panel.addMouseListener(new MouseCastInput(castSpellController, fireball.getId()));
-        CrystalCastInput crystalInput = new CrystalCastInput(
-                castSpellController, panel, crystal.getId());
-        panel.addKeyListener(crystalInput);
-        panel.addFocusListener(crystalInput);
-
         GameWindow window = new GameWindow(panel);
+        // Retain the latest complete handoff in memory for development and future integration.
+        AtomicReference<CapturedDrawing> latestDrawing = new AtomicReference<>();
+        DrawingFeature.installForCurrentMode(panel,
+                new MouseCastInput(castSpellController, fireball.getId()),
+                capture -> latestDrawing.set(capture))
+                .ifPresentOrElse(drawing -> drawing.watchWindow(window), () -> {
+                    CrystalCastInput crystalInput = new CrystalCastInput(
+                            castSpellController, panel, crystal.getId());
+                    panel.addKeyListener(crystalInput);
+                    panel.addFocusListener(crystalInput);
+                });
         window.setVisible(true);
         panel.requestFocusInWindow();
 

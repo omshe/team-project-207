@@ -1,0 +1,205 @@
+package app;
+
+import data_access.InMemoryDrawingDataAccessObject;
+import interface_adapter.drawing.DrawingController;
+import interface_adapter.drawing.DrawingController.Surface;
+import interface_adapter.drawing.DrawingImageHandoffAdapter;
+import interface_adapter.drawing.DrawingPresenter;
+import interface_adapter.drawing.DrawingViewModel;
+import java.awt.GraphicsConfiguration;
+import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.HierarchyListener;
+import java.awt.event.MouseListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.geom.AffineTransform;
+import java.beans.PropertyChangeListener;
+import java.util.Objects;
+import java.util.Optional;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import use_case.prepare_spell.CapturedDrawing;
+import use_case.prepare_spell.DrawingCaptureInteractor;
+import use_case.prepare_spell.DrawingSubmission;
+import view.CleanDrawingRasterizer;
+import view.DrawingInput;
+import view.DrawingLayer;
+import view.GamePanel;
+
+/** Assembles one drawing session and owns its Swing bindings and delivery worker. */
+final class DrawingFeature {
+    private static final int PREVIEW_INTERVAL_MILLIS = 16;
+    private static final String GRAPHICS_CONFIGURATION = "graphicsConfiguration";
+
+    private final GamePanel panel;
+    private final DrawingViewModel model = new DrawingViewModel();
+    private final InMemoryDrawingDataAccessObject queue = new InMemoryDrawingDataAccessObject();
+    private final DrawingImageHandoffAdapter image =
+            new DrawingImageHandoffAdapter(new CleanDrawingRasterizer());
+    private final DrawingController controller = new DrawingController(
+            new DrawingCaptureInteractor(new DrawingPresenter(model, () -> System.nanoTime()),
+                    queue));
+    private final DrawingInput input;
+    private final Timer preview;
+    private final CapturedDrawing.Consumer consumer;
+    private final Thread worker;
+    private final PropertyChangeListener repaintListener = event -> panelRepaint();
+    private final PropertyChangeListener scaleListener = event -> refresh();
+    private final ComponentAdapter componentListener = new ComponentAdapter() {
+        @Override
+        public void componentResized(ComponentEvent event) {
+            refresh();
+        }
+
+        @Override
+        public void componentHidden(ComponentEvent event) {
+            interruptCapture();
+        }
+    };
+    private final HierarchyListener hierarchyListener = event -> {
+        final long visibility = HierarchyEvent.SHOWING_CHANGED
+                | HierarchyEvent.DISPLAYABILITY_CHANGED;
+        if ((event.getChangeFlags() & visibility) != 0 && !event.getComponent().isShowing()) {
+            interruptCapture();
+        }
+    };
+    private final WindowAdapter windowListener = new WindowAdapter() {
+        @Override
+        public void windowDeactivated(WindowEvent event) {
+            interruptCapture();
+        }
+
+        @Override
+        public void windowLostFocus(WindowEvent event) {
+            interruptCapture();
+        }
+
+        @Override
+        public void windowClosing(WindowEvent event) {
+            close();
+        }
+
+        @Override
+        public void windowClosed(WindowEvent event) {
+            close();
+        }
+    };
+    private Window window;
+    private volatile boolean closed;
+
+    DrawingFeature(GamePanel panel, CapturedDrawing.Consumer consumer) {
+        this.panel = Objects.requireNonNull(panel);
+        this.consumer = Objects.requireNonNull(consumer);
+        input = new DrawingInput(controller, () -> displayedSurface());
+        preview = new Timer(PREVIEW_INTERVAL_MILLIS, event -> refresh());
+        worker = new Thread(() -> deliver(), "drawing-delivery");
+        worker.setDaemon(true);
+
+        panel.setDrawingLayer(new DrawingLayer(model, () -> System.nanoTime()));
+        model.addListener(repaintListener);
+        panel.addKeyListener(input.keys());
+        panel.addFocusListener(input.focus());
+        panel.addMouseListener(input);
+        panel.addMouseMotionListener(input);
+        panel.addComponentListener(componentListener);
+        panel.addHierarchyListener(hierarchyListener);
+        panel.addPropertyChangeListener(GRAPHICS_CONFIGURATION, scaleListener);
+        preview.start();
+        worker.start();
+    }
+
+    static Optional<DrawingFeature> installForCurrentMode(GamePanel panel,
+            MouseListener developmentInput, CapturedDrawing.Consumer consumer) {
+        if (Boolean.getBoolean("spellbook.developmentCasting")) {
+            panel.addMouseListener(developmentInput);
+            return Optional.empty();
+        }
+        return Optional.of(new DrawingFeature(panel, consumer));
+    }
+
+    void watchWindow(Window gameWindow) {
+        window = gameWindow;
+        window.addWindowListener(windowListener);
+        window.addWindowFocusListener(windowListener);
+    }
+
+    void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        preview.stop();
+        queue.close();
+        worker.interrupt();
+        input.interruptCapture();
+        panel.removeKeyListener(input.keys());
+        panel.removeFocusListener(input.focus());
+        panel.removeMouseListener(input);
+        panel.removeMouseMotionListener(input);
+        panel.removeComponentListener(componentListener);
+        panel.removeHierarchyListener(hierarchyListener);
+        panel.removePropertyChangeListener(GRAPHICS_CONFIGURATION, scaleListener);
+        model.removeListener(repaintListener);
+        if (window != null) {
+            window.removeWindowListener(windowListener);
+            window.removeWindowFocusListener(windowListener);
+        }
+        panel.setDrawingLayer(null);
+    }
+
+    private void panelRepaint() {
+        panel.repaint();
+    }
+
+    private void refresh() {
+        input.refresh();
+    }
+
+    private void interruptCapture() {
+        input.interruptCapture();
+    }
+
+    private Surface displayedSurface() {
+        final GraphicsConfiguration config = panel.getGraphicsConfiguration();
+        AffineTransform transform = new AffineTransform();
+        if (config != null) {
+            transform = config.getDefaultTransform();
+        }
+        // The current map, entities and projectiles draw at their world coordinates.
+        return new Surface(panel.getWidth(), panel.getHeight(), transform.getScaleX(),
+                transform.getScaleY(), 0, 0, 1, 1);
+    }
+
+    private void deliver() {
+        try {
+            DrawingSubmission next = queue.take();
+            while (next != null) {
+                deliver(next);
+                next = queue.take();
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void deliver(DrawingSubmission submission) {
+        if (closed) {
+            return;
+        }
+        try {
+            final CapturedDrawing result = image.prepare(submission);
+            if (!closed) {
+                consumer.accept(result);
+            }
+        } catch (RuntimeException failure) {
+            SwingUtilities.invokeLater(() -> {
+                if (!closed) {
+                    controller.deliveryFailed(submission.id());
+                }
+            });
+        }
+    }
+}

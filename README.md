@@ -143,21 +143,32 @@ Name: Prepare a Spell
 
 Primary actor: Player
 
-Preconditions: The player is in an active game and has drawn one or more strokes while holding the drawing key.
+Preconditions: The player is in an active game and can interact with the arena.
 
-Trigger: The player releases the drawing key to submit the gesture.
+Trigger: The player starts a drawing.
 
-Success outcome: The game recognizes the gesture and automatically starts casting the identified spell in the direction of the captured drawing location.
+Success outcome: The game confirms that it accepted one complete drawing at a fixed
+location while the arena stays responsive.
 
 Main success scenario:
-1. The player releases the drawing key.
-2. The game captures the completed gesture and its fixed aim point in the world.
-3. The game recognizes a supported spell while the interface remains responsive.
-4. The game automatically continues to Cast a Spell with that spell and aim point.
+1. The player holds the drawing key and traces a stroke over the arena.
+2. The game shows the stroke as wand ink. The player can lift the pen and add separate
+   strokes while continuing to move.
+3. The player releases the drawing key.
+4. The game submits all strokes together, fixes the aim at the centre of their bounds,
+   and confirms submission as the visible ink fades.
 
 Extensions:
-- 2a. The submitted gesture is empty. The game shows feedback and launches nothing.
-- 3a. Recognition fails or identifies an unavailable spell. The game shows feedback and launches nothing. The player can draw again.
+- 2a. The player cancels, switches away, loses the drawing surface, or leaves it while tracing.
+  The game clears the ink, submits nothing and waits for the drawing key to be released.
+- 2b. The drawing input becomes invalid or the drawing exceeds the capture limit.
+  The game clears the ink, shows feedback and submits nothing.
+- 3a. There are no strokes. The game quietly ends the empty attempt.
+- 3b. A stroke is still in progress. The game submits through the last drawn point.
+- 4a. The game cannot accept or deliver the drawing. It reports failure and allows a new attempt.
+
+Planned recognition integration: a supported recognition result proceeds to Cast a Spell
+using the fixed aim. Rejection prompts the player to redraw.
 
 ### Use Case 4
 
@@ -165,11 +176,9 @@ Name: Cast a Spell
 
 Primary actor: Player
 
-Preconditions: An active game has received a supported spell and captured world aim point.
+Preconditions: An active game has received a supported spell and a captured world aim point.
 
-Trigger: A cast request arrives. During development, left click casts Fireball and a fresh
-E-key press casts Crystal Burst toward the current mouse cursor. Drawing recognition remains
-a separate planned feature.
+Trigger: A cast request arrives. In development casting mode, a left click requests Fireball, and a fresh E-key press requests Crystal Burst toward the current mouse cursor.
 
 Main success scenario:
 1. The game validates the spell and aim point.
@@ -418,10 +427,18 @@ Move the wizard with WASD or the arrow keys over the green dirt and blue water m
 Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
 when they reach you. They walk around water and around each other instead of stacking.
 Player-water collision is deferred, so the player can cross water.
-Left-click to cast Fireball toward the pointer, or press E to cast Crystal Burst toward the
-current cursor on the game surface. Crystal Burst splits into three linear shards on contact.
-Both spells cross water; a projectile that hits
-a slime defeats it in one hit (demo), and the slime plays its death animation and disappears.
+Hold **Left Shift** and draw with the **left mouse button**. Release the mouse button
+to finish a stroke. While still holding Left Shift, press and drag again to add another
+stroke. Release Left Shift to submit the whole drawing, or press **Escape** to cancel.
+The game confirms submission. Spell recognition is planned for a separate PR.
+
+To test spells directly, launch with `-Dspellbook.developmentCasting=true`
+(IntelliJ Run Configuration → VM options). In development casting mode, **left-click**
+to cast Fireball toward the pointer, or press **E** to cast Crystal Burst toward the
+current cursor on the game surface. Crystal Burst splits into three shards on contact.
+Both spells cross water. A projectile hit defeats a slime in one hit in the demo.
+The slime plays its death animation and disappears.
+
 When a whole wave is gone, the next one appears with one more slime (3, 4, 5, ... up to 10),
 at random spots around the edges of the map. Press F3 to show or hide the slimes' hitboxes.
 
@@ -443,6 +460,18 @@ at random spots around the edges of the map. Press F3 to show or hide the slimes
 - `view`: `GameWindow` (JFrame), `GamePanel` (draws), `KeyboardInput` (records held keys), `PlayerSprite` + `SpriteAnimation` (draw the wizard's idle/walk animations from `src/main/resources/sprites/wizard`, flipped when facing left).
 - `app`: `GameLoop` (60 ticks/s thread: input -> player update -> mob-wave update -> queued casts and projectile update -> repaint) and `Main` (builds and wires everything).
 
+### Architecture (Prepare a Spell)
+
+- `use_case/prepare_spell`: capture policy, immutable originals and fixed aim, and input,
+  output and admission boundaries.
+- `interface_adapter/drawing`: translates input, presents drawing state, and adapts original
+  geometry to the clean image renderer.
+- `view`: Swing input, toned-down wand ink, and the separate grayscale renderer.
+- `data_access` and `app`: bounded in-memory delivery, a single worker, mutually exclusive
+  play/development input and a replaceable drawing consumer.
+
+See the [capture specification](docs/specs/drawing-capture.md) for the source image and
+recognition handoff contracts.
 ### Architecture (Crystal Burst, Omer)
 
 `Spell` still supplies identity. `ProjectileDefinition` supplies per-type speed and dimensions;
@@ -465,9 +494,10 @@ a documented defensive exception for unknown runtime types. Legacy constructors 
 available. No entity imports a use case or graphics class. See [the feature spec](docs/specs/crystal-burst.md)
 and [the diagrams](docs/diagrams/crystal-burst.puml).
 
-Left click keeps the existing Fireball control. A fresh E press casts Crystal Burst toward
-the current cursor position on the game surface. Both controls use the same casting queue;
-no development-spell switch, movement direction or glyph angle chooses the E aim.
+In development casting mode (`-Dspellbook.developmentCasting=true`), a left click
+requests Fireball and a fresh E press requests Crystal Burst. Both controls use
+the same casting queue. Crystal Burst takes its aim from the cursor position on
+the game surface at the moment E is pressed.
 
 `CrystalCastInput` lives in `view` and is registered as a key and focus listener. It samples
 the pointer once per E press, ignoring repeat presses until E is released. A missing,
