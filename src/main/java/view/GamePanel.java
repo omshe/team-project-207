@@ -17,6 +17,7 @@ public class GamePanel extends JPanel {
     private final MapLayer mapLayer;
     private final EnemyWaveLayer enemyWaveLayer;
     private final ProjectileLayer projectileLayer;
+    private final PlayerHealthHud healthHud;
     private DrawingLayer drawingLayer;
     private final PropertyChangeListener mapListener = event -> repaint();
 
@@ -34,6 +35,26 @@ public class GamePanel extends JPanel {
     public GamePanel(GameViewModel viewModel, PlayerSprite playerSprite, MapLayer mapLayer,
                      EnemyWaveLayer enemyWaveLayer, ProjectileLayer projectileLayer,
                      int width, int height) {
+        this(viewModel, playerSprite, mapLayer, enemyWaveLayer, projectileLayer,
+                new PlayerHealthHud(), width, height);
+    }
+
+    /**
+     * Creates a panel with the terrain, player, enemy and spell visuals and the health HUD.
+     *
+     * @param viewModel non-null player display state
+     * @param playerSprite non-null player animation renderer
+     * @param mapLayer non-null terrain layer, drawn behind game objects
+     * @param enemyWaveLayer non-null enemy and wave-heading layer
+     * @param projectileLayer non-null flight, impact and casting-feedback layer
+     * @param healthHud non-null player health display, drawn above the game objects
+     * @param width preferred panel width in pixels
+     * @param height preferred panel height in pixels
+     */
+    public GamePanel(GameViewModel viewModel, PlayerSprite playerSprite, MapLayer mapLayer,
+                     EnemyWaveLayer enemyWaveLayer, ProjectileLayer projectileLayer,
+                     PlayerHealthHud healthHud, int width, int height) {
+        this.healthHud = healthHud;
         this.viewModel = viewModel;
         this.playerSprite = playerSprite;
         this.mapLayer = mapLayer;
@@ -83,6 +104,7 @@ public class GamePanel extends JPanel {
         enemyWaveLayer.paint(g2);
         playerSprite.draw(g2, state);
         projectileLayer.paint(g2, getHeight());
+        healthHud.draw(g2, state);
         if (drawingLayer != null) {
             drawingLayer.paint(g2, getHeight());
         }

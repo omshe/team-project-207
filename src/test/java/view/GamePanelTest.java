@@ -224,7 +224,7 @@ class GamePanelTest {
     private static GamePanel panel(GameViewModel game, int width, int height,
                                   MapLayer map, EnemyWaveLayer enemies) {
         return new GamePanel(game, new BoxPlayerSprite(), map, enemies,
-                emptyProjectileLayer(), width, height);
+                emptyProjectileLayer(), new NoHud(), width, height);
     }
 
     private static ProjectileLayer emptyProjectileLayer() {
@@ -286,6 +286,14 @@ class GamePanelTest {
         }
     }
 
+    /** Draws no health HUD, so layer-order checks can use the top-left pixels. */
+    private static final class NoHud extends PlayerHealthHud {
+        @Override
+        public void draw(Graphics2D graphics, GameState state) {
+            // Intentionally empty: these tests are about the other layers.
+        }
+    }
+
     /** Records repaint requests to check listener registration without opening a window. */
     private static final class CountingPanel extends GamePanel {
         private int repaints;
@@ -293,7 +301,7 @@ class GamePanelTest {
         private CountingPanel(GameViewModel game, MapLayer layer, EnemyWaveViewModel enemies) {
             super(game, new BoxPlayerSprite(), layer,
                     new EnemyWaveLayer(enemies, new SlimeSprite()),
-                    emptyProjectileLayer(), 128, 96);
+                    emptyProjectileLayer(), new NoHud(), 128, 96);
         }
 
         @Override
