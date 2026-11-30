@@ -39,13 +39,25 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 
 ## Aayaan: first enemy
 
+> **Update (2026-11-30, Aayaan): pathfinding.** Wall following could not get mobs out of the
+> dungeon's rooms and corridors. Chasing is now a `ChaseStrategy`. The game uses
+> `FlowFieldChase`: with a clear line to the player a mob chases exactly as before; otherwise it
+> follows a `NavigationGrid`, a breadth-first distance map from the player over the tile cells
+> where a mob of its size fits (one search per mob size, redone only when the player changes
+> tile), stepping diagonally only past two open cells. A mob blocked by another mob aims one
+> cell further along the route to step round it. We chose a flow field over A* because one
+> search serves every mob, however many there are. In a 10-seed probe of wave 6 (8 mobs) and a
+> still player, 71 of 80 mobs got within 3 tiles (melee) or shooting range (archers) in 30 s, up
+> from 58; the rest were queued behind archers holding a corridor. A new test checks that a
+> lone slime reaches the player from 132 spots across the dungeon.
+
 > **Update (2026-11-30, Aayaan): spawning in the dungeon.** With the 3072 x 2048 dungeon and
 > the player-centred camera (#34), edge spawns landed about 1,400 px away and most mobs never
 > reached the player. Waves now spawn 1 to 5 tiles outside the 960 x 640 view centred on the
 > player (`NearPlayerSpawnPositionStrategy`), falling back to the old edge spots when the map fits
 > on one screen (`FirstAvailableSpawnPositionStrategy`). In a 10-seed probe, wave-1 slimes now
 > spawn 385 to 811 px away and 23 of 30 reach a still player within 60 s (previously about 1 in
-> 3). Mobs trapped behind room walls are left for grid pathfinding in a follow-up.
+> 3). Mobs trapped behind room walls were left for grid pathfinding (see the pathfinding note).
 
 > **Update (2026-11-30, Aayaan): orc, skeleton archer and mixed waves.**
 >
