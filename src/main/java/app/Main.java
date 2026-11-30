@@ -5,7 +5,6 @@ import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
 import entity.CrystalBurstSpell;
-import entity.Enemy;
 import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Player;
@@ -33,10 +32,17 @@ import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
+import use_case.generate_mob_waves.ArrowShot;
+import use_case.generate_mob_waves.ContactBehavior;
+import use_case.generate_mob_waves.EnemyKind;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
-import use_case.generate_mob_waves.MobCombatSettings;
+import use_case.generate_mob_waves.Knockback;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
+import use_case.generate_mob_waves.RangedBehavior;
+import use_case.generate_mob_waves.ReachSwingBehavior;
+import use_case.generate_mob_waves.ScriptedWaveRoster;
+import use_case.generate_mob_waves.WaveRoster;
 import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
 import use_case.update_game.UpdateGameInteractor;
@@ -44,6 +50,7 @@ import view.ArrowSprite;
 import view.CrystalCastInput;
 import view.CrystalSprite;
 import view.EnemyHealthBar;
+import view.EnemySprite;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
@@ -69,29 +76,64 @@ public class Main {
     // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
 
-    // Mob waves (tunable MVP defaults). The 56 x 34 hitbox matches the slime art at exactly
-    // 2x scale, which keeps the pixel art crisp. Speed is 1.8 px per tick (10% under half the
-    // player's 4), so the player can outrun them.
+    // Mob waves (tunable MVP defaults).
     private static final int ENEMIES_PER_WAVE = 3;
-    // Each wave has one more slime than the last (3, 4, 5, ...), so rounds get harder.
+    // Each wave has one more mob than the last (3, 4, 5, ...), so rounds get harder.
     private static final int EXTRA_ENEMIES_PER_WAVE = 1;
-    // ... until the cap: every wave from wave 8 on has 10 slimes.
+    // ... until the cap: every wave from wave 8 on has 10 mobs.
     private static final int MAX_ENEMIES_PER_WAVE = 10;
-    private static final double ENEMY_WIDTH = 56;
-    private static final double ENEMY_HEIGHT = 34;
-    private static final double ENEMY_SPEED = 1.8;
+    // Every hitbox matches its art at exactly 2x scale, which keeps the pixel art crisp.
+    // Slime: speed 1.8 px per tick (10% under half the player's 4), 1 health, and a touch deals
+    // 1 damage at most once a second.
+    static final String SLIME = "slime";
+    private static final double SLIME_WIDTH = 56;
+    private static final double SLIME_HEIGHT = 34;
+    private static final double SLIME_SPEED = 1.8;
+    private static final int SLIME_HEALTH = 1;
+    private static final int SLIME_DAMAGE = 1;
+    private static final int SLIME_COOLDOWN_TICKS = 60;
+    // Armored orc (brute): slow, 5 health. From up to one tile (32 px) away it winds up a 3-damage
+    // axe swing; the blow lands on the swing's big frame (tick 24 of the 42-tick animation), and
+    // a new swing can start every 2 seconds.
+    static final String ORC = "armored_orc";
+    private static final double ORC_WIDTH = 50;
+    private static final double ORC_HEIGHT = 42;
+    private static final double ORC_SPEED = 1.2;
+    private static final int ORC_HEALTH = 5;
+    private static final int ORC_DAMAGE = 3;
+    private static final double ORC_REACH = TILE_SIZE;
+    static final int ORC_TICKS_PER_FRAME = 6;
+    static final int ORC_STRIKE_TICKS = 24;
+    static final int ORC_SWING_TICKS = 42;
+    private static final int ORC_COOLDOWN_TICKS = 120;
+    // Skeleton archer (ranger): medium speed, 3 health. It shoots from up to 5 tiles away, backs
+    // off inside 3 tiles, and its 2-damage arrow flies on the bow's release frame (tick 36 of the
+    // 54-tick animation); a new shot can start every 2.5 seconds.
+    static final String ARCHER = "skeleton_archer";
+    private static final double ARCHER_WIDTH = 42;
+    private static final double ARCHER_HEIGHT = 46;
+    private static final double ARCHER_SPEED = 1.5;
+    private static final int ARCHER_HEALTH = 3;
+    private static final double ARCHER_SHOOT_RANGE = 5 * TILE_SIZE;
+    private static final double ARCHER_RETREAT_RANGE = 3 * TILE_SIZE;
+    static final int ARCHER_TICKS_PER_FRAME = 6;
+    static final int ARCHER_RELEASE_TICKS = 36;
+    static final int ARCHER_SHOT_TICKS = 54;
+    private static final int ARCHER_COOLDOWN_TICKS = 150;
+    private static final int ARROW_DAMAGE = 2;
+    private static final double ARROW_SPEED = 5;
+    private static final double ARROW_SIZE = 10;
+    // From wave 4 on, each mob is an archer 35% of the time, an orc 25%, and otherwise a slime.
+    private static final double ARCHER_CHANCE = 0.35;
+    private static final double ORC_CHANCE = 0.25;
     private static final double SPAWN_EDGE_MARGIN = 16;
     // Random spawns land 16 to 80 px in from an edge, at least 192 px (6 tiles) from the player.
     private static final double SPAWN_BAND_DEPTH = 64;
     private static final double SPAWN_MIN_PLAYER_DISTANCE = 192;
     private static final int SPAWN_CANDIDATES = 200;
-    // Living slimes keep at least this many pixels between each other so they never stack.
+    // Living mobs keep at least this many pixels between each other so they never stack.
     private static final double ENEMY_SPACING = 2;
-    // Combat: a slime has 1 health, and a touching slime deals 1 damage at most once a second.
-    private static final int ENEMY_HEALTH = 1;
-    private static final int ENEMY_CONTACT_DAMAGE = 1;
-    private static final int ENEMY_ATTACK_COOLDOWN_TICKS = 60;
-    // A hit knocks the player one tile (32 px) away from the slime over 12 ticks (0.2 s), during
+    // A hit knocks the player one tile (32 px) away from the blow over 12 ticks (0.2 s), during
     // which the player cannot steer and plays the hurt animation once.
     private static final double KNOCKBACK_DISTANCE = 32;
     private static final int KNOCKBACK_TICKS = 12;
@@ -158,19 +200,22 @@ public class Main {
         final GameController controller = new GameController(updateGame);
 
         // Generate Mob Waves: shares the same player object, so enemies chase where it really is.
-        // A defeated slime stays exactly as long as its death animation takes to play once.
-        SlimeSprite slimeSprite = new SlimeSprite();
+        // A defeated mob stays exactly as long as the longest death animation takes to play once.
+        Map<String, EnemySprite> mobSprites = createMobSprites();
+        int defeatTicks = 0;
+        for (EnemySprite sprite : mobSprites.values()) {
+            defeatTicks = Math.max(defeatTicks, sprite.getDeathAnimationTicks());
+        }
         EnemyWaveViewModel enemyWaveViewModel = new EnemyWaveViewModel();
         GenerateMobWavesInteractor generateMobWaves = new GenerateMobWavesInteractor(
                 new InMemoryEnemyWaveDataAccessObject(player, enemyWave, enemyTerrain),
                 new EnemyWavePresenter(enemyWaveViewModel),
                 new RandomEdgeSpawnPositionStrategy(new Random(), SPAWN_EDGE_MARGIN,
                         SPAWN_BAND_DEPTH, SPAWN_MIN_PLAYER_DISTANCE, SPAWN_CANDIDATES),
-                new MobWaveSettings(ENEMIES_PER_WAVE, ENEMY_WIDTH, ENEMY_HEIGHT, ENEMY_SPEED,
-                        ENEMY_SPACING, slimeSprite.getDeathAnimationTicks(),
-                        EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE),
-                new MobCombatSettings(ENEMY_HEALTH, ENEMY_CONTACT_DAMAGE,
-                        ENEMY_ATTACK_COOLDOWN_TICKS, KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
+                new MobWaveSettings(ENEMIES_PER_WAVE, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
+                        ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE),
+                createWaveRoster(new Random()),
+                new Knockback(KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
                 SCREEN_WIDTH, SCREEN_HEIGHT);
         final EnemyWaveController enemyWaveController = new EnemyWaveController(generateMobWaves);
 
@@ -196,9 +241,8 @@ public class Main {
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
-        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel,
-                Map.of(Enemy.DEFAULT_TYPE_ID, slimeSprite), new EnemyHealthBar(),
-                new ArrowSprite());
+        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, mobSprites,
+                new EnemyHealthBar(), new ArrowSprite());
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
@@ -219,6 +263,43 @@ public class Main {
         panel.requestFocusInWindow();
 
         new GameLoop(controller, enemyWaveController, castSpellController, keyboard, panel).start();
+    }
+
+    /**
+     * Builds the game's wave line-up: slimes, then an archer in wave 2, an orc and an archer in
+     * wave 3, then random mixes (see {@link ScriptedWaveRoster}).
+     *
+     * @param random where the randomness for wave 4 on comes from
+     * @return the roster with the game's three kinds of mob
+     */
+    static WaveRoster createWaveRoster(Random random) {
+        EnemyKind slime = new EnemyKind(SLIME, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
+                SLIME_HEALTH, new ContactBehavior(SLIME_DAMAGE, SLIME_COOLDOWN_TICKS));
+        EnemyKind orc = new EnemyKind(ORC, ORC_WIDTH, ORC_HEIGHT, ORC_SPEED, ORC_HEALTH,
+                new ReachSwingBehavior(ORC_DAMAGE, ORC_REACH, ORC_STRIKE_TICKS, ORC_SWING_TICKS,
+                        ORC_COOLDOWN_TICKS));
+        EnemyKind archer = new EnemyKind(ARCHER, ARCHER_WIDTH, ARCHER_HEIGHT, ARCHER_SPEED,
+                ARCHER_HEALTH, new RangedBehavior(ARCHER_SHOOT_RANGE, ARCHER_RETREAT_RANGE,
+                        ARCHER_RELEASE_TICKS, ARCHER_SHOT_TICKS, ARCHER_COOLDOWN_TICKS,
+                        new ArrowShot(ARROW_DAMAGE, ARROW_SPEED, ARROW_SIZE)));
+        return new ScriptedWaveRoster(slime, archer, orc, random, ARCHER_CHANCE, ORC_CHANCE);
+    }
+
+    /**
+     * Loads the artwork for each kind of mob, by type ID.
+     *
+     * @return the sprites for the slime, the armored orc and the skeleton archer
+     * @throws IllegalStateException if a sheet is missing or has an unexpected layout
+     */
+    static Map<String, EnemySprite> createMobSprites() {
+        String orc = "/sprites/enemy/orc/armored-orc-";
+        String archer = "/sprites/enemy/skeleton-archer/skeleton-archer-";
+        return Map.of(
+                SLIME, new SlimeSprite(),
+                ORC, new EnemySprite(orc + "idle.png", orc + "walk.png", orc + "attack.png",
+                        orc + "death.png", ORC_TICKS_PER_FRAME),
+                ARCHER, new EnemySprite(archer + "idle.png", archer + "walk.png",
+                        archer + "attack.png", archer + "death.png", ARCHER_TICKS_PER_FRAME));
     }
 
     /**
