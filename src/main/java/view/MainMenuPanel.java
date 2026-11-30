@@ -2,7 +2,6 @@ package view;
 
 import interface_adapter.game.PlayerAnimation;
 import interface_adapter.main_menu.MainMenuController;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -12,7 +11,6 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import javax.swing.ButtonModel;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -31,24 +29,14 @@ public class MainMenuPanel extends JPanel {
     /** The menu's solid background colour. */
     public static final Color BACKGROUND = new Color(24, 18, 38);
     /** The title's fill colour. */
-    public static final Color TITLE_COLOR = new Color(242, 201, 76);
+    public static final Color TITLE_COLOR = MenuButton.GOLD;
 
     private static final Color TITLE_SHADOW = new Color(88, 52, 140);
     private static final Color GROUND_SHADOW = new Color(0, 0, 0, 90);
-    private static final Color BUTTON_FILL = new Color(60, 42, 92);
-    private static final Color BUTTON_HOVER = new Color(92, 66, 140);
-    private static final Color BUTTON_PRESSED = new Color(40, 28, 62);
-    private static final Color BUTTON_TEXT = new Color(240, 230, 255);
 
     private static final int TITLE_FONT_SIZE = 88;
     private static final int TITLE_SHADOW_OFFSET = 5;
-    private static final int BUTTON_FONT_SIZE = 26;
-    private static final int BUTTON_WIDTH = 220;
-    private static final int BUTTON_HEIGHT = 52;
     private static final int BUTTON_GAP = 18;
-    private static final int BUTTON_ARC = 14;
-    private static final float BORDER_WIDTH = 2f;
-    private static final float FOCUSED_BORDER_WIDTH = 4f;
     private static final int SHADOW_WIDTH = 96;
     private static final int SHADOW_HEIGHT = 18;
 
@@ -129,10 +117,12 @@ public class MainMenuPanel extends JPanel {
 
     @Override
     public void doLayout() {
-        int left = (getWidth() - BUTTON_WIDTH) / 2;
+        int width = MenuButton.SIZE.width;
+        int height = MenuButton.SIZE.height;
+        int left = (getWidth() - width) / 2;
         int top = (int) Math.round(getHeight() * BUTTONS_TOP);
-        playButton.setBounds(left, top, BUTTON_WIDTH, BUTTON_HEIGHT);
-        exitButton.setBounds(left, top + BUTTON_HEIGHT + BUTTON_GAP, BUTTON_WIDTH, BUTTON_HEIGHT);
+        playButton.setBounds(left, top, width, height);
+        exitButton.setBounds(left, top + height + BUTTON_GAP, width, height);
     }
 
     @Override
@@ -176,53 +166,5 @@ public class MainMenuPanel extends JPanel {
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         wizard.draw(g2, PlayerAnimation.IDLE, tick, centerX, feet, false);
-    }
-
-    /** A flat rounded button that brightens on hover and darkens while pressed. */
-    private static final class MenuButton extends JButton {
-        MenuButton(String label) {
-            super(label);
-            setFont(new Font(Font.SERIF, Font.BOLD, BUTTON_FONT_SIZE));
-            setForeground(BUTTON_TEXT);
-            setContentAreaFilled(false);
-            setBorderPainted(false);
-            setFocusPainted(false);
-            setOpaque(false);
-            setRolloverEnabled(true);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(fill(getModel()));
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, BUTTON_ARC, BUTTON_ARC);
-                float border = BORDER_WIDTH;
-                if (isFocusOwner()) {
-                    border = FOCUSED_BORDER_WIDTH;
-                }
-                g2.setStroke(new BasicStroke(border));
-                g2.setColor(TITLE_COLOR);
-                int inset = (int) Math.ceil(border / 2);
-                g2.drawRoundRect(inset, inset, getWidth() - 1 - 2 * inset,
-                        getHeight() - 1 - 2 * inset, BUTTON_ARC, BUTTON_ARC);
-            } finally {
-                g2.dispose();
-            }
-            // Draws the label on top of the custom background.
-            super.paintComponent(g);
-        }
-
-        private static Color fill(ButtonModel model) {
-            if (model.isPressed()) {
-                return BUTTON_PRESSED;
-            }
-            if (model.isRollover()) {
-                return BUTTON_HOVER;
-            }
-            return BUTTON_FILL;
-        }
     }
 }

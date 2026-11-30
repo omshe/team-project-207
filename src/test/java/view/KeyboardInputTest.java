@@ -3,6 +3,7 @@ package view;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,17 @@ class KeyboardInputTest {
 
         release(KeyEvent.VK_LEFT);
         assertFalse(keyboard.isLeft());
+    }
+
+    @Test
+    void losingFocusReleasesEveryHeldKey() {
+        press(KeyEvent.VK_W);
+        press(KeyEvent.VK_D);
+
+        keyboard.focus().focusLost(new FocusEvent(source, FocusEvent.FOCUS_LOST));
+
+        assertFalse(keyboard.isUp());
+        assertFalse(keyboard.isRight());
     }
 
     @Test

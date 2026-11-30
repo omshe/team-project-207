@@ -3,21 +3,29 @@ package view;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
 import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Window;
 import java.awt.event.WindowEvent;
 import java.util.EnumMap;
 import java.util.Map;
 import javax.swing.JComponent;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 /**
- * Shows one registered screen at a time, switching whenever the screen view model's active
- * screen changes, and closes its window when the view model asks. Use it on Swing's thread.
+ * Shows the screen the screen view model says is active, and closes its window when the view
+ * model asks. A full screen replaces the others; an overlay screen (such as the pause menu) is
+ * drawn on top of the screen it belongs to, which stays visible underneath. Use it on Swing's
+ * thread.
  */
-public class ScreenDeck extends JPanel {
+public class ScreenDeck extends JLayeredPane {
     private final CardLayout cards = new CardLayout();
+    private final JPanel cardPanel = new JPanel(cards);
     private final Map<Screen, JComponent> screens = new EnumMap<>(Screen.class);
+    private final Map<Screen, JComponent> overlays = new EnumMap<>(Screen.class);
+    private final Map<Screen, Screen> overlayBases = new EnumMap<>(Screen.class);
     private final ScreenViewModel viewModel;
 
     /**
@@ -27,7 +35,7 @@ public class ScreenDeck extends JPanel {
      */
     public ScreenDeck(ScreenViewModel viewModel) {
         this.viewModel = viewModel;
-        setLayout(cards);
+        add(cardPanel, JLayeredPane.DEFAULT_LAYER);
         viewModel.addPropertyChangeListener(ScreenViewModel.ACTIVE_SCREEN,
                 event -> showActiveScreen());
         viewModel.addPropertyChangeListener(ScreenViewModel.CLOSE_REQUESTED,
@@ -35,15 +43,30 @@ public class ScreenDeck extends JPanel {
     }
 
     /**
-     * Registers the component that draws a screen. The active screen stays the one showing.
+     * Registers the component that draws a full screen. The active screen stays the one showing.
      *
      * @param screen    which screen the component draws; register each screen only once
      * @param component the screen's view; must not be null
      */
     public void addScreen(Screen screen, JComponent component) {
         screens.put(screen, component);
-        add(component, screen.name());
-        cards.show(this, viewModel.getActiveScreen().name());
+        cardPanel.add(component, screen.name());
+        arrange();
+    }
+
+    /**
+     * Registers the component that draws an overlay screen. While the overlay is active, its
+     * base screen shows underneath it, so the overlay should be at least partly transparent.
+     *
+     * @param screen    which screen the overlay draws; register each screen only once
+     * @param base      the full screen shown underneath; should also be registered
+     * @param component the overlay's view; must not be null
+     */
+    public void addOverlay(Screen screen, Screen base, JComponent component) {
+        overlays.put(screen, component);
+        overlayBases.put(screen, base);
+        add(component, JLayeredPane.PALETTE_LAYER);
+        arrange();
     }
 
     /**
@@ -54,10 +77,37 @@ public class ScreenDeck extends JPanel {
         Screen active = viewModel.getActiveScreen();
         JComponent component = screens.get(active);
         if (component == null) {
+            component = overlays.get(active);
+        }
+        if (component == null) {
             return;
         }
-        cards.show(this, active.name());
+        arrange();
         component.requestFocusInWindow();
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+        return cardPanel.getPreferredSize();
+    }
+
+    @Override
+    public void doLayout() {
+        // Every layer fills the deck.
+        for (Component child : getComponents()) {
+            child.setBounds(0, 0, getWidth(), getHeight());
+        }
+    }
+
+    /** Shows the active screen's card (or its base's) and only the active overlay. */
+    private void arrange() {
+        Screen active = viewModel.getActiveScreen();
+        Screen card = overlayBases.getOrDefault(active, active);
+        cards.show(cardPanel, card.name());
+        for (Map.Entry<Screen, JComponent> overlay : overlays.entrySet()) {
+            overlay.getValue().setVisible(overlay.getKey() == active);
+        }
+        repaint();
     }
 
     /** Closes the window as its close button would, so its close operation runs. */

@@ -7,6 +7,8 @@ package interface_adapter.screen;
 public enum Screen {
     /** The title screen with the Play and Exit choices. */
     MAIN_MENU,
-    /** The arena where a run is played. */
-    GAME
+    /** The arena where a run is played. The run only advances while this screen is active. */
+    GAME,
+    /** The pause menu, shown over the frozen arena. */
+    PAUSED
 }

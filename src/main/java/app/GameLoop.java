@@ -20,6 +20,7 @@ public class GameLoop implements Runnable {
     private final KeyboardInput keyboard;
     private final JPanel screen;
     private volatile boolean running;
+    private volatile boolean paused;
     private Thread thread;
 
     /**
@@ -57,6 +58,22 @@ public class GameLoop implements Runnable {
         running = false;
     }
 
+    /**
+     * Stops running ticks until {@link #resume()} is called. The thread keeps going, so resuming
+     * is instant. A tick already in progress finishes first.
+     */
+    public void pause() {
+        paused = true;
+    }
+
+    /**
+     * Runs ticks again after {@link #pause()}. Time spent paused is skipped, not caught up.
+     * Does nothing if the loop is not paused.
+     */
+    public void resume() {
+        paused = false;
+    }
+
     @Override
     public void run() {
         final double nanosPerTick = 1_000_000_000.0 / TICKS_PER_SECOND;
@@ -65,7 +82,12 @@ public class GameLoop implements Runnable {
 
         while (running) {
             long now = System.nanoTime();
-            pendingTicks += (now - last) / nanosPerTick;
+            if (paused) {
+                // Forget the paused time, so resuming does not run a burst of catch-up ticks.
+                pendingTicks = 0;
+            } else {
+                pendingTicks += (now - last) / nanosPerTick;
+            }
             last = now;
 
             if (pendingTicks >= 1) {

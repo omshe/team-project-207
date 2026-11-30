@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -37,6 +38,51 @@ class ScreenDeckTest {
 
             assertTrue(game.isVisible());
             assertFalse(menu.isVisible());
+        });
+    }
+
+    @Test
+    void showsAnOverlayOnTopOfItsBaseScreen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ScreenViewModel screens = new ScreenViewModel(Screen.GAME);
+            JPanel menu = new JPanel();
+            JPanel game = new JPanel();
+            JPanel pause = new JPanel();
+            ScreenDeck deck = new ScreenDeck(screens);
+            deck.addScreen(Screen.MAIN_MENU, menu);
+            deck.addScreen(Screen.GAME, game);
+            deck.addOverlay(Screen.PAUSED, Screen.GAME, pause);
+            assertFalse(pause.isVisible());
+
+            screens.setActiveScreen(Screen.PAUSED);
+
+            assertTrue(pause.isVisible());
+            assertTrue(game.isVisible());
+            assertFalse(menu.isVisible());
+
+            screens.setActiveScreen(Screen.GAME);
+
+            assertFalse(pause.isVisible());
+            assertTrue(game.isVisible());
+        });
+    }
+
+    @Test
+    void sizesEveryLayerToTheDeck() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ScreenViewModel screens = new ScreenViewModel(Screen.GAME);
+            JPanel game = new JPanel();
+            game.setPreferredSize(new Dimension(320, 200));
+            JPanel pause = new JPanel();
+            ScreenDeck deck = new ScreenDeck(screens);
+            deck.addScreen(Screen.GAME, game);
+            deck.addOverlay(Screen.PAUSED, Screen.GAME, pause);
+
+            deck.setSize(deck.getPreferredSize());
+            deck.doLayout();
+
+            assertEquals(new Dimension(320, 200), deck.getPreferredSize());
+            assertEquals(new Dimension(320, 200), pause.getSize());
         });
     }
 
