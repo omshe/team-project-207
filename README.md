@@ -618,6 +618,7 @@ Loads the terrain once at startup and prepares a cached map image, separately fr
 The map MVP is implemented and verified, including startup and game-panel integration.
 
 - `entity/TileType`: interface for immutable terrain types. `WaterTileType` has ID 0 and blocks walking; `DirtTileType` has ID 1 and permits walking.
+- `entity/BasicTileType`: stores a dungeon tile's ID and whether it permits walking.
 - `entity/TileTypeRegistry`: resolves IDs through registered terrain objects and rejects duplicate or unknown IDs.
 - `entity/TileMap`: an immutable grid of terrain objects, pixel-coordinate lookup and walkability (no Swing or file access).
 - `use_case/load_map`: `LoadMapInputBoundary` and immutable `LoadMapInputData` accept a map name. `LoadMapInteractor` loads through `MapDataAccessInterface`, then sends an immutable `LoadMapOutputData` snapshot of tile IDs and tile size through `LoadMapOutputBoundary`. Invalid names and `MapLoadingException` failures go through the fail output; the input boundary returns `void`.
@@ -629,8 +630,9 @@ The map MVP is implemented and verified, including startup and game-panel integr
 - `view/MapRenderer`: depends on `TileImageSource` and reads only `MapState`. It builds a cached image at the map's pixel dimensions, rebuilds when the grid or tile size changes, and preserves the last complete image if rendering fails. Loading/rendering error text is available through `getErrorMessage()`.
 - `view/MapLayer`: reads `MapViewModel`, draws the cached background at the top-left, and wraps error text into a banner. `GamePanel` receives the map, enemy-wave and projectile layers plus the player sprite. It draws terrain, enemies, the wizard, projectiles and then any map error. It subscribes to map changes while displayed and removes its listener when detached.
 - `view/GameWindow.showStartupError`: displays a failure dialog before a playable window is opened.
-- `app/MapBuilder`: owns the one terrain-registry definition (`standardTileTypes()`) and wires a map source (by default the file reader), use case, presenter and renderer; requests the starting map through `MapController`; and returns a prepared `MapLayer`. A map or image failure reports one error and returns no layer.
-- `app/Main`: supplies `level1.txt`, tile size 32, the image mappings and one shared caching map source to `MapBuilder`, then reuses that already loaded map for the enemies' walkability checks. It opens the window and starts the existing loop only after map preparation succeeds.
+- `app/MapTiles`: registers the original arena and dungeon terrain and selects one PNG per distinct ID in the loaded map.
+- `app/MapBuilder`: connects the map source, loading use case, presenter and renderer. It prepares the tile images before returning a drawable layer and reports startup errors through the supplied callback.
+- `app/Main`: supplies `level1.txt`, tile size 32 and one shared caching map source to `MapBuilder`, then reuses that already loaded map for the enemies' walkability checks. It opens the window and starts the existing loop only after map preparation succeeds.
 
 The map flow is separate from per-tick player updates. Interactor tests use in-memory data
 access; an integration test connects the real file reader, controller, interactor, presenter
@@ -646,8 +648,9 @@ The file reader loads names such as `level1.txt` from `maps/` on the classpath, 
 depend on the current working directory. The production arena is
 `src/main/resources/maps/level1.txt`; small test maps live in `src/test/resources/maps/`.
 
-Each non-comment line is one row of integer tile IDs, separated by whitespace. With the MVP
-terrain registry, `0` is water and `1` is dirt. Blank lines and lines whose first non-whitespace
+Each non-comment line is one row of integer tile IDs, separated by whitespace. ID `0` is water
+and `1` is dirt. Dungeon IDs 100–233 permit walking and IDs 500–756 block it.
+Blank lines and lines whose first non-whitespace
 character is `#` are skipped. Every tile row must have the same number of columns. The tile size
 is supplied when constructing the reader; the production arena uses 32-pixel tiles.
 
@@ -664,7 +667,8 @@ after startup, the panel displays the error above the previously rendered map.
 The centre and outer edges are dirt, with two water areas elsewhere. The placeholder sprites
 are `src/main/resources/tiles/dirt.png` (solid green, `#00FF00`) and
 `src/main/resources/tiles/water.png` (solid blue, `#0000FF`), both opaque 32 × 32 PNGs.
-`Main` supplies the mapping `0 -> /tiles/water.png`, `1 -> /tiles/dirt.png`.
+`dungeon1.txt` uses 391 tile images at `/tiles/dungeon/<ID>.png`. Both maps load through the
+same builder. Startup selects `level1.txt`.
 
 The renderer reads the IDs supplied by the map view model and places each image in its tile
 cell. It uses the map's dimensions rather than fitting the map to the window. Repainting the
@@ -672,7 +676,7 @@ same state reuses the cached image; error-only changes also reuse it. The helper
 about player movement, enemy behaviour, fireballs or a camera.
 
 To edit the map, change the numbers in `level1.txt` and rebuild resources before the next run
-(for example, with `mvn compile`). Player collision and detailed tile artwork are deferred.
+(for example, with `mvn compile`). Player terrain collision is a separate feature.
 The terrain data marks water as non-walkable; the enemies use it (through `TileMap.isWalkable`)
 to stay on dirt. Fireballs should cross water.
 

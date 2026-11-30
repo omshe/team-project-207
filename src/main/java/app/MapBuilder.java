@@ -1,16 +1,15 @@
 package app;
 
 import data_access.FileMapDataAccessObject;
-import entity.DirtTileType;
 import entity.TileTypeRegistry;
-import entity.WaterTileType;
 import interface_adapter.map.MapController;
 import interface_adapter.map.MapPresenter;
+import interface_adapter.map.MapState;
 import interface_adapter.map.MapViewModel;
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import use_case.load_map.LoadMapInteractor;
 import use_case.load_map.MapDataAccessInterface;
 import view.MapLayer;
@@ -23,10 +22,16 @@ public final class MapBuilder {
      * Returns the terrain types every map in this game is built from. Startup code that loads
      * maps uses this one definition, so all map readers agree on what each tile ID means.
      *
-     * @return a registry of water and dirt
+     * @return a registry of the original arena and dungeon terrain types
      */
     public static TileTypeRegistry standardTileTypes() {
-        return new TileTypeRegistry(List.of(new WaterTileType(), new DirtTileType()));
+        return MapTiles.registry();
+    }
+
+    /** Prepares a bundled map with the images used by its terrain. */
+    MapLayer build(MapDataAccessInterface mapSource, String mapName, int tileSize,
+                   Consumer<String> showError) {
+        return prepare(mapSource, mapName, tileSize, state -> MapTiles.imagesFor(state), showError);
     }
 
     /**
@@ -62,6 +67,12 @@ public final class MapBuilder {
      */
     public MapLayer build(MapDataAccessInterface mapSource, String mapName, int tileSize,
                           Map<Integer, String> imagePaths, Consumer<String> showError) {
+        return prepare(mapSource, mapName, tileSize, state -> imagePaths, showError);
+    }
+
+    private MapLayer prepare(MapDataAccessInterface mapSource, String mapName, int tileSize,
+                             Function<MapState, Map<Integer, String>> imagePaths,
+                             Consumer<String> showError) {
         MapViewModel viewModel = new MapViewModel();
         MapPresenter presenter = new MapPresenter(viewModel);
         LoadMapInteractor loadMap = new LoadMapInteractor(mapSource, presenter);
@@ -74,7 +85,7 @@ public final class MapBuilder {
 
         TileSprites sprites;
         try {
-            sprites = new TileSprites(imagePaths, tileSize);
+            sprites = new TileSprites(imagePaths.apply(viewModel.getState()), tileSize);
         } catch (IOException error) {
             showError.accept(error.getMessage());
             return null;
