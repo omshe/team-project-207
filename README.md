@@ -104,18 +104,21 @@ Preconditions:
 
 Trigger: The player makes their first movement in the game. (Every later wave is triggered by the previous wave being defeated.)
 
-Success outcome: A wave of mobs appears inside the world, away from the player, and chases the player wherever they go over walkable ground, going around water and each other, and stopping when it reaches them. A mob that reaches the player hurts them, at most once a second per mob, and knocks them back. Mobs lose health when spells hit them; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
+Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, going around water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
 1. The player presses a movement key for the first time.
-2. The game places a wave of mobs at random spots on the outskirts of the world (near its edges, never right beside the player), on walkable ground, with a small gap between mobs.
+2. The game places a wave of mobs at random spots on the outskirts of the world (near its edges, never right beside the player), on walkable ground, with a small gap between mobs. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
 3. The game shows the current wave number.
-4. Every update, each living mob moves toward the player's current position, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob.
-5. A mob that reaches the player stops right beside them, without overlapping them.
-6. When the player moves away, the mob starts chasing again.
+4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
+5. A slime that reaches the player stops right beside them, without overlapping them.
+6. When the player moves away, the mob starts moving again.
 7. When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
-8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one.
-9. A living mob that is touching the player and has not attacked in the last second attacks: the player loses 1 health and is knocked back a short distance straight away from that mob (Use Case 1, extension 2b). Each mob keeps its own one-second wait, so several mobs can each hit.
+8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. As a reward for clearing the wave, the player regains 1 health, never above their maximum, and a green "+1 HP" briefly appears beside the health bar.
+9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
+   - A slime that is touching the player hits for 1, at most once a second.
+   - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
+   - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds.
 
 Extensions:
 - 1a. The player presses no movement keys, or only opposite keys that cancel out (left and right together).
@@ -133,18 +136,31 @@ Extensions:
   1. The mob stays where it is; it does not push the player or move through them.
 - 8a. At least one mob in the wave is still alive, or still playing its death animation.
   1. No new wave appears.
-- 9a. The mob attacked less than a second ago.
-  1. It does not attack yet; it stays beside the player and attacks once its second is up.
+- 8b. The player is already at full health when the next wave starts.
+  1. No health is added and no "+HP" appears.
+- 9a. The mob's attack is not ready yet (it attacked recently).
+  1. It does not attack yet; it keeps moving as in step 4 and attacks once its wait is over.
+- 9c. The player steps out of an orc's reach during its wind-up, or out of an arrow's path.
+  1. The blow misses, or the arrow flies past and disappears at the edge of the world; the player loses no health.
+- 9d. The archer is cornered (water or the world's edge behind it) while the player is too close.
+  1. It backs away along whichever direction is open, or stays put and keeps shooting.
 - 9b. The attack brings the player's health to 0 (the player is defeated).
   1. The game stops: the player, the mobs and the wave stay where they are, no new wave appears and spells can no longer be cast.
   2. A temporary "You died" screen covers the game. (The real death screen, with a restart, is planned.)
 
-Current numbers: the player starts with 10 health, each slime has 1 health, and a slime hit deals
-1 damage. Press F3 to outline every living mob's hitbox, to check that collisions match what is
-drawn.
+Current numbers: the player starts with 10 health and moves 4 px per tick.
+
+| Mob | Health | Speed (px per tick) | Attack |
+| --- | --- | --- | --- |
+| Slime | 1 | 1.8 | touch, 1 damage, once a second |
+| Armored orc (brute) | 5 | 1.2 | axe swing from up to one tile away, 3 damage, every 2 s |
+| Skeleton archer (ranger) | 3 | 1.5 | arrow from up to 5 tiles away, 2 damage, every 2.5 s |
+
+Press F3 to outline every living mob's hitbox, to check that collisions match what is drawn.
 
 Planned:
-- Later waves get faster or tougher, and new kinds of mob appear (waves already grow by one mob each).
+- Later waves get faster, and more kinds of mob appear (waves already grow by one mob each and
+  mix in tougher mobs).
 - The real death screen, from which the player can restart the game.
 
 ### Use Case 3
@@ -357,11 +373,13 @@ Represents an enemy spawned during a wave.
 
 *Implemented for the MVP:* `entity/Enemy` (position, hitbox size, speed in pixels per tick,
 a chase that stops at first contact and sidesteps around anything its `MovementSpace` forbids,
-health with `takeDamage` (defeated at 0), an attack cooldown, and a one-way `defeat()` with a
-timer), `entity/EnemyWave` (wave number, living and defeated enemies) and `entity/Hitbox` (pure
-rectangle geometry with the contact, overlap and separation rules). Attack damage is a wave
-setting (`MobCombatSettings`) and the attack is contact, so there is no separate attack range
-yet. Enemy types below are still **planned**.
+health with `takeDamage` (defeated at 0), a type ID such as `slime`, an attack cooldown, a timed
+attack swing (`startAttack`/`advanceAttack`), `retreatFrom` for keeping distance, and a one-way
+`defeat()` with a timer), `entity/EnemyProjectile` (a mob's arrow), `entity/EnemyWave` (wave
+number, living and defeated enemies, arrows in flight) and `entity/Hitbox` (pure rectangle
+geometry with the contact, overlap and separation rules). Each enemy type's damage, range and
+movement come from its `EnemyKind` and `EnemyBehavior` in the Generate Mob Waves use case
+(slime, armored orc and skeleton archer so far).
 
 Instance variables:
 - String enemyId — unique identifier for the enemy.
@@ -475,8 +493,15 @@ red bar in the top-left wooden panel: one segment per point of health, with the 
 segmented bar above it; mobs at full health show none, so today's 1-health slimes never do
 (layout: `docs/ui/health-bars/README.md`).
 
-When a whole wave is gone, the next one appears with one more slime (3, 4, 5, ... up to 10),
-at random spots around the edges of the map. Press F3 to show or hide the slimes' hitboxes.
+When a whole wave is gone, the next one appears with one more mob (3, 4, 5, ... up to 10), at
+random spots around the edges of the map. Wave 2 brings a skeleton archer, which keeps its
+distance and shoots dodgeable arrows (2 damage); wave 3 adds an armored orc, a slow 5-health
+brute whose telegraphed axe swing hits for 3 from one tile away (step back during the wind-up to
+dodge it). From wave 4 on, each mob is an archer 35% of the time and an orc 25% of the time,
+and those chances grow every wave up to 50% and 40%, so the game keeps getting harder.
+Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
+beside your health bar.
+Press F3 to show or hide the mobs' hitboxes.
 
 ### Tests, coverage and style
 
@@ -637,21 +662,29 @@ Runs every tick right after the player moves, as its own use case.
   cooldown has run out hit and knock back the player; once the player is defeated it freezes
   the wave) with its input/output boundaries and data,
   the `GenerateMobWavesDataAccessInterface` (player, wave, and whether an area is walkable),
-  `MobWaveSettings` (first wave size, growth per wave, size, speed, spacing, defeat duration),
-  `MobCombatSettings` (mob health, contact damage, attack cooldown, knockback distance and
-  duration)
-  and the `SpawnPositionStrategy` interface with two implementations:
+  `MobWaveSettings` (first wave size, growth per wave, size, speed, spacing, defeat duration,
+  health regained per new wave; `Player.heal` caps it at the maximum),
+  `MobCombatSettings` (single-kind health, contact damage, cooldown and knockback, used by the
+  older constructors), and the mob kinds: `EnemyKind` (type ID, size, speed, health, behaviour),
+  the `EnemyBehavior` interface (Strategy) with `ContactBehavior` (slime), `ReachSwingBehavior`
+  (orc: telegraphed, dodgeable swing) and `RangedBehavior` (archer: keep distance, shoot
+  `ArrowShot` arrows), `CombatContext` (what a behaviour may see and do on its turn), the
+  `WaveRoster` interface (Strategy) with `ScriptedWaveRoster` (the wave 1-3 script, then random
+  rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2 points per wave up
+  to 50% and 40%, with an injected `Random`) and `SingleKindRoster`, `Knockback`, and
+  `EnemyProjectileOutputData` and the `SpawnPositionStrategy` interface with two implementations:
   `RandomEdgeSpawnPositionStrategy` (used by the game: random spots 16 to 80 px in from an edge
-  and at least 192 px from the player) and `EdgeSpawnPositionStrategy` (fixed spots, used by
-  tests for repeatable layouts).
+  and at least 192 px from the player) and `EdgeSpawnPositionStrategy` (fixed spots, used by tests
+  for repeatable layouts).
 - `data_access`: `InMemoryEnemyWaveDataAccessObject` holds the shared player and the wave, and
   checks walkability against the loaded `TileMap` (every tile under the area must be walkable).
 - `interface_adapter/enemy_wave`: `EnemyWaveController` (keys -> direction),
   `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`), `EnemyWaveViewModel`.
-- `view`: `EnemyWaveLayer` (draws mobs, the wave heading and the optional hitbox outlines inside
-  `GamePanel`), `HitboxOverlayKey` (F3 toggles the outlines), `SlimeSprite` (chooses idle, walk
-  or death frames, fits the art to the hitbox, mirrors it), `SpriteSheet` (loads a classpath
-  PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).
+- `view`: `EnemyWaveLayer` (draws mobs by type ID, their arrows, health bars, the wave heading
+  and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
+  outlines), `EnemySprite` (chooses idle, walk, attack or death frames, fits the art to the
+  hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
+  flight), `SpriteSheet` (loads a classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).
 - Combat hook (Cast a Spell): each `ProjectileDefinition` has a damage and a blast size.
   `UpdateProjectilesInteractor` calls `Enemy.takeDamage` on the first living enemy a projectile
   reaches and, for a blast, on every other living enemy overlapping the blast square, each
@@ -663,17 +696,21 @@ Runs every tick right after the player moves, as its own use case.
   `GamePanel` draws `PlayerHealthHud` (the wooden panel and red bar in the top-left) and
   `DefeatPlaceholder` (a temporary "You died" overlay) once the player is defeated.
   `EnemyDisplayData` carries each mob's health, and `EnemyWaveLayer` draws an `EnemyHealthBar`
-  above each damaged, living mob and moves the wave heading under the HUD. Both bars are split
+  above each damaged, living mob and moves the wave heading under the HUD. The presenter turns
+  the health regained for clearing a wave into "+1 HP" text, which `EnemyWaveLayer` shows beside
+  the health bar, rising and fading over 1.5 seconds. Both bars are split
   into one segment per point of health, and the player's shows its health as `current / max`.
   Both bars load Jordan's art from `src/main/resources/ui/hud/` (through `HudImage`) and follow
   the layout in `docs/ui/health-bars/README.md`. `Main` creates the HUD and the health bar and
   passes them in; the view classes never create their own collaborators.
 
-Tunable defaults (in `Main`): 3 slimes in wave 1 and one more in each later wave up to 10, random
-outskirts spawns, a 56 x 34 px hitbox (exactly the area the idle and walk art covers at 2x,
-checked by `SlimeSpriteTest`), 1.8 px per tick (10% under half the player's speed), at least
-2 px between slimes, a defeated slime stays for its 32-tick death animation, 10 player health,
-1 slime health, 1 damage per slime hit at most every 60 ticks, a 32 px knockback over 12 ticks,
+Tunable defaults (in `Main`): 3 mobs in wave 1 and one more in each later wave up to 10, random
+outskirts spawns, hitboxes that match each mob's idle and walk art at exactly 2x (slime 56 x 34,
+orc 50 x 42, archer 42 x 46), speeds of 1.8 (slime), 1.2 (orc) and 1.5 (archer) px per tick
+against the player's 4, attack timings tied to the art (`MixedWaveIntegrationTest` checks
+that the orc's 42-tick swing and the archer's 54-tick shot match their sheets), at least 2 px
+between mobs, a defeated slime stays for its 32-tick death animation, 10 player health, 1 slime
+health, 1 damage per slime hit at most every 60 ticks, a 32 px knockback over 12 ticks,
 Fireball 1 damage in a 96 px blast, Crystal Burst core 3 and shards 1. The enemies use the same
 loaded `TileMap` that is drawn: `Main` reads `level1.txt` once through a
 `CachingMapDataAccessObject`, and `MapBuilder` and the enemy terrain checks share it.
