@@ -66,7 +66,8 @@ public class Main {
     private static final int PLAYER_MAX_HEALTH = 10;
 
     // Mob waves (tunable MVP defaults). The 56 x 34 hitbox matches the slime art at exactly
-    // 2x scale, which keeps the pixel art crisp. Speed is half the player's, so they can outrun it.
+    // 2x scale, which keeps the pixel art crisp. Speed is 1.8 px per tick (10% under half the
+    // player's 4), so the player can outrun them.
     private static final int ENEMIES_PER_WAVE = 3;
     // Each wave has one more slime than the last (3, 4, 5, ...), so rounds get harder.
     private static final int EXTRA_ENEMIES_PER_WAVE = 1;
@@ -74,7 +75,7 @@ public class Main {
     private static final int MAX_ENEMIES_PER_WAVE = 10;
     private static final double ENEMY_WIDTH = 56;
     private static final double ENEMY_HEIGHT = 34;
-    private static final double ENEMY_SPEED = 2;
+    private static final double ENEMY_SPEED = 1.8;
     private static final double SPAWN_EDGE_MARGIN = 16;
     // Random spawns land 16 to 80 px in from an edge, at least 192 px (6 tiles) from the player.
     private static final double SPAWN_BAND_DEPTH = 64;
