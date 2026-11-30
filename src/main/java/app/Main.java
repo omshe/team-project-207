@@ -4,9 +4,13 @@ import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Player;
+import entity.ProjectileDefinition;
+import entity.ShardFan;
+import entity.Spell;
 import entity.TileMap;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.cast_spell.CastSpellPresenter;
@@ -19,11 +23,15 @@ import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import use_case.cast_spell.CastSpellInteractor;
+import use_case.cast_spell.ProjectileImpactBehavior;
+import use_case.cast_spell.ShatterIntoFanBehavior;
+import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.MobWaveSettings;
@@ -32,6 +40,8 @@ import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
 import use_case.prepare_spell.CapturedDrawing;
 import use_case.update_game.UpdateGameInteractor;
+import view.CrystalCastInput;
+import view.CrystalSprite;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
@@ -42,6 +52,7 @@ import view.MapLayer;
 import view.MouseCastInput;
 import view.PlayerSprite;
 import view.ProjectileLayer;
+import view.ProjectileSprite;
 import view.SlimeSprite;
 
 /** Assembles the game, prepares its map, and starts it on Swing's event thread. */
@@ -75,6 +86,14 @@ public class Main {
     private static final double PROJECTILE_SPEED = 8;
     private static final double PROJECTILE_WIDTH = 24;
     private static final double PROJECTILE_HEIGHT = 16;
+    private static final double CRYSTAL_CORE_SPEED = 8;
+    private static final double CRYSTAL_CORE_SIZE = 16;
+    private static final double CRYSTAL_SHARD_SPEED = 10;
+    private static final double CRYSTAL_SHARD_SIZE = 8;
+    private static final List<Double> SHARD_FAN_DEGREES = List.of(-25.0, 0.0, 25.0);
+    private static final String FIREBALL_TYPE = "fireball";
+    private static final String CRYSTAL_CORE_TYPE = "crystal_core";
+    private static final String CRYSTAL_SHARD_TYPE = "crystal_shard";
 
     /**
      * Starts the game.
@@ -137,18 +156,25 @@ public class Main {
         InMemoryCastSpellDataAccessObject castDataAccess =
                 new InMemoryCastSpellDataAccessObject(player, enemyWave);
         FireballSpell fireball = new FireballSpell();
+        CrystalBurstSpell crystal = new CrystalBurstSpell();
+        ProjectileConfiguration projectiles;
+        try {
+            projectiles = createProjectileConfiguration(fireball, crystal);
+        } catch (IllegalArgumentException | IllegalStateException error) {
+            GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
+            return;
+        }
         CastSpellController castSpellController = new CastSpellController(
                 new CastSpellInteractor(castDataAccess, castSpellPresenter,
-                        Map.of(fireball.getId(), fireball), PROJECTILE_SPEED,
-                        PROJECTILE_WIDTH, PROJECTILE_HEIGHT),
+                        projectiles.getCastDefinitions()),
                 new UpdateProjectilesInteractor(castDataAccess, castSpellPresenter,
-                        SCREEN_WIDTH, SCREEN_HEIGHT));
+                        SCREEN_WIDTH, SCREEN_HEIGHT, projectiles.getImpactBehaviors()));
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
         EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, slimeSprite);
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
-                Map.of(fireball.getId(), new FireballSprite()));
+                projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
                 projectileLayer, SCREEN_WIDTH, SCREEN_HEIGHT);
         panel.addKeyListener(keyboard);
@@ -159,11 +185,53 @@ public class Main {
         DrawingFeature.installForCurrentMode(panel,
                 new MouseCastInput(castSpellController, fireball.getId()),
                 capture -> latestDrawing.set(capture))
-                .ifPresent(drawing -> drawing.watchWindow(window));
+                .ifPresentOrElse(drawing -> drawing.watchWindow(window), () -> {
+                    CrystalCastInput crystalInput = new CrystalCastInput(
+                            castSpellController, panel, crystal.getId());
+                    panel.addKeyListener(crystalInput);
+                    panel.addFocusListener(crystalInput);
+                });
         window.setVisible(true);
         panel.requestFocusInWindow();
 
         new GameLoop(controller, enemyWaveController, castSpellController, keyboard, panel).start();
+    }
+
+    /**
+     * Builds and validates the projectile configuration used by the running game.
+     *
+     * @param fireball identity used by the existing left-click control
+     * @param crystal identity used by the E-key control
+     * @return complete immutable registries, including non-castable shard definitions
+     * @throws NullPointerException if either spell is null
+     * @throws IllegalArgumentException if definitions or cast registrations are inconsistent
+     * @throws IllegalStateException if an impact behavior or usable sprite is missing
+     */
+    static ProjectileConfiguration createProjectileConfiguration(Spell fireball, Spell crystal) {
+        ProjectileDefinition fireballFlight = new ProjectileDefinition(fireball, FIREBALL_TYPE,
+                PROJECTILE_SPEED, PROJECTILE_WIDTH, PROJECTILE_HEIGHT);
+        ProjectileDefinition crystalFlight = new ProjectileDefinition(crystal, CRYSTAL_CORE_TYPE,
+                CRYSTAL_CORE_SPEED, CRYSTAL_CORE_SIZE, CRYSTAL_CORE_SIZE);
+        ProjectileDefinition shardFlight = new ProjectileDefinition(crystal, CRYSTAL_SHARD_TYPE,
+                CRYSTAL_SHARD_SPEED, CRYSTAL_SHARD_SIZE, CRYSTAL_SHARD_SIZE);
+        TerminalImpactBehavior terminal = new TerminalImpactBehavior();
+        ShatterIntoFanBehavior shatter = new ShatterIntoFanBehavior(
+                new ShardFan(shardFlight, SHARD_FAN_DEGREES));
+        Map<String, ProjectileImpactBehavior> behaviors = Map.of(
+                fireballFlight.getProjectileTypeId(), terminal,
+                crystalFlight.getProjectileTypeId(), shatter,
+                shardFlight.getProjectileTypeId(), terminal);
+        Map<String, ProjectileSprite> sprites = Map.of(
+                fireballFlight.getProjectileTypeId(), new FireballSprite(),
+                crystalFlight.getProjectileTypeId(), new CrystalSprite(
+                        "/sprites/spells/crystal_burst/crystal-core-flight.png",
+                        "/sprites/spells/crystal_burst/crystal-core-shatter.png"),
+                shardFlight.getProjectileTypeId(), new CrystalSprite(
+                        "/sprites/spells/crystal_burst/crystal-shard-flight.png",
+                        "/sprites/spells/crystal_burst/crystal-shard-impact.png"));
+        return new ProjectileConfiguration(List.of(fireballFlight, crystalFlight, shardFlight),
+                Map.of(fireball.getId(), fireballFlight, crystal.getId(), crystalFlight),
+                behaviors, sprites);
     }
 
     /**
