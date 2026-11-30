@@ -73,7 +73,8 @@ public class Main {
     private static final int PLAYER_SIZE = 48;
     private static final double PLAYER_SPEED = 4;
     private static final int TILE_SIZE = 32;
-    private static final String STARTING_MAP = "dungeon1.txt";    // The player starts with 10 health; each slime hit takes 1.
+    private static final String STARTING_MAP = "level1.txt";
+    // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
 
     // Mob waves (tunable MVP defaults).
@@ -180,6 +181,7 @@ public class Main {
         MapDataAccessInterface maps = new CachingMapDataAccessObject(
                 new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE));
         MapLayer mapLayer = new MapBuilder().build(maps, STARTING_MAP, TILE_SIZE,
+                Map.of(0, "/tiles/water.png", 1, "/tiles/dirt.png"),
                 message -> GameWindow.showStartupError(message));
         if (mapLayer == null) {
             return;

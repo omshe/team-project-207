@@ -632,7 +632,7 @@ The map MVP is implemented and verified, including startup and game-panel integr
 - `view/GameWindow.showStartupError`: displays a failure dialog before a playable window is opened.
 - `app/MapTiles`: registers the original arena and dungeon terrain and selects one PNG per distinct ID in the loaded map.
 - `app/MapBuilder`: connects the map source, loading use case, presenter and renderer. It prepares the tile images before returning a drawable layer and reports startup errors through the supplied callback.
-- `app/Main`: supplies `level1.txt`, tile size 32 and one shared caching map source to `MapBuilder`, then reuses that already loaded map for the enemies' walkability checks. It opens the window and starts the existing loop only after map preparation succeeds.
+- `app/Main`: supplies the starting map, tile size 32 and one shared caching map source to `MapBuilder`, then reuses that already loaded map for the enemies' walkability checks. It opens the window and starts the existing loop only after map preparation succeeds.
 
 The map flow is separate from per-tick player updates. Interactor tests use in-memory data
 access; an integration test connects the real file reader, controller, interactor, presenter
@@ -645,8 +645,8 @@ Cached tile and map images are shared within the view and must be treated as rea
 #### Map resource format
 
 The file reader loads names such as `level1.txt` from `maps/` on the classpath, so it does not
-depend on the current working directory. The production arena is
-`src/main/resources/maps/level1.txt`; small test maps live in `src/test/resources/maps/`.
+depend on the current working directory. Bundled maps live in `src/main/resources/maps/`
+and small test maps live in `src/test/resources/maps/`.
 
 Each non-comment line is one row of integer tile IDs, separated by whitespace. ID `0` is water
 and `1` is dirt. Dungeon IDs 100–233 permit walking and IDs 500–756 block it.
@@ -668,7 +668,7 @@ The centre and outer edges are dirt, with two water areas elsewhere. The placeho
 are `src/main/resources/tiles/dirt.png` (solid green, `#00FF00`) and
 `src/main/resources/tiles/water.png` (solid blue, `#0000FF`), both opaque 32 × 32 PNGs.
 `dungeon1.txt` uses 391 tile images at `/tiles/dungeon/<ID>.png`. Both maps load through the
-same builder. Startup selects `level1.txt`.
+same builder. `Main.STARTING_MAP` selects the map at startup.
 
 The renderer reads the IDs supplied by the map view model and places each image in its tile
 cell. It uses the map's dimensions rather than fitting the map to the window. Repainting the
@@ -690,19 +690,20 @@ the shipped map and tile images, with a placeholder player at its starting posit
 
 ![Map MVP: green dirt, two blue water areas and the white player](docs/images/map-mvp.png)
 
-### Architecture (Dungeon camera, Seran — planned)
+### Architecture (Dungeon camera, Seran)
 
-The camera extends the display of Enter the World and Move the Player. Gameplay positions
-remain in world coordinates; camera movement changes only their presentation. These additions
-are not yet connected to the game.
+`interface_adapter/camera/CameraViewport` describes one frame using the rounded player
+position from `GameState` and the viewport dimensions in logical pixels. Its origin is the
+world position at the top-left of the window. Drawing subtracts this origin and aiming adds
+it back. The game panel currently uses a fixed view.
+
+**Planned integration**
 
 `maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
 960 × 640 window. IDs 100–233 are walkable and 500–756 are blocked, with images at
 `tiles/dungeon/<ID>.png`. The player starts at the map's exact centre on walkable ground.
 Movement, spawning and projectile boundaries use the full map dimensions.
 
-- `interface_adapter/camera`: immutable camera state and centring calculations using the
-  player's displayed position and the viewport dimensions, without Swing or entity access.
 - `view`: one camera snapshot positions the world layers for each frame. HUD elements and
   drawing ink remain in screen coordinates. Visibility affects drawing only.
 - `app`: supplies the dungeon resources, map-sized gameplay bounds, centred player start and
@@ -803,7 +804,7 @@ that the orc's 42-tick swing and the archer's 54-tick shot match their sheets), 
 between mobs, a defeated slime stays for its 32-tick death animation, 10 player health, 1 slime
 health, 1 damage per slime hit at most every 60 ticks, a 32 px knockback over 12 ticks,
 Fireball 1 damage in a 96 px blast, Crystal Burst core 3 and shards 1. The enemies use the same
-loaded `TileMap` that is drawn: `Main` reads `level1.txt` once through a
+loaded `TileMap` that is drawn: `Main` reads the starting map once through a
 `CachingMapDataAccessObject`, and `MapBuilder` and the enemy terrain checks share it.
 
 ---

@@ -14,8 +14,8 @@ public class GameState {
     /**
      * Creates a snapshot.
      *
-     * @param playerX             the player's x on screen, in whole pixels
-     * @param playerY             the player's y on screen, in whole pixels
+     * @param playerX             world x of the player's left edge, rounded for display
+     * @param playerY             world y of the player's top edge, rounded for display
      * @param playerSize          width and height of the player box, in pixels
      * @param playerAnimation     which animation to play
      * @param playerFacingLeft    whether to draw the player mirrored
