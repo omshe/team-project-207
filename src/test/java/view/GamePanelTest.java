@@ -177,7 +177,8 @@ class GamePanelTest {
             int repaintCount = panel.repaints;
 
             enemies.setState(new EnemyWaveState("", "",
-                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0)), 0));
+                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0, 1, 1,
+                            "slime", false, 0)), 0, List.of(), "", 0));
 
             assertEquals(repaintCount + 1, panel.repaints);
             BufferedImage after = paint(panel);
@@ -199,14 +200,32 @@ class GamePanelTest {
         });
     }
 
+    @Test
+    void showsTheDeathPlaceholderOnlyOnceThePlayerIsDefeated() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GameViewModel game = new GameViewModel(state(0, 0, 16));
+            GamePanel panel = panel(game, 128, 96,
+                    new MapLayer(loadedMap(), new MapRenderer(new RecordingImages())),
+                    emptyEnemyLayer());
+            assertEquals(Color.BLUE.getRGB(), paint(panel).getRGB(20, 40));
+
+            game.setState(new GameState(0, 0, 16, PlayerAnimation.IDLE, false, 0, 0, 10));
+            BufferedImage defeated = paint(panel);
+
+            // The whole screen is shaded, so the blue tile underneath turns much darker.
+            Color shaded = new Color(defeated.getRGB(20, 40));
+            assertTrue(shaded.getBlue() < 100, "expected a dark overlay, got " + shaded);
+        });
+    }
+
     private static GameState state(int x, int y, int size) {
-        return new GameState(x, y, size, PlayerAnimation.IDLE, false, 0);
+        return new GameState(x, y, size, PlayerAnimation.IDLE, false, 0, 10, 10);
     }
 
     private static GamePanel panel(GameViewModel game, int width, int height,
                                   MapLayer map, EnemyWaveLayer enemies) {
         return new GamePanel(game, new BoxPlayerSprite(), map, enemies,
-                emptyProjectileLayer(), width, height);
+                emptyProjectileLayer(), new NoHud(), width, height);
     }
 
     private static ProjectileLayer emptyProjectileLayer() {
@@ -214,7 +233,8 @@ class GamePanelTest {
     }
 
     private static EnemyWaveLayer emptyEnemyLayer() {
-        return new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite());
+        return new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
+                new EnemyHealthBar(), new ArrowSprite());
     }
 
     private static MapViewModel loadedMap() {
@@ -268,14 +288,23 @@ class GamePanelTest {
         }
     }
 
+    /** Draws no health HUD, so layer-order checks can use the top-left pixels. */
+    private static final class NoHud extends PlayerHealthHud {
+        @Override
+        public void draw(Graphics2D graphics, GameState state) {
+            // Intentionally empty: these tests are about the other layers.
+        }
+    }
+
     /** Records repaint requests to check listener registration without opening a window. */
     private static final class CountingPanel extends GamePanel {
         private int repaints;
 
         private CountingPanel(GameViewModel game, MapLayer layer, EnemyWaveViewModel enemies) {
             super(game, new BoxPlayerSprite(), layer,
-                    new EnemyWaveLayer(enemies, new SlimeSprite()),
-                    emptyProjectileLayer(), 128, 96);
+                    new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
+                            new EnemyHealthBar(), new ArrowSprite()),
+                    emptyProjectileLayer(), new NoHud(), 128, 96);
         }
 
         @Override

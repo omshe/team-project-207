@@ -7,6 +7,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -30,8 +31,8 @@ class DrawingFeatureTest {
                 };
                 System.clearProperty(MODE);
                 final GamePanel drawingPanel = DrawingCaptureIntegrationTest.panel();
-                final Optional<DrawingFeature> drawing = DrawingFeature.installForCurrentMode(
-                        drawingPanel, caster, result -> {});
+                final Optional<DrawingFeature> drawing = DrawingFeature.installRecognition(
+                        drawingPanel, caster, Set.of("fireball"), (id, x, y) -> {});
                 assertTrue(drawing.isPresent());
                 try {
                     DrawingCaptureIntegrationTest.shift(drawingPanel, true, 1);
@@ -45,8 +46,8 @@ class DrawingFeatureTest {
 
                 System.setProperty(MODE, "true");
                 final GamePanel developmentPanel = DrawingCaptureIntegrationTest.panel();
-                assertTrue(DrawingFeature.installForCurrentMode(developmentPanel, caster,
-                        result -> {}).isEmpty());
+                assertTrue(DrawingFeature.installRecognition(developmentPanel, caster,
+                        Set.of("fireball"), (id, x, y) -> {}).isEmpty());
                 assertTrue(Arrays.asList(developmentPanel.getMouseListeners()).contains(caster));
                 assertEquals(0, developmentPanel.getKeyListeners().length);
                 DrawingCaptureIntegrationTest.mouse(developmentPanel, true, 24, 24, 3);

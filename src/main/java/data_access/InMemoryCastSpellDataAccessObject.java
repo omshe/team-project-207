@@ -67,4 +67,9 @@ public final class InMemoryCastSpellDataAccessObject
     public List<Enemy> getEnemies() {
         return enemyWave.getActiveEnemies();
     }
+
+    @Override
+    public boolean isPlayerDefeated() {
+        return !player.isAlive();
+    }
 }

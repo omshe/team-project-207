@@ -39,6 +39,49 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 
 ## Aayaan: first enemy
 
+> **Update (2026-11-30, Aayaan): orc, skeleton archer and mixed waves.**
+>
+> - **Slimes** are 10% slower: 1.8 px per tick instead of 2.
+> - **Mob kinds:** each kind is an `EnemyKind` (type ID, size, speed, health) with an
+>   `EnemyBehavior` (Strategy). A new mob is a new behaviour class plus a kind, with no edits to
+>   the interactor. The view picks each mob's `EnemySprite` by type ID.
+> - **Armored orc (brute):** 50 x 42, speed 1.2, 5 health. Within one tile (32 px) it stops and
+>   winds up its axe; the blow lands 24 ticks into the 42-tick swing, for 3 damage, only if the
+>   player is still within reach. It can start a new swing every 120 ticks.
+> - **Skeleton archer (ranger):** 42 x 46, speed 1.5, 3 health. It approaches beyond 5 tiles,
+>   backs away inside 3 tiles, and otherwise holds. Within 5 tiles it draws its bow; 36 ticks into
+>   the 54-tick shot it fires a 2-damage arrow (speed 5, 10 x 10) at the player's centre at that
+>   moment. It can start a new shot every 150 ticks. Arrows are `EnemyProjectile`s held by the
+>   wave; they hit the player (with knockback) or vanish at the world's edge.
+> - **Waves:** `ScriptedWaveRoster` makes wave 1 all slimes, wave 2 slimes plus one archer,
+>   wave 3 one orc, one archer and slimes, and from wave 4 on rolls each mob: archer 35%, orc
+>   25%, slime otherwise. Both chances grow 2 points per wave (`MobOdds`) up to 50% and 40%,
+>   reached from wave 12, so difficulty keeps rising while at least 10% of mobs stay slimes.
+>   Wave sizes still grow 3, 4, 5, ... up to 10.
+> - **Wave-clear healing:** each wave after the first starts by healing the player 1
+>   (`MobWaveSettings.getHealPerWave`, capped at max health by `Player.heal`). The amount
+>   actually restored travels to the view as "+1 HP", shown beside the health bar.
+
+> **Update (2026-11-30, Aayaan): health, damage and knockback.** Replaces the one-hit demo below.
+>
+> - **Health:** the player starts with 10 health (`Player.takeDamage`, `isAlive`); each slime
+>   has 1 (`Enemy` health, defeated at 0).
+> - **Slime attacks:** after the chase, each living slime that touches the player and whose
+>   own 60-tick cooldown has run out deals 1 damage (`MobCombatSettings`).
+> - **Knockback:** a hit pushes the player 32 px straight away from that slime over 12 ticks.
+>   Meanwhile the player cannot steer and plays the wizard's hurt animation.
+> - **Spell damage (Omer's code, changed with his OK):** `ProjectileDefinition` gained a damage
+>   and a blast size. Fireball deals 1 to the slime hit and to every other living slime
+>   overlapping a 96 px (3 x 3 tile) square around the impact. The Crystal Burst core deals 3,
+>   and each shard 1, to the slime hit only. Shards fly through the enemy the core hit
+>   (`Projectile.ignoreEnemy`), so one cast never strikes the same enemy twice. A defeated
+>   player cannot cast.
+> - **Defeat:** at 0 health the player and the wave freeze, and `DefeatPlaceholder` draws a
+>   temporary "You died" overlay until Jordan's death screen replaces it.
+> - **HUD:** health reaches the view through `GameState` (player) and `EnemyDisplayData`
+>   (each slime). `PlayerHealthHud` and `EnemyHealthBar` draw Jordan's health-bar art to the
+>   layout in `docs/ui/health-bars/README.md`.
+
 > **Update (2026-11-23, Aayaan): terrain, no stacking, one-hit defeat.**
 >
 > - **Terrain:** slimes only stand on walkable tiles (dirt). The enemy data access object
@@ -146,7 +189,7 @@ The default drawing session reserves primary mouse input for strokes.
 
 [Prepare a Spell capture](drawing-capture.md) collects strokes while Left Shift is held.
 Release submits the whole gesture and freezes its bounding-box centre in world coordinates.
-The separate recognition integration will supply the recognized spell ID and aim to Cast a
+Local recognition supplies an accepted, registered spell ID and its fixed aim to Cast a
 Spell. A rejection produces zero cast requests.
 
 ### Projectile behavior
@@ -159,8 +202,9 @@ Spell. A rejection produces zero cast requests.
 5. On world exit, remove the projectile without an impact event.
 
 Enemy movement leaves the projectile's velocity fixed.
-Since 2026-11-23 the contacted enemy is defeated in one hit for the demo (see Aayaan's update);
-health and damage remain deferred.
+Since 2026-11-30 the contacted enemy loses the projectile's damage instead of being defeated
+outright, and a Fireball also damages every living enemy in its 96 px blast (see Aayaan's
+2026-11-30 update).
 
 ### Animation
 

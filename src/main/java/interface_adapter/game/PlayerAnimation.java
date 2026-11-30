@@ -5,5 +5,7 @@ package interface_adapter.game;
  */
 public enum PlayerAnimation {
     IDLE,
-    WALK
+    WALK,
+    /** Played while a hit knocks the player back, to show that damage was taken. */
+    HURT
 }

@@ -42,6 +42,20 @@ class ProjectileConfigurationTest {
     }
 
     @Test
+    void productionSpellsDealTheAgreedDamage() {
+        ProjectileDefinition fireball = production.getCastDefinitions().get("fireball");
+
+        // Fireball: 1 damage to everything in a 3 x 3 tile (96 px) square around the impact.
+        assertEquals(1, fireball.getDamage());
+        assertEquals(96, fireball.getBlastSize());
+        // Crystal Burst: the core hits one enemy for 3; each shard hits one enemy for 1.
+        assertEquals(3, core.getDamage());
+        assertEquals(0, core.getBlastSize());
+        assertEquals(1, shard.getDamage());
+        assertEquals(0, shard.getBlastSize());
+    }
+
+    @Test
     void missingCoreStrategyFailsDuringConfiguration() {
         Map<String, ProjectileImpactBehavior> behaviors =
                 new HashMap<>(production.getImpactBehaviors());

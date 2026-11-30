@@ -192,4 +192,58 @@ public final class Hitbox {
     public double getCenterY() {
         return top + height / 2;
     }
+
+    /**
+     * Returns when this box, moving in a straight line by the given amount, first touches a
+     * still target (edges and corners count, as in {@link #touches(Hitbox)}).
+     *
+     * <p>The whole path is checked, not just its end, so a fast or diagonal mover cannot skip
+     * over the target or slip past one of its corners between two positions.
+     *
+     * @param deltaX how far this box moves horizontally, in pixels
+     * @param deltaY how far this box moves vertically, in pixels
+     * @param target the box it might run into
+     * @return the fraction of the movement, between 0 and 1, at which they first touch (0 if
+     *     they already touch), or positive infinity if they never touch during it
+     */
+    public double firstContactAlong(double deltaX, double deltaY, Hitbox target) {
+        // Grow the target by this box's size, then follow this box's top-left corner as a point
+        // moving along the segment.
+        double grownLeft = target.left - width - CONTACT_TOLERANCE;
+        double grownRight = target.getRight() + CONTACT_TOLERANCE;
+        double grownTop = target.top - height - CONTACT_TOLERANCE;
+        double grownBottom = target.getBottom() + CONTACT_TOLERANCE;
+
+        double entry = Math.max(0, Math.max(
+                axisEntry(left, deltaX, grownLeft, grownRight),
+                axisEntry(top, deltaY, grownTop, grownBottom)));
+        double exit = Math.min(1, Math.min(
+                axisExit(left, deltaX, grownLeft, grownRight),
+                axisExit(top, deltaY, grownTop, grownBottom)));
+        if (entry <= exit) {
+            return entry;
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /** First time a point moving along one axis is inside [lower, upper]. */
+    private static double axisEntry(double position, double movement, double lower,
+                                    double upper) {
+        if (movement == 0) {
+            if (position < lower || position > upper) {
+                return Double.POSITIVE_INFINITY;
+            }
+            return Double.NEGATIVE_INFINITY;
+        }
+        return Math.min((lower - position) / movement, (upper - position) / movement);
+    }
+
+    /** Last time a point moving along one axis is inside [lower, upper]. */
+    private static double axisExit(double position, double movement, double lower,
+                                   double upper) {
+        if (movement == 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return Math.max((lower - position) / movement, (upper - position) / movement);
+    }
 }
