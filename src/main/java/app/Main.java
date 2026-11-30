@@ -41,6 +41,7 @@ import use_case.load_map.MapLoadingException;
 import use_case.update_game.UpdateGameInteractor;
 import view.CrystalCastInput;
 import view.CrystalSprite;
+import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
@@ -49,6 +50,7 @@ import view.HitboxOverlayKey;
 import view.KeyboardInput;
 import view.MapLayer;
 import view.MouseCastInput;
+import view.PlayerHealthHud;
 import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.ProjectileSprite;
@@ -192,11 +194,12 @@ public class Main {
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
-        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, slimeSprite);
+        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, slimeSprite,
+                new EnemyHealthBar());
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
-                projectileLayer, SCREEN_WIDTH, SCREEN_HEIGHT);
+                projectileLayer, new PlayerHealthHud(), SCREEN_WIDTH, SCREEN_HEIGHT);
         panel.addKeyListener(keyboard);
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
         GameWindow window = new GameWindow(panel);

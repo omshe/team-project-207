@@ -664,9 +664,10 @@ Runs every tick right after the player moves, as its own use case.
   `DefeatPlaceholder` (a temporary "You died" overlay) once the player is defeated.
   `EnemyDisplayData` carries each mob's health, and `EnemyWaveLayer` draws an `EnemyHealthBar`
   above each damaged, living mob and moves the wave heading under the HUD. Both bars are split
-  into one segment per point of health, and the player's shows its health as `current / max`. Both bars load Jordan's art
-  from `src/main/resources/ui/hud/` (through `HudImage`) and follow the layout in
-  `docs/ui/health-bars/README.md`.
+  into one segment per point of health, and the player's shows its health as `current / max`.
+  Both bars load Jordan's art from `src/main/resources/ui/hud/` (through `HudImage`) and follow
+  the layout in `docs/ui/health-bars/README.md`. `Main` creates the HUD and the health bar and
+  passes them in; the view classes never create their own collaborators.
 
 Tunable defaults (in `Main`): 3 slimes in wave 1 and one more in each later wave up to 10, random
 outskirts spawns, a 56 x 34 px hitbox (exactly the area the idle and walk art covers at 2x,

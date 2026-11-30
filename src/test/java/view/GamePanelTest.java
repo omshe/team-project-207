@@ -232,7 +232,8 @@ class GamePanelTest {
     }
 
     private static EnemyWaveLayer emptyEnemyLayer() {
-        return new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite());
+        return new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite(),
+                new EnemyHealthBar());
     }
 
     private static MapViewModel loadedMap() {
@@ -300,7 +301,7 @@ class GamePanelTest {
 
         private CountingPanel(GameViewModel game, MapLayer layer, EnemyWaveViewModel enemies) {
             super(game, new BoxPlayerSprite(), layer,
-                    new EnemyWaveLayer(enemies, new SlimeSprite()),
+                    new EnemyWaveLayer(enemies, new SlimeSprite(), new EnemyHealthBar()),
                     emptyProjectileLayer(), new NoHud(), 128, 96);
         }
 

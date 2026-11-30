@@ -33,16 +33,6 @@ public class EnemyWaveLayer {
      *
      * @param viewModel   the mob-wave view model to read
      * @param slimeSprite how to draw each enemy
-     */
-    public EnemyWaveLayer(EnemyWaveViewModel viewModel, SlimeSprite slimeSprite) {
-        this(viewModel, slimeSprite, new EnemyHealthBar());
-    }
-
-    /**
-     * Creates the layer with a given health bar.
-     *
-     * @param viewModel   the mob-wave view model to read
-     * @param slimeSprite how to draw each enemy
      * @param healthBar   how to draw each living enemy's health
      */
     public EnemyWaveLayer(EnemyWaveViewModel viewModel, SlimeSprite slimeSprite,
