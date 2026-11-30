@@ -135,8 +135,9 @@ class SupportingClassesTest {
     @Test
     void outputDataCopiesTheEnemyListAndIsReadOnly() {
         List<EnemyOutputData> enemies = new ArrayList<>();
-        enemies.add(new EnemyOutputData(1, 2, 3, 4, true, true, false, 0, 1, 1));
-        GenerateMobWavesOutputData output = new GenerateMobWavesOutputData(5, enemies);
+        enemies.add(new EnemyOutputData(1, 2, 3, 4, true, true, false, 0, 1, 1, "slime", false, 0));
+        GenerateMobWavesOutputData output = new GenerateMobWavesOutputData(5, enemies,
+                List.of(), 0);
         enemies.clear();
 
         assertEquals(5, output.getWaveNumber());
@@ -150,9 +151,11 @@ class SupportingClassesTest {
         assertEquals(4, enemy.getHeight(), 0);
         assertTrue(enemy.isMoving());
         assertTrue(enemy.isFacingLeft());
-        assertFalse(new EnemyOutputData(0, 0, 1, 1, false, false, false, 0, 1, 1).isMoving());
+        assertFalse(new EnemyOutputData(0, 0, 1, 1, false, false, false, 0, 1, 1,
+                "slime", false, 0).isMoving());
         assertFalse(enemy.isDefeated());
-        EnemyOutputData defeated = new EnemyOutputData(0, 0, 1, 1, false, false, true, 9, 1, 1);
+        EnemyOutputData defeated = new EnemyOutputData(0, 0, 1, 1, false, false, true, 9, 1, 1,
+                "slime", false, 0);
         assertTrue(defeated.isDefeated());
         assertEquals(9, defeated.getTicksSinceDefeat());
     }

@@ -12,6 +12,7 @@ import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 
@@ -21,8 +22,9 @@ class HitboxOverlayTest {
 
     private EnemyWaveLayer layerShowing(EnemyDisplayData... enemies) {
         EnemyWaveViewModel viewModel = new EnemyWaveViewModel();
-        viewModel.setState(new EnemyWaveState("Wave 1", "", List.of(enemies), 1));
-        return new EnemyWaveLayer(viewModel, new SlimeSprite(), new EnemyHealthBar());
+        viewModel.setState(new EnemyWaveState("Wave 1", "", List.of(enemies), 1, List.of(), "", 0));
+        return new EnemyWaveLayer(viewModel, Map.of("slime", new SlimeSprite()),
+                new EnemyHealthBar(), new ArrowSprite());
     }
 
     private static BufferedImage paint(EnemyWaveLayer layer) {
@@ -36,7 +38,8 @@ class HitboxOverlayTest {
     @Test
     void theOverlayStartsOffAndDrawsNoOutline() {
         EnemyWaveLayer layer = layerShowing(
-                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1));
+                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1,
+                        "slime", false, 0));
         assertFalse(layer.isHitboxOverlayShown());
         assertTrue(CYAN != paint(layer).getRGB(100, 100));
     }
@@ -44,7 +47,8 @@ class HitboxOverlayTest {
     @Test
     void theOverlayOutlinesTheHitboxsOuterPixels() {
         EnemyWaveLayer layer = layerShowing(
-                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1));
+                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1,
+                        "slime", false, 0));
         layer.toggleHitboxOverlay();
         BufferedImage canvas = paint(layer);
         assertEquals(CYAN, canvas.getRGB(100, 100));
@@ -56,7 +60,8 @@ class HitboxOverlayTest {
     @Test
     void defeatedEnemiesGetNoOutline() {
         EnemyWaveLayer layer = layerShowing(
-                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 3, 1, 1));
+                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 3, 1, 1,
+                        "slime", false, 0));
         layer.toggleHitboxOverlay();
         assertTrue(CYAN != paint(layer).getRGB(100, 100));
     }

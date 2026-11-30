@@ -116,7 +116,7 @@ public final class UpdateProjectilesInteractor
                     continue;
                 }
                 double enemyContactTime =
-                        firstContact(start, deltaX, deltaY, enemy.getHitbox());
+                        start.firstContactAlong(deltaX, deltaY, enemy.getHitbox());
                 if (enemyContactTime < contactTime) {
                     contactTime = enemyContactTime;
                     hitEnemy = enemy;
@@ -219,52 +219,6 @@ public final class UpdateProjectilesInteractor
                 projectile.getProjectileTypeId(), box.getX(), box.getY(),
                 box.getWidth(), box.getHeight(),
                 projectile.getVelocityX(), projectile.getVelocityY());
-    }
-
-    /**
-     * Returns first contact in the interval [0, 1], or infinity when the path misses.
-     */
-    private static double firstContact(
-            Hitbox start, double deltaX, double deltaY, Hitbox enemy) {
-        double tolerance = Hitbox.CONTACT_TOLERANCE;
-
-        // Expand the enemy by the projectile's size, then follow the projectile's
-        // top-left corner as a point along this tick's segment.
-        double left = enemy.getX() - start.getWidth() - tolerance;
-        double right = enemy.getRight() + tolerance;
-        double top = enemy.getY() - start.getHeight() - tolerance;
-        double bottom = enemy.getBottom() + tolerance;
-
-        double entry = Math.max(0, Math.max(
-                axisEntry(start.getX(), deltaX, left, right),
-                axisEntry(start.getY(), deltaY, top, bottom)));
-
-        double exit = Math.min(1, Math.min(
-                axisExit(start.getX(), deltaX, left, right),
-                axisExit(start.getY(), deltaY, top, bottom)));
-
-        if (entry <= exit) {
-            return entry;
-        }
-
-        return Double.POSITIVE_INFINITY;
-    }
-
-    /**
-     * Returns the first time a moving point enters an axis interval.
-     */
-    private static double axisEntry(
-            double position, double movement, double lower, double upper) {
-        if (movement == 0) {
-            if (position < lower || position > upper) {
-                return Double.POSITIVE_INFINITY;
-            }
-            return Double.NEGATIVE_INFINITY;
-        }
-
-        return Math.min(
-                (lower - position) / movement,
-                (upper - position) / movement);
     }
 
     /**

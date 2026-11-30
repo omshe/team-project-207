@@ -3,17 +3,21 @@ package interface_adapter.enemy_wave;
 import java.util.ArrayList;
 import java.util.List;
 import use_case.generate_mob_waves.EnemyOutputData;
+import use_case.generate_mob_waves.EnemyProjectileOutputData;
 import use_case.generate_mob_waves.GenerateMobWavesOutputBoundary;
 import use_case.generate_mob_waves.GenerateMobWavesOutputData;
 
 /**
  * Turns each Generate Mob Waves result into a new {@link EnemyWaveState}: rounds positions to
- * whole pixels, writes the wave heading and message text, and counts presented ticks for
- * animation timing. It holds no game rules.
+ * whole pixels, writes the wave heading, message and wave-clear reward text (such as "+1 HP"),
+ * and counts presented ticks for animation timing. It holds no game rules.
  */
 public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
     private final EnemyWaveViewModel viewModel;
     private long presentedTicks;
+    /** The latest wave-clear reward, shown briefly by the view, and when it happened. */
+    private String healText = "";
+    private long healedOnTick;
 
     /**
      * Creates the presenter.
@@ -50,11 +54,28 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
                     enemy.isDefeated(),
                     enemy.getTicksSinceDefeat(),
                     enemy.getHealth(),
-                    enemy.getMaxHealth()));
+                    enemy.getMaxHealth(),
+                    enemy.getTypeId(),
+                    enemy.isAttacking(),
+                    enemy.getTicksIntoAttack()));
+        }
+
+        List<EnemyProjectileDisplayData> projectiles = new ArrayList<>();
+        for (EnemyProjectileOutputData projectile : outputData.getProjectiles()) {
+            projectiles.add(new EnemyProjectileDisplayData(
+                    (int) Math.round(projectile.getCenterX()),
+                    (int) Math.round(projectile.getCenterY()),
+                    Math.atan2(projectile.getVelocityY(), projectile.getVelocityX())));
+        }
+
+        if (outputData.getPlayerHealed() > 0) {
+            healText = "+" + outputData.getPlayerHealed() + " HP";
+            healedOnTick = presentedTicks;
         }
 
         viewModel.setState(new EnemyWaveState(formatWaveLabel(outputData.getWaveNumber()),
-                statusMessage, enemies, presentedTicks));
+                statusMessage, enemies, presentedTicks, projectiles, healText,
+                presentedTicks - healedOnTick));
     }
 
     /** Wave 0 means no wave has started, so there is no heading to show. */

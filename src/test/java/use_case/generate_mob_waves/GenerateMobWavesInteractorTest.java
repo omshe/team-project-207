@@ -243,7 +243,8 @@ class GenerateMobWavesInteractorTest {
 
         tick(1, 0);
 
-        assertEquals(1, strategy.calls);
+        // Each mob may have its own size, so the strategy is asked once per mob, at its size.
+        assertEquals(3, strategy.calls);
         assertEquals(48, strategy.askedWidth, 0);
         assertEquals(48, strategy.askedHeight, 0);
         assertEquals(WORLD_WIDTH, strategy.askedWorldWidth, 0);

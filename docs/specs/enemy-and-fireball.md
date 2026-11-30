@@ -39,6 +39,29 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 
 ## Aayaan: first enemy
 
+> **Update (2026-11-30, Aayaan): orc, skeleton archer and mixed waves.**
+>
+> - **Slimes** are 10% slower: 1.8 px per tick instead of 2.
+> - **Mob kinds:** each kind is an `EnemyKind` (type ID, size, speed, health) with an
+>   `EnemyBehavior` (Strategy). A new mob is a new behaviour class plus a kind, with no edits to
+>   the interactor. The view picks each mob's `EnemySprite` by type ID.
+> - **Armored orc (brute):** 50 x 42, speed 1.2, 5 health. Within one tile (32 px) it stops and
+>   winds up its axe; the blow lands 24 ticks into the 42-tick swing, for 3 damage, only if the
+>   player is still within reach. It can start a new swing every 120 ticks.
+> - **Skeleton archer (ranger):** 42 x 46, speed 1.5, 3 health. It approaches beyond 5 tiles,
+>   backs away inside 3 tiles, and otherwise holds. Within 5 tiles it draws its bow; 36 ticks into
+>   the 54-tick shot it fires a 2-damage arrow (speed 5, 10 x 10) at the player's centre at that
+>   moment. It can start a new shot every 150 ticks. Arrows are `EnemyProjectile`s held by the
+>   wave; they hit the player (with knockback) or vanish at the world's edge.
+> - **Waves:** `ScriptedWaveRoster` makes wave 1 all slimes, wave 2 slimes plus one archer,
+>   wave 3 one orc, one archer and slimes, and from wave 4 on rolls each mob: archer 35%, orc
+>   25%, slime otherwise. Both chances grow 2 points per wave (`MobOdds`) up to 50% and 40%,
+>   reached from wave 12, so difficulty keeps rising while at least 10% of mobs stay slimes.
+>   Wave sizes still grow 3, 4, 5, ... up to 10.
+> - **Wave-clear healing:** each wave after the first starts by healing the player 1
+>   (`MobWaveSettings.getHealPerWave`, capped at max health by `Player.heal`). The amount
+>   actually restored travels to the view as "+1 HP", shown beside the health bar.
+
 > **Update (2026-11-30, Aayaan): health, damage and knockback.** Replaces the one-hit demo below.
 >
 > - **Health:** the player starts with 10 health (`Player.takeDamage`, `isAlive`); each slime

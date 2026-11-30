@@ -16,6 +16,9 @@ public class EnemyDisplayData {
     private final int ticksSinceDefeat;
     private final int health;
     private final int maxHealth;
+    private final String typeId;
+    private final boolean attacking;
+    private final int ticksIntoAttack;
 
     /**
      * Creates the display values.
@@ -30,10 +33,14 @@ public class EnemyDisplayData {
      * @param ticksSinceDefeat ticks since the defeat, or 0 if not defeated
      * @param health current health, between 0 and {@code maxHealth}
      * @param maxHealth starting health, at least 1
+     * @param typeId which kind of mob it is, such as {@code "slime"}
+     * @param attacking whether it is in the middle of a timed attack
+     * @param ticksIntoAttack ticks since that attack started, or 0
      */
     public EnemyDisplayData(int left, int top, int width, int height, boolean moving,
                             boolean facingLeft, boolean defeated, int ticksSinceDefeat,
-                            int health, int maxHealth) {
+                            int health, int maxHealth, String typeId, boolean attacking,
+                            int ticksIntoAttack) {
         this.left = left;
         this.top = top;
         this.width = width;
@@ -44,6 +51,9 @@ public class EnemyDisplayData {
         this.ticksSinceDefeat = ticksSinceDefeat;
         this.health = health;
         this.maxHealth = maxHealth;
+        this.typeId = typeId;
+        this.attacking = attacking;
+        this.ticksIntoAttack = ticksIntoAttack;
     }
 
     /**
@@ -134,5 +144,32 @@ public class EnemyDisplayData {
      */
     public int getMaxHealth() {
         return maxHealth;
+    }
+
+    /**
+     * Returns which kind of mob this is.
+     *
+     * @return the type ID, such as {@code "slime"}
+     */
+    public String getTypeId() {
+        return typeId;
+    }
+
+    /**
+     * Returns whether the enemy is in the middle of a timed attack (a swing or a shot).
+     *
+     * @return {@code true} while the attack lasts
+     */
+    public boolean isAttacking() {
+        return attacking;
+    }
+
+    /**
+     * Returns how far into its timed attack the enemy is.
+     *
+     * @return ticks since the attack started; 0 when not attacking
+     */
+    public int getTicksIntoAttack() {
+        return ticksIntoAttack;
     }
 }

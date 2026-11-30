@@ -1,14 +1,16 @@
 package view;
 
 import interface_adapter.enemy_wave.EnemyDisplayData;
+import interface_adapter.enemy_wave.EnemyProjectileDisplayData;
 import interface_adapter.enemy_wave.EnemyWaveState;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.util.Map;
 
 /**
- * Draws the mob-wave part of the screen: every enemy with its health bar, the wave heading
+ * Draws the mob-wave part of the screen: every enemy, their arrows, health bars, the wave heading
  * (below the player's health HUD), and any status message. {@code GamePanel} calls it while
  * painting. It only reads the {@link EnemyWaveViewModel}; it never changes the game.
  *
@@ -22,24 +24,36 @@ public class EnemyWaveLayer {
     private static final Font HEADING_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 16);
     private static final Font MESSAGE_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
     private static final Color HITBOX_COLOR = Color.CYAN;
+    // The wave-clear reward ("+1 HP") pops up just right of the health bar (which ends at
+    // x = 348), rises a little and fades out over 1.5 seconds.
+    static final int HEAL_POPUP_TICKS = 90;
+    static final int HEAL_POPUP_LEFT = 356;
+    private static final int HEAL_POPUP_BASELINE = 64;
+    private static final int HEAL_POPUP_RISE = 12;
+    private static final Font HEAL_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 18);
+    private static final Color HEAL_COLOR = new Color(110, 230, 110);
+    private static final Color HEAL_OUTLINE_COLOR = new Color(31, 26, 26);
 
     private final EnemyWaveViewModel viewModel;
-    private final SlimeSprite slimeSprite;
+    private final Map<String, EnemySprite> sprites;
     private final EnemyHealthBar healthBar;
+    private final ArrowSprite arrowSprite;
     private volatile boolean showHitboxes;
 
     /**
-     * Creates the layer.
+     * Creates the layer for several kinds of mob.
      *
      * @param viewModel   the mob-wave view model to read
-     * @param slimeSprite how to draw each enemy
-     * @param healthBar   how to draw each living enemy's health
+     * @param sprites     how to draw each kind of mob, by type ID
+     * @param healthBar   how to draw each damaged enemy's health
+     * @param arrowSprite how to draw the mobs' arrows
      */
-    public EnemyWaveLayer(EnemyWaveViewModel viewModel, SlimeSprite slimeSprite,
-                          EnemyHealthBar healthBar) {
+    public EnemyWaveLayer(EnemyWaveViewModel viewModel, Map<String, EnemySprite> sprites,
+                          EnemyHealthBar healthBar, ArrowSprite arrowSprite) {
         this.viewModel = viewModel;
-        this.slimeSprite = slimeSprite;
+        this.sprites = Map.copyOf(sprites);
         this.healthBar = healthBar;
+        this.arrowSprite = arrowSprite;
     }
 
     /**
@@ -76,7 +90,10 @@ public class EnemyWaveLayer {
         EnemyWaveState state = viewModel.getState();
 
         for (EnemyDisplayData enemy : state.getEnemies()) {
-            slimeSprite.draw(graphics, enemy, state.getAnimationTick());
+            spriteFor(enemy).draw(graphics, enemy, state.getAnimationTick());
+        }
+        for (EnemyProjectileDisplayData arrow : state.getProjectiles()) {
+            arrowSprite.draw(graphics, arrow);
         }
         for (EnemyDisplayData enemy : state.getEnemies()) {
             healthBar.draw(graphics, enemy);
@@ -90,10 +107,56 @@ public class EnemyWaveLayer {
         int headingBaseline = HEADING_TOP + graphics.getFontMetrics().getAscent();
         graphics.drawString(state.getWaveLabel(), TEXT_MARGIN, headingBaseline);
 
+        paintHealPopup(graphics, state);
+
         graphics.setColor(Color.ORANGE);
         graphics.setFont(MESSAGE_FONT);
         int messageBaseline = headingBaseline + graphics.getFontMetrics().getHeight() + 4;
         graphics.drawString(state.getStatusMessage(), TEXT_MARGIN, messageBaseline);
+    }
+
+    /**
+     * Shows the latest wave-clear reward beside the health bar for a moment: it rises a little
+     * and fades out, so the extra health does not go unnoticed.
+     */
+    private static void paintHealPopup(Graphics2D graphics, EnemyWaveState state) {
+        long age = state.getTicksSinceHeal();
+        if (state.getHealText().isEmpty() || age >= HEAL_POPUP_TICKS) {
+            return;
+        }
+        double progress = (double) age / HEAL_POPUP_TICKS;
+        int alpha = (int) Math.round(255 * (1 - progress));
+        int baseline = HEAL_POPUP_BASELINE - (int) Math.round(HEAL_POPUP_RISE * progress);
+        String text = state.getHealText();
+
+        graphics.setFont(HEAL_FONT);
+        graphics.setColor(withAlpha(HEAL_OUTLINE_COLOR, alpha));
+        for (int offsetX = -1; offsetX <= 1; offsetX++) {
+            for (int offsetY = -1; offsetY <= 1; offsetY++) {
+                if (offsetX != 0 || offsetY != 0) {
+                    graphics.drawString(text, HEAL_POPUP_LEFT + offsetX, baseline + offsetY);
+                }
+            }
+        }
+        graphics.setColor(withAlpha(HEAL_COLOR, alpha));
+        graphics.drawString(text, HEAL_POPUP_LEFT, baseline);
+    }
+
+    private static Color withAlpha(Color color, int alpha) {
+        return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
+    }
+
+    /**
+     * Finds the artwork for an enemy's kind.
+     *
+     * @throws IllegalStateException if no sprite is registered for its type ID
+     */
+    private EnemySprite spriteFor(EnemyDisplayData enemy) {
+        EnemySprite sprite = sprites.get(enemy.getTypeId());
+        if (sprite == null) {
+            throw new IllegalStateException("No sprite for mob type " + enemy.getTypeId());
+        }
+        return sprite;
     }
 
     /** Outlines each living enemy's hitbox, exactly covering the pixels it occupies. */
