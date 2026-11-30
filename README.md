@@ -87,6 +87,11 @@ Extensions:
 2a: The tile they are moving to is a wall
 The system recognizes that its a wall
 The player stays in place
+2b: A mob has just hit the player (Use Case 2, step 9)
+The player is pushed a short distance straight away from that mob and cannot steer until the push ends (a fifth of a second)
+The player shows a hurt animation while being pushed, then movement keys work again
+2c: The player has been defeated (health 0)
+The player no longer moves
 
 ### Use Case 2
 Name: Generate Mob Waves
@@ -99,7 +104,7 @@ Preconditions:
 
 Trigger: The player makes their first movement in the game. (Every later wave is triggered by the previous wave being defeated.)
 
-Success outcome: A wave of mobs appears inside the world, away from the player, and chases the player wherever they go over walkable ground, going around water and each other, and stopping when it reaches them. Defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
+Success outcome: A wave of mobs appears inside the world, away from the player, and chases the player wherever they go over walkable ground, going around water and each other, and stopping when it reaches them. A mob that reaches the player hurts them, at most once a second per mob, and knocks them back. Mobs lose health when spells hit them; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
 1. The player presses a movement key for the first time.
@@ -108,8 +113,9 @@ Main Success Scenario:
 4. Every update, each living mob moves toward the player's current position, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob.
 5. A mob that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts chasing again.
-7. When a mob is defeated (for example by a spell), it stops, plays its death animation once and then disappears. While dying it no longer chases, blocks other mobs or can be hit.
+7. When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
 8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one.
+9. A living mob that is touching the player and has not attacked in the last second attacks: the player loses 1 health and is knocked back a short distance straight away from that mob (Use Case 1, extension 2b). Each mob keeps its own one-second wait, so several mobs can each hit.
 
 Extensions:
 - 1a. The player presses no movement keys, or only opposite keys that cancel out (left and right together).
@@ -127,15 +133,19 @@ Extensions:
   1. The mob stays where it is; it does not push the player or move through them.
 - 8a. At least one mob in the wave is still alive, or still playing its death animation.
   1. No new wave appears.
+- 9a. The mob attacked less than a second ago.
+  1. It does not attack yet; it stays beside the player and attacks once its second is up.
+- 9b. The attack brings the player's health to 0 (the player is defeated).
+  1. The game stops: the player, the mobs and the wave stay where they are, no new wave appears and spells can no longer be cast.
+  2. A temporary "You died" screen covers the game. (The real death screen, with a restart, is planned.)
 
-MVP scope (November 2026): for the demo, one fireball hit defeats a mob (Use Case 4); there is
-no health yet. Touching the player does not hurt the player or defeat the mob. Press F3 to
-outline every living mob's hitbox, to check that collisions match what is drawn.
+Current numbers: the player starts with 10 health, each slime has 1 health, and a slime hit deals
+1 damage. Press F3 to outline every living mob's hitbox, to check that collisions match what is
+drawn.
 
-Planned (after the MVP, once health and combat exist):
-- Mobs damage the player on contact.
+Planned:
 - Later waves get faster or tougher, and new kinds of mob appear (waves already grow by one mob each).
-- 4c. The player is defeated by the mobs: the player is shown the death screen and can restart the game.
+- The real death screen, from which the player can restart the game.
 
 ### Use Case 3
 
@@ -186,19 +196,22 @@ Trigger: A cast request arrives. In development casting mode, a left click reque
 Main success scenario:
 1. The game validates the spell and aim point.
 2. One projectile launches from the player's current centre and keeps its initial direction.
-3. The first living enemy contacted is defeated, and a visual impact plays once.
+3. The first living enemy contacted loses the spell's damage in health, and a visual impact plays once. Fireball is a blast: every other living enemy overlapping the 3 x 3 tile square around the impact loses the same damage. An enemy at 0 health is defeated (Use Case 2, step 7).
 4. For Crystal Burst, that impact also releases three shards in a forward fan.
 5. Each shard follows its own straight line until its first living-enemy hit or world exit.
 6. Shards never split again. World exit removes any projectile without an impact effect.
 
 Extensions:
 - 1a. The spell is unknown or the aim is invalid/coincident: feedback appears and nothing launches.
+- 1b. The player has been defeated: feedback appears and nothing launches.
 - 2a. The player, mouse or an enemy moves: existing projectiles keep their velocities.
 - 2b. A projectile passes the aim point: it continues travelling.
 - 3a. Several contacts tie: only the first enemy in stable order is hit.
+- 3b. The enemy survives the damage: it keeps fighting with less health.
 - 5a. An enemy moves out of a shard's path: the shard misses and continues without steering.
 
-The demo uses one-hit defeat. Health, status effects and drawing recognition remain future work.
+Damage: Fireball deals 1 to everything in its blast. The Crystal Burst core deals 3 to the enemy
+it hits, and each shard deals 1. Status effects remain future work.
 
 ### Use Case 5
 Name: Enter the world
@@ -310,6 +323,10 @@ tile-map portion of Enter the World. The table above records the earlier project
 ### Entity 1: Player
 Represents the person-controlled character.
 
+*Implemented:* `entity/Player` has position, size, speed, facing, health (10 in the game),
+`takeDamage`, `isAlive`, and `knockBack`/`isStunned` for being pushed by a hit. Unlocked spells
+and `castSpell` below are still planned; casting lives in the Cast a Spell use case.
+
 Instance variables:
 - int health — current health.
 - Position position — current location in the world.
@@ -324,7 +341,7 @@ Relevant methods:
 ### Entity 2: Spell
 Represents a spell and the drawing pattern used to activate it.
 
-*Implemented for the MVP:* Spell defines getId() and getName(), and FireballSpell/CrystalBurstSpell provide their identifiers and display names. Damage and applyEffect(Enemy) remain **planned** for a later combat feature.
+*Implemented for the MVP:* Spell defines getId() and getName(), and FireballSpell/CrystalBurstSpell provide their identifiers and display names. Damage is implemented per projectile type: each `ProjectileDefinition` has a damage and a blast size (Fireball 1 in a 96 px blast, Crystal Burst core 3, shards 1). applyEffect(Enemy) for status effects remains **planned**.
 
 Instance variables:
 - String name — spell’s name.
@@ -339,10 +356,11 @@ Represents an enemy spawned during a wave.
 
 *Implemented for the MVP:* `entity/Enemy` (position, hitbox size, speed in pixels per tick,
 a chase that stops at first contact and sidesteps around anything its `MovementSpace` forbids,
-and a one-way `defeat()` with a timer), `entity/EnemyWave` (wave number, living and defeated
-enemies) and `entity/Hitbox` (pure rectangle geometry with the contact, overlap and separation
-rules). Health, attack damage, attack range, enemy types and `takeDamage`/`isAlive` below are
-still **planned**; for now one hit defeats an enemy.
+health with `takeDamage` (defeated at 0), an attack cooldown, and a one-way `defeat()` with a
+timer), `entity/EnemyWave` (wave number, living and defeated enemies) and `entity/Hitbox` (pure
+rectangle geometry with the contact, overlap and separation rules). Attack damage is a wave
+setting (`MobCombatSettings`) and the attack is contact, so there is no separate attack range
+yet. Enemy types below are still **planned**.
 
 Instance variables:
 - String enemyId — unique identifier for the enemy.
@@ -444,8 +462,15 @@ To test spells directly, launch with `-Dspellbook.developmentCasting=true`
 (IntelliJ Run Configuration → VM options). In development casting mode, **left-click**
 to cast Fireball toward the pointer, or press **E** to cast Crystal Burst toward the
 current cursor on the game surface. Crystal Burst splits into three shards on contact.
-Both spells cross water. A projectile hit defeats a slime in one hit in the demo.
-The slime plays its death animation and disappears.
+Both spells cross water. Slimes have 1 health: a Fireball defeats the slime it hits and every
+slime within a 3 x 3 tile square around the impact; the Crystal Burst core deals 3 damage and
+each shard 1. A defeated slime plays its death animation and disappears.
+
+You start with 10 health. A slime touching you hits for 1, at most once a second per slime,
+knocking you back one tile while the wizard plays its hurt animation. At 0 health the game
+stops and a temporary "You died" screen appears; close the window to quit. Your health is the
+red bar in the top-left wooden panel, and each slime has a small health bar above it (layout:
+`docs/ui/health-bars/README.md`).
 
 When a whole wave is gone, the next one appears with one more slime (3, 4, 5, ... up to 10),
 at random spots around the edges of the map. Press F3 to show or hide the slimes' hitboxes.
@@ -597,15 +622,21 @@ the shipped map and tile images, with a placeholder player at its starting posit
 Runs every tick right after the player moves, as its own use case.
 
 - `entity`: `Enemy` (chases a target, stops at first contact, follows an obstacle's edge
-  when the straight step is blocked, can be defeated), `MovementSpace` (the interface `Enemy` asks "may I step here?"; the use case
+  when the straight step is blocked, has health and an attack cooldown, is defeated at 0
+  health), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
+  few ticks while it cannot steer), `MovementSpace` (the interface `Enemy` asks "may I step here?"; the use case
   implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`),
   `Hitbox` (rectangle geometry: touching, overlapping and separation).
 - `use_case/generate_mob_waves`: `GenerateMobWavesInteractor` (removes defeated enemies once
   their death animation has had time to play, starts a wave when due, placing a whole wave or
   none, and moves the living enemies under the movement rules: inside the world, on walkable
-  ground, at least the spacing away from each other) with its input/output boundaries and data,
+  ground, at least the spacing away from each other, then lets each touching mob whose
+  cooldown has run out hit and knock back the player; once the player is defeated it freezes
+  the wave) with its input/output boundaries and data,
   the `GenerateMobWavesDataAccessInterface` (player, wave, and whether an area is walkable),
-  `MobWaveSettings` (first wave size, growth per wave, size, speed, spacing, defeat duration)
+  `MobWaveSettings` (first wave size, growth per wave, size, speed, spacing, defeat duration),
+  `MobCombatSettings` (mob health, contact damage, attack cooldown, knockback distance and
+  duration)
   and the `SpawnPositionStrategy` interface with two implementations:
   `RandomEdgeSpawnPositionStrategy` (used by the game: random spots 16 to 80 px in from an edge
   and at least 192 px from the player) and `EdgeSpawnPositionStrategy` (fixed spots, used by
@@ -618,14 +649,27 @@ Runs every tick right after the player moves, as its own use case.
   `GamePanel`), `HitboxOverlayKey` (F3 toggles the outlines), `SlimeSprite` (chooses idle, walk
   or death frames, fits the art to the hitbox, mirrors it), `SpriteSheet` (loads a classpath
   PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).
-- Combat hook (Cast a Spell): `UpdateProjectilesInteractor` calls `Enemy.defeat()` on the first
-  living enemy a projectile reaches. Removing the enemy and starting the next wave stay in
-  Generate Mob Waves.
+- Combat hook (Cast a Spell): each `ProjectileDefinition` has a damage and a blast size.
+  `UpdateProjectilesInteractor` calls `Enemy.takeDamage` on the first living enemy a projectile
+  reaches and, for a blast, on every other living enemy overlapping the blast square, each
+  once. `CastSpellInteractor` refuses to cast for a defeated player. Removing defeated enemies
+  and starting the next wave stay in Generate Mob Waves.
+- Player side (Move the Player): `UpdateGameInteractor` reports health and whether the player is
+  being knocked back; `GamePresenter` turns that into `GameState` health values,
+  `isPlayerDefeated()` and the `HURT` animation; `PlayerSprite` plays the wizard's hurt sheet;
+  `GamePanel` draws `PlayerHealthHud` (the wooden panel and red bar in the top-left) and
+  `DefeatPlaceholder` (a temporary "You died" overlay) once the player is defeated.
+  `EnemyDisplayData` carries each mob's health, and `EnemyWaveLayer` draws an `EnemyHealthBar`
+  above each living mob and moves the wave heading under the HUD. Both bars load Jordan's art
+  from `src/main/resources/ui/hud/` (through `HudImage`) and follow the layout in
+  `docs/ui/health-bars/README.md`.
 
 Tunable defaults (in `Main`): 3 slimes in wave 1 and one more in each later wave up to 10, random
 outskirts spawns, a 56 x 34 px hitbox (exactly the area the idle and walk art covers at 2x,
 checked by `SlimeSpriteTest`), 2 px per tick (half the player's speed), at least 2 px between
-slimes, and a defeated slime stays for its 32-tick death animation. The enemies use the same
+slimes, a defeated slime stays for its 32-tick death animation, 10 player health, 1 slime
+health, 1 damage per slime hit at most every 60 ticks, a 32 px knockback over 12 ticks,
+Fireball 1 damage in a 96 px blast, Crystal Burst core 3 and shards 1. The enemies use the same
 loaded `TileMap` that is drawn: `Main` reads `level1.txt` once through a
 `CachingMapDataAccessObject`, and `MapBuilder` and the enemy terrain checks share it.
 
