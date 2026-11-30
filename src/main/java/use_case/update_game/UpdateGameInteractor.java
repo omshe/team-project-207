@@ -4,8 +4,9 @@ import entity.Player;
 
 /**
  * Runs one tick of the game rules. Right now: move the player and keep them inside the world,
- * then report where they are and how much health they have. A defeated player stays where it
- * is (see {@link Player#move(int, int)}).
+ * then report where they are, how much health they have and whether a hit is knocking them back.
+ * A defeated player stays where it is, and a stunned one slides with its knockback instead of
+ * following the keys (see {@link Player#move(int, int)}).
  */
 public class UpdateGameInteractor implements UpdateGameInputBoundary {
     private final Player player;
@@ -36,6 +37,6 @@ public class UpdateGameInteractor implements UpdateGameInputBoundary {
 
         presenter.present(new UpdateGameOutputData(player.getX(), player.getY(), player.getSize(),
                 player.isMoving(), player.isFacingLeft(), player.getHealth(),
-                player.getMaxHealth()));
+                player.getMaxHealth(), player.isStunned()));
     }
 }

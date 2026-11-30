@@ -7,6 +7,11 @@ package entity;
  * <p><b>Health.</b> The player starts with its maximum health. {@link #takeDamage(int)} lowers
  * it, never below 0. At 0 the player is defeated: {@link #isAlive()} turns false for good, and a
  * defeated player no longer moves or takes damage.
+ *
+ * <p><b>Knockback.</b> {@link #knockBack(double, double, double, int)} pushes the player a set
+ * distance over a set number of ticks. While the push lasts the player is <em>stunned</em>:
+ * each {@link #move(int, int)} call slides it one equal part of the push and ignores the
+ * requested direction, then control returns.
  */
 public class Player {
     /** Health used by the constructor that does not take one: the game's starting health. */
@@ -20,6 +25,11 @@ public class Player {
     private boolean moving;
     private final int maxHealth;
     private int health;
+    /** Distance the knockback still moves the player each tick, in pixels. */
+    private double knockbackStepX;
+    private double knockbackStepY;
+    /** Ticks of knockback left; while above 0 the player is stunned. */
+    private int knockbackTicksLeft;
 
     /**
      * Creates a player with {@link #DEFAULT_MAX_HEALTH} health that starts facing right and not
@@ -61,12 +71,20 @@ public class Player {
      * Moves the player one tick in the given direction.
      * dx and dy are -1, 0 or 1. Diagonal movement is normalized so it is not faster.
      * Moving sideways turns the player to face that way; moving straight up or down keeps the old
-     * facing. A defeated player does not move.
+     * facing. A defeated player does not move. A stunned player ignores the direction and slides
+     * one tick of its knockback instead (see {@link #knockBack(double, double, double, int)}).
      *
      * @param dx horizontal direction: -1 (left), 0 or 1 (right)
      * @param dy vertical direction: -1 (up), 0 or 1 (down)
      */
     public void move(int dx, int dy) {
+        if (isAlive() && isStunned()) {
+            moving = false;
+            positionX += knockbackStepX;
+            positionY += knockbackStepY;
+            knockbackTicksLeft = knockbackTicksLeft - 1;
+            return;
+        }
         moving = isAlive() && (dx != 0 || dy != 0);
         if (!moving) {
             return;
@@ -115,6 +133,56 @@ public class Player {
         if (health == 0) {
             moving = false;
         }
+    }
+
+    /**
+     * Starts pushing the player away from a hit. The push replaces any knockback still going on,
+     * and does nothing to a defeated player or when the distance or duration is 0.
+     *
+     * <p>The push points along ({@code awayX}, {@code awayY}); only the direction of that vector
+     * matters. If it has no length (the attacker is exactly on the player), the player is pushed
+     * backwards, away from the way it faces.
+     *
+     * @param awayX    horizontal part of the push direction
+     * @param awayY    vertical part of the push direction
+     * @param distance how far the push moves the player in total, in pixels; must be finite and
+     *                 not negative
+     * @param ticks    over how many ticks the push is spread, and so how long the player is
+     *                 stunned; must not be negative
+     * @throws IllegalArgumentException if a direction part is not finite, the distance is not
+     *     finite or negative, or the tick count is negative
+     */
+    public void knockBack(double awayX, double awayY, double distance, int ticks) {
+        if (!Double.isFinite(awayX) || !Double.isFinite(awayY) || !Double.isFinite(distance)
+                || distance < 0 || ticks < 0) {
+            throw new IllegalArgumentException("Knockback must be finite and not negative");
+        }
+        if (!isAlive() || distance == 0 || ticks == 0) {
+            return;
+        }
+        double length = Math.hypot(awayX, awayY);
+        double directionX = awayX / length;
+        double directionY = awayY / length;
+        if (length == 0) {
+            // Pushed from straight in front: slide backwards.
+            directionX = 1;
+            if (!facingLeft) {
+                directionX = -1;
+            }
+            directionY = 0;
+        }
+        knockbackStepX = directionX * distance / ticks;
+        knockbackStepY = directionY * distance / ticks;
+        knockbackTicksLeft = ticks;
+    }
+
+    /**
+     * Returns whether a knockback is still pushing the player, so it cannot be steered.
+     *
+     * @return {@code true} while knockback ticks remain
+     */
+    public boolean isStunned() {
+        return knockbackTicksLeft > 0;
     }
 
     /**

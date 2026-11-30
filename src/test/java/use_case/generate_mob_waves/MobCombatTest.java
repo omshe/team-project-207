@@ -225,10 +225,42 @@ class MobCombatTest {
     }
 
     @Test
+    void hitKnocksThePlayerStraightAwayFromTheSlime() {
+        GenerateMobWavesInteractor interactor = interactor(
+                new MobCombatSettings(1, 1, COOLDOWN, 32, 8), RIGHT_OF_PLAYER);
+
+        tickUntilFirstHit(interactor);
+        assertTrue(player.isStunned());
+        while (player.isStunned()) {
+            player.move(1, 0);
+        }
+
+        // The slime was to the right at the same height, so the push is straight left.
+        assertEquals(PLAYER_LEFT - 32, player.getX(), 1e-9);
+        assertEquals(PLAYER_TOP, player.getY(), 1e-9);
+    }
+
+    @Test
+    void settingsWithoutKnockbackDoNotStun() {
+        GenerateMobWavesInteractor interactor = interactor(
+                new MobCombatSettings(1, 1, COOLDOWN), RIGHT_OF_PLAYER);
+
+        tickUntilFirstHit(interactor);
+
+        assertFalse(player.isStunned());
+    }
+
+    @Test
     void combatSettingsRejectValuesOutOfRange() {
         assertThrows(IllegalArgumentException.class, () -> new MobCombatSettings(0, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new MobCombatSettings(1, -1, 1));
         assertThrows(IllegalArgumentException.class, () -> new MobCombatSettings(1, 1, -1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MobCombatSettings(1, 1, 1, -1, 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MobCombatSettings(1, 1, 1, Double.NaN, 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MobCombatSettings(1, 1, 1, 1, -1));
     }
 
     @Test
@@ -239,6 +271,11 @@ class MobCombatTest {
         assertEquals(2, combat.getEnemyHealth());
         assertEquals(3, combat.getContactDamage());
         assertEquals(4, combat.getAttackCooldownTicks());
+        assertEquals(0, combat.getKnockbackDistance());
+        assertEquals(0, combat.getKnockbackTicks());
+        MobCombatSettings pushing = new MobCombatSettings(1, 1, 60, 32, 12);
+        assertEquals(32, pushing.getKnockbackDistance());
+        assertEquals(12, pushing.getKnockbackTicks());
         assertEquals(1, harmless.getEnemyHealth());
         assertEquals(0, harmless.getContactDamage());
         assertTrue(harmless.getAttackCooldownTicks() >= 0);

@@ -86,6 +86,10 @@ public class Main {
     private static final int ENEMY_HEALTH = 1;
     private static final int ENEMY_CONTACT_DAMAGE = 1;
     private static final int ENEMY_ATTACK_COOLDOWN_TICKS = 60;
+    // A hit knocks the player one tile (32 px) away from the slime over 12 ticks (0.2 s), during
+    // which the player cannot steer and plays the hurt animation once.
+    private static final double KNOCKBACK_DISTANCE = 32;
+    private static final int KNOCKBACK_TICKS = 12;
 
     // Fireball settings (tunable MVP defaults).
     private static final double PROJECTILE_SPEED = 8;
@@ -161,7 +165,7 @@ public class Main {
                         ENEMY_SPACING, slimeSprite.getDeathAnimationTicks(),
                         EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE),
                 new MobCombatSettings(ENEMY_HEALTH, ENEMY_CONTACT_DAMAGE,
-                        ENEMY_ATTACK_COOLDOWN_TICKS),
+                        ENEMY_ATTACK_COOLDOWN_TICKS, KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
                 SCREEN_WIDTH, SCREEN_HEIGHT);
         final EnemyWaveController enemyWaveController = new EnemyWaveController(generateMobWaves);
 

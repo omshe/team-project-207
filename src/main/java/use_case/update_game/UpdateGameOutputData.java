@@ -9,6 +9,7 @@ public class UpdateGameOutputData {
     private final boolean playerFacingLeft;
     private final int playerHealth;
     private final int playerMaxHealth;
+    private final boolean playerStunned;
 
     /**
      * Creates the result of one tick.
@@ -20,10 +21,11 @@ public class UpdateGameOutputData {
      * @param playerFacingLeft whether the player faces left
      * @param playerHealth     the player's current health, between 0 and {@code playerMaxHealth}
      * @param playerMaxHealth  the player's starting health, at least 1
+     * @param playerStunned    whether a hit is still knocking the player back
      */
     public UpdateGameOutputData(double playerX, double playerY, int playerSize,
                                 boolean playerMoving, boolean playerFacingLeft,
-                                int playerHealth, int playerMaxHealth) {
+                                int playerHealth, int playerMaxHealth, boolean playerStunned) {
         this.playerX = playerX;
         this.playerY = playerY;
         this.playerSize = playerSize;
@@ -31,6 +33,7 @@ public class UpdateGameOutputData {
         this.playerFacingLeft = playerFacingLeft;
         this.playerHealth = playerHealth;
         this.playerMaxHealth = playerMaxHealth;
+        this.playerStunned = playerStunned;
     }
 
     public double getPlayerX() {
@@ -69,6 +72,15 @@ public class UpdateGameOutputData {
      */
     public int getPlayerMaxHealth() {
         return playerMaxHealth;
+    }
+
+    /**
+     * Returns whether a hit is still knocking the player back.
+     *
+     * @return {@code true} while the player is stunned by a knockback
+     */
+    public boolean isPlayerStunned() {
+        return playerStunned;
     }
 
     /**

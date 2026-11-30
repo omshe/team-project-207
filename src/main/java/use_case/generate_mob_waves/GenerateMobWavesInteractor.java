@@ -31,8 +31,9 @@ import java.util.List;
  *       inside the world, on walkable terrain, and does not come closer than the configured
  *       spacing to another living enemy. Blocked enemies walk around the obstacle.</li>
  *   <li><b>Attack.</b> Every living enemy counts down its attack cooldown. One that touches the
- *       player with its attack ready deals the configured contact damage, then starts its
- *       cooldown (see {@link MobCombatSettings}).</li>
+ *       player with its attack ready deals the configured contact damage, knocks the player
+ *       straight away from itself, then starts its cooldown (see {@link MobCombatSettings}).
+ *       </li>
  *   <li><b>Present.</b> Send an immutable copy of the wave state, including defeated enemies
  *       that are still fading out, to the output boundary.</li>
  * </ol>
@@ -137,7 +138,8 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
     /**
      * Lets each living enemy attack the player once its cooldown has run out and it is touching
-     * the player. Stops as soon as the player is defeated.
+     * the player: the player loses health and is pushed away from that enemy. Stops as soon as
+     * the player is defeated.
      */
     private void attackPlayer(Player player, Hitbox playerHitbox, List<Enemy> livingEnemies) {
         for (Enemy enemy : livingEnemies) {
@@ -152,6 +154,10 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             }
             if (enemy.isReadyToAttack() && enemy.getHitbox().touches(playerHitbox)) {
                 player.takeDamage(combat.getContactDamage());
+                Hitbox enemyHitbox = enemy.getHitbox();
+                player.knockBack(playerHitbox.getCenterX() - enemyHitbox.getCenterX(),
+                        playerHitbox.getCenterY() - enemyHitbox.getCenterY(),
+                        combat.getKnockbackDistance(), combat.getKnockbackTicks());
                 enemy.startAttackCooldown(combat.getAttackCooldownTicks());
             }
         }

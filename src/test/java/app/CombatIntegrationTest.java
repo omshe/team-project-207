@@ -65,7 +65,7 @@ class CombatIntegrationTest {
                 new EnemyWavePresenter(new EnemyWaveViewModel()),
                 new EdgeSpawnPositionStrategy(16),
                 new MobWaveSettings(3, 56, 34, 2, 2, 32, 1, 10),
-                new MobCombatSettings(1, 1, TICKS_PER_SECOND), 960, 640);
+                new MobCombatSettings(1, 1, TICKS_PER_SECOND, 32, 12), 960, 640);
     }
 
     private void tick(int moveX) {
@@ -93,6 +93,27 @@ class CombatIntegrationTest {
             assertTrue(previous - health <= 3, "more than one hit per slime in a second");
             previous = health;
         }
+    }
+
+    @Test
+    void hitPushesThePlayerOneTileAwayWhileItPlaysTheHurtAnimation() {
+        tick(1);
+        while (player.getHealth() == 10) {
+            tick(0);
+        }
+        assertTrue(player.isStunned());
+        final double hitX = player.getX();
+        final double hitY = player.getY();
+
+        tick(0);
+        assertEquals(PlayerAnimation.HURT, gameView.getState().getPlayerAnimation());
+        for (int ticks = 1; ticks < 12; ticks++) {
+            tick(0);
+        }
+
+        assertFalse(player.isStunned());
+        double pushed = Math.hypot(player.getX() - hitX, player.getY() - hitY);
+        assertEquals(32, pushed, 1e-6);
     }
 
     @Test
