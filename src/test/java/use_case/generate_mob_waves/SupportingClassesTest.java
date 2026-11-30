@@ -136,7 +136,8 @@ class SupportingClassesTest {
     void outputDataCopiesTheEnemyListAndIsReadOnly() {
         List<EnemyOutputData> enemies = new ArrayList<>();
         enemies.add(new EnemyOutputData(1, 2, 3, 4, true, true, false, 0, 1, 1, "slime", false, 0));
-        GenerateMobWavesOutputData output = new GenerateMobWavesOutputData(5, enemies, List.of());
+        GenerateMobWavesOutputData output = new GenerateMobWavesOutputData(5, enemies,
+                List.of(), 0);
         enemies.clear();
 
         assertEquals(5, output.getWaveNumber());

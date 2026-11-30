@@ -24,6 +24,7 @@ public class MobWaveSettings {
     private final int defeatDurationTicks;
     private final int extraEnemiesPerWave;
     private final int maxEnemiesPerWave;
+    private final int healPerWave;
 
     /**
      * Creates the settings with the default spacing, defeat duration and no growth per wave.
@@ -60,7 +61,7 @@ public class MobWaveSettings {
     }
 
     /**
-     * Creates the settings.
+     * Creates the settings, with no healing between waves.
      *
      * @param enemiesPerWave how many enemies the first wave contains; must be at least 1
      * @param enemyWidth     each enemy's hitbox width, in pixels; must be positive
@@ -79,6 +80,36 @@ public class MobWaveSettings {
     public MobWaveSettings(int enemiesPerWave, double enemyWidth, double enemyHeight,
                            double enemySpeed, double enemySpacing, int defeatDurationTicks,
                            int extraEnemiesPerWave, int maxEnemiesPerWave) {
+        this(enemiesPerWave, enemyWidth, enemyHeight, enemySpeed, enemySpacing,
+                defeatDurationTicks, extraEnemiesPerWave, maxEnemiesPerWave, 0);
+    }
+
+    /**
+     * Creates the settings.
+     *
+     * @param enemiesPerWave how many enemies the first wave contains; must be at least 1
+     * @param enemyWidth     each enemy's hitbox width, in pixels; must be positive
+     * @param enemyHeight    each enemy's hitbox height, in pixels; must be positive
+     * @param enemySpeed     each enemy's speed, in pixels per tick; must not be negative
+     * @param enemySpacing   smallest gap, in pixels, a living enemy keeps from other living
+     *                       enemies; must not be negative
+     * @param defeatDurationTicks how many ticks a defeated enemy stays in the wave (shown
+     *                       fading out) before it is removed; must not be negative
+     * @param extraEnemiesPerWave how many more enemies each wave has than the one before;
+     *                       must not be negative
+     * @param maxEnemiesPerWave the most enemies any wave may have; must be at least
+     *                       {@code enemiesPerWave}
+     * @param healPerWave    health the player regains each time a new wave starts after the
+     *                       first (never above its maximum); must not be negative
+     * @throws IllegalArgumentException if any value is out of range
+     */
+    public MobWaveSettings(int enemiesPerWave, double enemyWidth, double enemyHeight,
+                           double enemySpeed, double enemySpacing, int defeatDurationTicks,
+                           int extraEnemiesPerWave, int maxEnemiesPerWave, int healPerWave) {
+        if (healPerWave < 0) {
+            throw new IllegalArgumentException("Healing per wave must not be negative, got "
+                    + healPerWave);
+        }
         if (enemiesPerWave < 1) {
             throw new IllegalArgumentException("A wave needs at least one enemy, got "
                     + enemiesPerWave);
@@ -115,6 +146,7 @@ public class MobWaveSettings {
         this.defeatDurationTicks = defeatDurationTicks;
         this.extraEnemiesPerWave = extraEnemiesPerWave;
         this.maxEnemiesPerWave = maxEnemiesPerWave;
+        this.healPerWave = healPerWave;
     }
 
     /**
@@ -204,5 +236,14 @@ public class MobWaveSettings {
         // Long arithmetic so a huge wave number cannot overflow before the cap applies.
         long uncapped = enemiesPerWave + (long) (waveNumber - 1) * extraEnemiesPerWave;
         return (int) Math.min(uncapped, maxEnemiesPerWave);
+    }
+
+    /**
+     * Returns how much health the player regains each time a new wave starts after the first.
+     *
+     * @return not negative; 0 means no healing
+     */
+    public int getHealPerWave() {
+        return healPerWave;
     }
 }

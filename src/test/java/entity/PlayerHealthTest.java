@@ -66,6 +66,44 @@ class PlayerHealthTest {
     }
 
     @Test
+    void healingRestoresHealthButNeverPastTheMaximum() {
+        Player player = new Player(0, 0, 48, 4, 10);
+
+        player.takeDamage(5);
+        assertEquals(3, player.heal(3));
+        assertEquals(8, player.getHealth());
+        assertEquals(2, player.heal(3));
+        assertEquals(10, player.getHealth());
+        assertEquals(0, player.heal(3));
+        assertEquals(10, player.getHealth());
+    }
+
+    @Test
+    void ninthPointHealsByOne() {
+        Player player = new Player(0, 0, 48, 4, 10);
+        player.takeDamage(1);
+
+        assertEquals(1, player.heal(3));
+        assertEquals(10, player.getHealth());
+    }
+
+    @Test
+    void defeatedPlayerCannotBeHealed() {
+        Player player = new Player(0, 0, 48, 4, 10);
+        player.takeDamage(10);
+
+        assertEquals(0, player.heal(3));
+        assertFalse(player.isAlive());
+    }
+
+    @Test
+    void rejectsNegativeHealing() {
+        Player player = new Player(0, 0, 48, 4, 10);
+
+        assertThrows(IllegalArgumentException.class, () -> player.heal(-1));
+    }
+
+    @Test
     void rejectsNegativeDamageAndTooLittleHealth() {
         Player player = new Player(0, 0, 48, 4);
 

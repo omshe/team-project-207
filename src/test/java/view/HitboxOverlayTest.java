@@ -22,7 +22,7 @@ class HitboxOverlayTest {
 
     private EnemyWaveLayer layerShowing(EnemyDisplayData... enemies) {
         EnemyWaveViewModel viewModel = new EnemyWaveViewModel();
-        viewModel.setState(new EnemyWaveState("Wave 1", "", List.of(enemies), 1, List.of()));
+        viewModel.setState(new EnemyWaveState("Wave 1", "", List.of(enemies), 1, List.of(), "", 0));
         return new EnemyWaveLayer(viewModel, Map.of("slime", new SlimeSprite()),
                 new EnemyHealthBar(), new ArrowSprite());
     }

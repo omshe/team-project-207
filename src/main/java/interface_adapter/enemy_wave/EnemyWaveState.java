@@ -13,6 +13,8 @@ public class EnemyWaveState {
     private final String statusMessage;
     private final List<EnemyDisplayData> enemies;
     private final List<EnemyProjectileDisplayData> projectiles;
+    private final String healText;
+    private final long ticksSinceHeal;
     private final long animationTick;
 
     /**
@@ -24,15 +26,21 @@ public class EnemyWaveState {
      * @param animationTick number of simulation ticks presented so far, used by the view to
      *                      pick animation frames
      * @param projectiles   the mob missiles to draw; the list is copied defensively
+     * @param healText      the latest wave-clear reward, such as "+1 HP", or an empty string if
+     *                      the player has not been healed yet
+     * @param ticksSinceHeal ticks since that reward, so the view can fade it out
      */
     public EnemyWaveState(String waveLabel, String statusMessage,
                           List<EnemyDisplayData> enemies, long animationTick,
-                          List<EnemyProjectileDisplayData> projectiles) {
+                          List<EnemyProjectileDisplayData> projectiles, String healText,
+                          long ticksSinceHeal) {
         this.waveLabel = waveLabel;
         this.statusMessage = statusMessage;
         this.enemies = Collections.unmodifiableList(new ArrayList<>(enemies));
         this.animationTick = animationTick;
         this.projectiles = Collections.unmodifiableList(new ArrayList<>(projectiles));
+        this.healText = healText;
+        this.ticksSinceHeal = ticksSinceHeal;
     }
 
     /**
@@ -41,7 +49,7 @@ public class EnemyWaveState {
      * @return an empty snapshot
      */
     public static EnemyWaveState empty() {
-        return new EnemyWaveState("", "", new ArrayList<>(), 0, new ArrayList<>());
+        return new EnemyWaveState("", "", new ArrayList<>(), 0, new ArrayList<>(), "", 0);
     }
 
     /**
@@ -87,5 +95,23 @@ public class EnemyWaveState {
      */
     public List<EnemyProjectileDisplayData> getProjectiles() {
         return projectiles;
+    }
+
+    /**
+     * Returns the latest wave-clear reward text.
+     *
+     * @return for example "+1 HP", or an empty string before the first reward
+     */
+    public String getHealText() {
+        return healText;
+    }
+
+    /**
+     * Returns how long ago the latest reward happened.
+     *
+     * @return ticks since the reward; 0 on the tick it happened
+     */
+    public long getTicksSinceHeal() {
+        return ticksSinceHeal;
     }
 }

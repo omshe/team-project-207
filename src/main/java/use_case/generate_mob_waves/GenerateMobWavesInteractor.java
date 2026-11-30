@@ -29,7 +29,9 @@ import java.util.Map;
  *       {@link WaveRoster} decides what kind of mob each one is. A wave starts only if
  *       <em>all</em> of its enemies fit (inside the world, on walkable terrain, not touching
  *       the player, and spaced apart from each other); otherwise nothing is placed, the fail
- *       view is shown, and the next tick tries again.</li>
+ *       view is shown, and the next tick tries again. When a wave after the first starts, the
+ *       player regains {@link MobWaveSettings#getHealPerWave()} health, never above its
+ *       maximum, as a reward for clearing the last one.</li>
  *   <li><b>Fly missiles.</b> Every mob missile in flight moves one step. One that touches the
  *       player hurts and knocks back the player and is removed; one that leaves the world is
  *       removed.</li>
@@ -157,9 +159,13 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         // Step 1: remove defeated enemies that have finished fading out.
         clearFinishedDefeats(wave);
 
-        // Step 2: start a wave if one is due.
+        // Step 2: start a wave if one is due. Clearing a wave earns the player some health back.
+        int healed = 0;
         if (isWaveDue(wave, inputData)) {
             boolean waveStarted = tryStartWave(wave, playerHitbox);
+            if (waveStarted && wave.getWaveNumber() > 1) {
+                healed = player.heal(settings.getHealPerWave());
+            }
             if (!waveStarted) {
                 int dueWaveNumber = wave.getWaveNumber() + 1;
                 presenter.prepareFailView(buildOutputData(wave),
@@ -186,7 +192,7 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         }
 
         // Step 5: present.
-        presenter.prepareSuccessView(buildOutputData(wave));
+        presenter.prepareSuccessView(buildOutputData(wave, healed));
     }
 
     /**
@@ -450,6 +456,11 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
     /** Copies the live entities, alive or fading out, into immutable output values. */
     private static GenerateMobWavesOutputData buildOutputData(EnemyWave wave) {
+        return buildOutputData(wave, 0);
+    }
+
+    /** Copies the live entities and how much the player healed this tick. */
+    private static GenerateMobWavesOutputData buildOutputData(EnemyWave wave, int healed) {
         List<EnemyOutputData> enemyData = new ArrayList<>();
         for (Enemy enemy : wave.getRemainingEnemies()) {
             enemyData.add(new EnemyOutputData(enemy.getX(), enemy.getY(), enemy.getWidth(),
@@ -464,6 +475,7 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             missiles.add(new EnemyProjectileOutputData(box.getX(), box.getY(), box.getWidth(),
                     box.getHeight(), missile.getVelocityX(), missile.getVelocityY()));
         }
-        return new GenerateMobWavesOutputData(wave.getWaveNumber(), enemyData, missiles);
+        return new GenerateMobWavesOutputData(wave.getWaveNumber(), enemyData, missiles,
+                healed);
     }
 }

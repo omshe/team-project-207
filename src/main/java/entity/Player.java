@@ -5,8 +5,9 @@ package entity;
  * Knows nothing about Swing, threads or the screen.
  *
  * <p><b>Health.</b> The player starts with its maximum health. {@link #takeDamage(int)} lowers
- * it, never below 0. At 0 the player is defeated: {@link #isAlive()} turns false for good, and a
- * defeated player no longer moves or takes damage.
+ * it, never below 0, and {@link #heal(int)} restores it, never above the maximum. At 0 the
+ * player is defeated: {@link #isAlive()} turns false for good, and a defeated player no longer
+ * moves, takes damage or heals.
  *
  * <p><b>Knockback.</b> {@link #knockBack(double, double, double, int)} pushes the player a set
  * distance over a set number of ticks. While the push lasts the player is <em>stunned</em>:
@@ -183,6 +184,26 @@ public class Player {
      */
     public boolean isStunned() {
         return knockbackTicksLeft > 0;
+    }
+
+    /**
+     * Restores health, never above the maximum. A defeated player cannot be healed.
+     *
+     * @param amount how much health to restore; must not be negative
+     * @return how much health was actually restored: {@code amount}, or less when that would
+     *     pass the maximum, or 0 for a defeated player
+     * @throws IllegalArgumentException if {@code amount} is negative
+     */
+    public int heal(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Healing must not be negative, got " + amount);
+        }
+        if (!isAlive()) {
+            return 0;
+        }
+        int restored = Math.min(amount, maxHealth - health);
+        health = health + restored;
+        return restored;
     }
 
     /**

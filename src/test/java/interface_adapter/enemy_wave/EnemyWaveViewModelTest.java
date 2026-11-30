@@ -17,7 +17,8 @@ class EnemyWaveViewModelTest {
         List<PropertyChangeEvent> events = new ArrayList<>();
         viewModel.addPropertyChangeListener(event -> events.add(event));
         final EnemyWaveState before = viewModel.getState();
-        EnemyWaveState after = new EnemyWaveState("Wave 1", "", new ArrayList<>(), 1, List.of());
+        EnemyWaveState after = new EnemyWaveState("Wave 1", "", new ArrayList<>(), 1,
+                List.of(), "", 0);
 
         viewModel.setState(after);
 
@@ -36,9 +37,9 @@ class EnemyWaveViewModelTest {
         viewModel.addPropertyChangeListener(event -> events.add(event));
 
         presenter.prepareSuccessView(
-                new GenerateMobWavesOutputData(1, new ArrayList<>(), List.of()));
+                new GenerateMobWavesOutputData(1, new ArrayList<>(), List.of(), 0));
         presenter.prepareFailView(
-                new GenerateMobWavesOutputData(1, new ArrayList<>(), List.of()), "x");
+                new GenerateMobWavesOutputData(1, new ArrayList<>(), List.of(), 0), "x");
 
         assertEquals(2, events.size());
         assertSame(viewModel.getState(), events.get(1).getNewValue());

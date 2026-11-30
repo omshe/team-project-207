@@ -178,7 +178,7 @@ class GamePanelTest {
 
             enemies.setState(new EnemyWaveState("", "",
                     List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0, 1, 1,
-                            "slime", false, 0)), 0, List.of()));
+                            "slime", false, 0)), 0, List.of(), "", 0));
 
             assertEquals(repaintCount + 1, panel.repaints);
             BufferedImage after = paint(panel);

@@ -82,6 +82,8 @@ public class Main {
     private static final int EXTRA_ENEMIES_PER_WAVE = 1;
     // ... until the cap: every wave from wave 8 on has 10 mobs.
     private static final int MAX_ENEMIES_PER_WAVE = 10;
+    // Starting each new wave heals the player 1, never above max health.
+    private static final int HEAL_PER_WAVE = 1;
     // Every hitbox matches its art at exactly 2x scale, which keeps the pixel art crisp.
     // Slime: speed 1.8 px per tick (10% under half the player's 4), 1 health, and a touch deals
     // 1 damage at most once a second.
@@ -213,7 +215,8 @@ public class Main {
                 new RandomEdgeSpawnPositionStrategy(new Random(), SPAWN_EDGE_MARGIN,
                         SPAWN_BAND_DEPTH, SPAWN_MIN_PLAYER_DISTANCE, SPAWN_CANDIDATES),
                 new MobWaveSettings(ENEMIES_PER_WAVE, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
-                        ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE),
+                        ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE,
+                        HEAL_PER_WAVE),
                 createWaveRoster(new Random()),
                 new Knockback(KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
                 SCREEN_WIDTH, SCREEN_HEIGHT);
