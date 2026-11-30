@@ -69,7 +69,7 @@ class PlayerSpriteTest {
         BufferedImage canvas = new BufferedImage(500, 500, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
         PlayerSprite.wizard().draw(graphics,
-                new GameState(BOX_X, BOX_Y, BOX_SIZE, animation, facingLeft, 0));
+                new GameState(BOX_X, BOX_Y, BOX_SIZE, animation, facingLeft, 0, 10, 10));
         graphics.dispose();
         return canvas;
     }

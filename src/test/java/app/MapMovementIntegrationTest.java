@@ -36,12 +36,14 @@ import use_case.generate_mob_waves.EdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.update_game.UpdateGameInteractor;
+import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
 import view.KeyboardInput;
 import view.MapLayer;
 import view.MouseCastInput;
+import view.PlayerHealthHud;
 import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.SlimeSprite;
@@ -61,14 +63,14 @@ class MapMovementIntegrationTest {
             for (int[] movement : cases) {
                 Player player = new Player(456, 296, 48, 4);
                 GameViewModel model = new GameViewModel(new GameState(456, 296, 48,
-                        PlayerAnimation.IDLE, false, 0));
+                        PlayerAnimation.IDLE, false, 0, 10, 10));
                 GameController controller = new GameController(
                         new UpdateGameInteractor(player, 960, 640, new GamePresenter(model)));
                 EnemyWaveViewModel enemies = new EnemyWaveViewModel();
                 final EnemyWaveController enemyController = enemyController(player, enemies);
                 GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
-                        new EnemyWaveLayer(enemies, new SlimeSprite()),
-                        emptyProjectiles(), 960, 640);
+                        new EnemyWaveLayer(enemies, new SlimeSprite(), new EnemyHealthBar()),
+                        emptyProjectiles(), new PlayerHealthHud(), 960, 640);
                 KeyboardInput keyboard = new KeyboardInput();
 
                 keyboard.keyPressed(key(panel, KeyEvent.KEY_PRESSED, movement[0]));
@@ -98,12 +100,13 @@ class MapMovementIntegrationTest {
             MapLayer layer = loadMap();
             Player player = new Player(700, 128, 48, 4);
             GameViewModel model = new GameViewModel(new GameState(700, 128, 48,
-                    PlayerAnimation.IDLE, false, 0));
+                    PlayerAnimation.IDLE, false, 0, 10, 10));
             GameController controller = new GameController(
                     new UpdateGameInteractor(player, 960, 640, new GamePresenter(model)));
             GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
-                    new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite()),
-                    emptyProjectiles(), 960, 640);
+                    new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite(),
+                            new EnemyHealthBar()),
+                    emptyProjectiles(), new PlayerHealthHud(), 960, 640);
             KeyboardInput keyboard = new KeyboardInput();
 
             keyboard.keyPressed(key(panel, KeyEvent.KEY_PRESSED, KeyEvent.VK_D));
@@ -122,7 +125,7 @@ class MapMovementIntegrationTest {
         Player player = new Player(648, 136, 48, 4);
         EnemyWave wave = new EnemyWave();
         GameViewModel game = new GameViewModel(new GameState(648, 136, 48,
-                PlayerAnimation.IDLE, false, 0));
+                PlayerAnimation.IDLE, false, 0, 10, 10));
         GameController movement = new GameController(
                 new UpdateGameInteractor(player, 960, 640, new GamePresenter(game)));
         EnemyWaveViewModel enemies = new EnemyWaveViewModel();
@@ -141,9 +144,9 @@ class MapMovementIntegrationTest {
         BufferedImage[] before = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
             panel[0] = new GamePanel(game, PlayerSprite.wizard(), loadMap(),
-                    new EnemyWaveLayer(enemies, new SlimeSprite()),
+                    new EnemyWaveLayer(enemies, new SlimeSprite(), new EnemyHealthBar()),
                     new ProjectileLayer(spells, Map.of(fireball.getId(), new FireballSprite())),
-                    960, 640);
+                    new PlayerHealthHud(), 960, 640);
             panel[0].addMouseListener(new MouseCastInput(casting, fireball.getId()));
             before[0] = paint(panel[0]);
             panel[0].dispatchEvent(new MouseEvent(panel[0], MouseEvent.MOUSE_PRESSED,

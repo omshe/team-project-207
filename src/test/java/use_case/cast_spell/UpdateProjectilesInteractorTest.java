@@ -446,6 +446,12 @@ class UpdateProjectilesInteractorTest {
         public List<Enemy> getEnemies() {
             return List.copyOf(enemies);
         }
+
+        /** {@inheritDoc} */
+        @Override
+        public boolean isPlayerDefeated() {
+            return false;
+        }
     }
 
     /**

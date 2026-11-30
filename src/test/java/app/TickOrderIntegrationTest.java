@@ -28,7 +28,7 @@ import use_case.update_game.UpdateGameInteractor;
 class TickOrderIntegrationTest {
     private final Player player = new Player(456, 296, 48, 4);
     private final GameViewModel gameViewModel = new GameViewModel(
-            new GameState(456, 296, 48, PlayerAnimation.IDLE, false, 0));
+            new GameState(456, 296, 48, PlayerAnimation.IDLE, false, 0, 10, 10));
     private final EnemyWaveViewModel enemyWaveViewModel = new EnemyWaveViewModel();
     private final GameController gameController = new GameController(
             new UpdateGameInteractor(player, 960, 640, new GamePresenter(gameViewModel)));

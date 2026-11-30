@@ -33,6 +33,7 @@ import use_case.cast_spell.ShatterIntoFanBehavior;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
+import use_case.generate_mob_waves.MobCombatSettings;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
 import use_case.load_map.MapDataAccessInterface;
@@ -40,6 +41,7 @@ import use_case.load_map.MapLoadingException;
 import use_case.update_game.UpdateGameInteractor;
 import view.CrystalCastInput;
 import view.CrystalSprite;
+import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
@@ -48,6 +50,7 @@ import view.HitboxOverlayKey;
 import view.KeyboardInput;
 import view.MapLayer;
 import view.MouseCastInput;
+import view.PlayerHealthHud;
 import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.ProjectileSprite;
@@ -61,6 +64,8 @@ public class Main {
     private static final double PLAYER_SPEED = 4;
     private static final int TILE_SIZE = 32;
     private static final String STARTING_MAP = "level1.txt";
+    // The player starts with 10 health; each slime hit takes 1.
+    private static final int PLAYER_MAX_HEALTH = 10;
 
     // Mob waves (tunable MVP defaults). The 56 x 34 hitbox matches the slime art at exactly
     // 2x scale, which keeps the pixel art crisp. Speed is 1.8 px per tick (10% under half the
@@ -80,6 +85,14 @@ public class Main {
     private static final int SPAWN_CANDIDATES = 200;
     // Living slimes keep at least this many pixels between each other so they never stack.
     private static final double ENEMY_SPACING = 2;
+    // Combat: a slime has 1 health, and a touching slime deals 1 damage at most once a second.
+    private static final int ENEMY_HEALTH = 1;
+    private static final int ENEMY_CONTACT_DAMAGE = 1;
+    private static final int ENEMY_ATTACK_COOLDOWN_TICKS = 60;
+    // A hit knocks the player one tile (32 px) away from the slime over 12 ticks (0.2 s), during
+    // which the player cannot steer and plays the hurt animation once.
+    private static final double KNOCKBACK_DISTANCE = 32;
+    private static final int KNOCKBACK_TICKS = 12;
 
     // Fireball settings (tunable MVP defaults).
     private static final double PROJECTILE_SPEED = 8;
@@ -90,6 +103,12 @@ public class Main {
     private static final double CRYSTAL_SHARD_SPEED = 10;
     private static final double CRYSTAL_SHARD_SIZE = 8;
     private static final List<Double> SHARD_FAN_DEGREES = List.of(-25.0, 0.0, 25.0);
+    // Spell damage. A fireball also hurts every slime in a 3 x 3 tile square around its impact;
+    // the crystal core hits hard, and each of its shards hits like a fireball without the blast.
+    private static final int FIREBALL_DAMAGE = 1;
+    private static final double FIREBALL_BLAST_SIZE = 3 * TILE_SIZE;
+    private static final int CRYSTAL_CORE_DAMAGE = 3;
+    private static final int CRYSTAL_SHARD_DAMAGE = 1;
     private static final String FIREBALL_TYPE = "fireball";
     private static final String CRYSTAL_CORE_TYPE = "crystal_core";
     private static final String CRYSTAL_SHARD_TYPE = "crystal_shard";
@@ -122,13 +141,15 @@ public class Main {
 
         // Entities
         Player player = new Player((SCREEN_WIDTH - PLAYER_SIZE) / 2.0,
-                (SCREEN_HEIGHT - PLAYER_SIZE) / 2.0, PLAYER_SIZE, PLAYER_SPEED);
+                (SCREEN_HEIGHT - PLAYER_SIZE) / 2.0, PLAYER_SIZE, PLAYER_SPEED,
+                PLAYER_MAX_HEALTH);
         EnemyWave enemyWave = new EnemyWave();
 
         // Interface adapters + use case
         GameViewModel viewModel = new GameViewModel(
                 new GameState((int) player.getX(), (int) player.getY(), player.getSize(),
-                        PlayerAnimation.IDLE, player.isFacingLeft(), 0));
+                        PlayerAnimation.IDLE, player.isFacingLeft(), 0, player.getHealth(),
+                        player.getMaxHealth()));
         GamePresenter presenter = new GamePresenter(viewModel);
         UpdateGameInteractor updateGame = new UpdateGameInteractor(player, SCREEN_WIDTH,
                 SCREEN_HEIGHT, presenter);
@@ -146,6 +167,8 @@ public class Main {
                 new MobWaveSettings(ENEMIES_PER_WAVE, ENEMY_WIDTH, ENEMY_HEIGHT, ENEMY_SPEED,
                         ENEMY_SPACING, slimeSprite.getDeathAnimationTicks(),
                         EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE),
+                new MobCombatSettings(ENEMY_HEALTH, ENEMY_CONTACT_DAMAGE,
+                        ENEMY_ATTACK_COOLDOWN_TICKS, KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
                 SCREEN_WIDTH, SCREEN_HEIGHT);
         final EnemyWaveController enemyWaveController = new EnemyWaveController(generateMobWaves);
 
@@ -171,11 +194,12 @@ public class Main {
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
-        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, slimeSprite);
+        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, slimeSprite,
+                new EnemyHealthBar());
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
-                projectileLayer, SCREEN_WIDTH, SCREEN_HEIGHT);
+                projectileLayer, new PlayerHealthHud(), SCREEN_WIDTH, SCREEN_HEIGHT);
         panel.addKeyListener(keyboard);
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
         GameWindow window = new GameWindow(panel);
@@ -206,11 +230,13 @@ public class Main {
      */
     static ProjectileConfiguration createProjectileConfiguration(Spell fireball, Spell crystal) {
         ProjectileDefinition fireballFlight = new ProjectileDefinition(fireball, FIREBALL_TYPE,
-                PROJECTILE_SPEED, PROJECTILE_WIDTH, PROJECTILE_HEIGHT);
+                PROJECTILE_SPEED, PROJECTILE_WIDTH, PROJECTILE_HEIGHT, FIREBALL_DAMAGE,
+                FIREBALL_BLAST_SIZE);
         ProjectileDefinition crystalFlight = new ProjectileDefinition(crystal, CRYSTAL_CORE_TYPE,
-                CRYSTAL_CORE_SPEED, CRYSTAL_CORE_SIZE, CRYSTAL_CORE_SIZE);
+                CRYSTAL_CORE_SPEED, CRYSTAL_CORE_SIZE, CRYSTAL_CORE_SIZE, CRYSTAL_CORE_DAMAGE, 0);
         ProjectileDefinition shardFlight = new ProjectileDefinition(crystal, CRYSTAL_SHARD_TYPE,
-                CRYSTAL_SHARD_SPEED, CRYSTAL_SHARD_SIZE, CRYSTAL_SHARD_SIZE);
+                CRYSTAL_SHARD_SPEED, CRYSTAL_SHARD_SIZE, CRYSTAL_SHARD_SIZE,
+                CRYSTAL_SHARD_DAMAGE, 0);
         TerminalImpactBehavior terminal = new TerminalImpactBehavior();
         ShatterIntoFanBehavior shatter = new ShatterIntoFanBehavior(
                 new ShardFan(shardFlight, SHARD_FAN_DEGREES));

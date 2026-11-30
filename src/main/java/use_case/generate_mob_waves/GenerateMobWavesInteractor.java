@@ -12,7 +12,10 @@ import java.util.List;
  * Application rules for the Generate Mob Waves use case, run once per simulation tick after
  * the player has moved.
  *
- * <p>Each tick it does four things, in order:
+ * <p>Once the player has been defeated, the wave freezes: nothing is cleared, started, moved or
+ * attacked, and only the current state is presented (extension 4c).
+ *
+ * <p>Otherwise, each tick it does five things, in order:
  * <ol>
  *   <li><b>Clear finished defeats.</b> Each defeated enemy counts one more tick; once it has
  *       been shown for the configured defeat duration, it is removed from the wave.</li>
@@ -27,23 +30,28 @@ import java.util.List;
  *       {@link Enemy#pursue(Hitbox, MovementSpace)}). A step is allowed only if the enemy stays
  *       inside the world, on walkable terrain, and does not come closer than the configured
  *       spacing to another living enemy. Blocked enemies walk around the obstacle.</li>
+ *   <li><b>Attack.</b> Every living enemy counts down its attack cooldown. One that touches the
+ *       player with its attack ready deals the configured contact damage, knocks the player
+ *       straight away from itself, then starts its cooldown (see {@link MobCombatSettings}).
+ *       </li>
  *   <li><b>Present.</b> Send an immutable copy of the wave state, including defeated enemies
  *       that are still fading out, to the output boundary.</li>
  * </ol>
  *
- * <p>Contact never defeats an enemy. Combat (Cast a Spell) defeats enemies with
- * {@link Enemy#defeat()}; this use case removes them afterwards.
+ * <p>Contact never hurts an enemy. Combat (Cast a Spell) damages and defeats enemies; this use
+ * case removes defeated ones afterwards.
  */
 public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary {
     private final GenerateMobWavesDataAccessInterface dataAccess;
     private final GenerateMobWavesOutputBoundary presenter;
     private final SpawnPositionStrategy spawnPositionStrategy;
     private final MobWaveSettings settings;
+    private final MobCombatSettings combat;
     private final double worldWidth;
     private final double worldHeight;
 
     /**
-     * Creates the interactor. All collaborators are injected so tests can substitute fakes.
+     * Creates the interactor with harmless, one-hit mobs ({@link MobCombatSettings#harmless()}).
      *
      * @param dataAccess            access to the shared player and the wave state
      * @param presenter             where each tick's result is sent
@@ -57,10 +65,32 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
                                       SpawnPositionStrategy spawnPositionStrategy,
                                       MobWaveSettings settings,
                                       double worldWidth, double worldHeight) {
+        this(dataAccess, presenter, spawnPositionStrategy, settings,
+                MobCombatSettings.harmless(), worldWidth, worldHeight);
+    }
+
+    /**
+     * Creates the interactor. All collaborators are injected so tests can substitute fakes.
+     *
+     * @param dataAccess            access to the shared player and the wave state
+     * @param presenter             where each tick's result is sent
+     * @param spawnPositionStrategy where to look for spawn spots
+     * @param settings              enemy count, size and speed
+     * @param combat                enemy health and how mobs hurt the player
+     * @param worldWidth            world width, in pixels
+     * @param worldHeight           world height, in pixels
+     */
+    public GenerateMobWavesInteractor(GenerateMobWavesDataAccessInterface dataAccess,
+                                      GenerateMobWavesOutputBoundary presenter,
+                                      SpawnPositionStrategy spawnPositionStrategy,
+                                      MobWaveSettings settings,
+                                      MobCombatSettings combat,
+                                      double worldWidth, double worldHeight) {
         this.dataAccess = dataAccess;
         this.presenter = presenter;
         this.spawnPositionStrategy = spawnPositionStrategy;
         this.settings = settings;
+        this.combat = combat;
         this.worldWidth = worldWidth;
         this.worldHeight = worldHeight;
     }
@@ -68,7 +98,14 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     @Override
     public void execute(GenerateMobWavesInputData inputData) {
         EnemyWave wave = dataAccess.getEnemyWave();
-        Hitbox playerHitbox = hitboxOf(dataAccess.getPlayer());
+        Player player = dataAccess.getPlayer();
+        Hitbox playerHitbox = hitboxOf(player);
+
+        // A defeated player ends the game: freeze the wave and only show where it stands.
+        if (!player.isAlive()) {
+            presenter.prepareSuccessView(buildOutputData(wave));
+            return;
+        }
 
         // Step 1: remove defeated enemies that have finished fading out.
         clearFinishedDefeats(wave);
@@ -92,8 +129,38 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             enemy.pursue(playerHitbox, movementSpaceFor(enemy, livingEnemies));
         }
 
-        // Step 4: present.
+        // Step 4: living enemies that touch the player attack when their cooldown allows.
+        attackPlayer(player, playerHitbox, livingEnemies);
+
+        // Step 5: present.
         presenter.prepareSuccessView(buildOutputData(wave));
+    }
+
+    /**
+     * Lets each living enemy attack the player once its cooldown has run out and it is touching
+     * the player: the player loses health and is pushed away from that enemy. Stops as soon as
+     * the player is defeated.
+     */
+    private void attackPlayer(Player player, Hitbox playerHitbox, List<Enemy> livingEnemies) {
+        for (Enemy enemy : livingEnemies) {
+            enemy.advanceAttackCooldown();
+        }
+        if (combat.getContactDamage() == 0) {
+            return;
+        }
+        for (Enemy enemy : livingEnemies) {
+            if (!player.isAlive()) {
+                return;
+            }
+            if (enemy.isReadyToAttack() && enemy.getHitbox().touches(playerHitbox)) {
+                player.takeDamage(combat.getContactDamage());
+                Hitbox enemyHitbox = enemy.getHitbox();
+                player.knockBack(playerHitbox.getCenterX() - enemyHitbox.getCenterX(),
+                        playerHitbox.getCenterY() - enemyHitbox.getCenterY(),
+                        combat.getKnockbackDistance(), combat.getKnockbackTicks());
+                enemy.startAttackCooldown(combat.getAttackCooldownTicks());
+            }
+        }
     }
 
     /**
@@ -193,7 +260,8 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         List<Enemy> enemies = new ArrayList<>();
         for (Hitbox spot : spawnSpots) {
             enemies.add(new Enemy(spot.getX(), spot.getY(), settings.getEnemyWidth(),
-                    settings.getEnemyHeight(), settings.getEnemySpeed()));
+                    settings.getEnemyHeight(), settings.getEnemySpeed(),
+                    combat.getEnemyHealth()));
         }
         wave.startNextWave(enemies);
         return true;
@@ -261,7 +329,8 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         for (Enemy enemy : wave.getRemainingEnemies()) {
             enemyData.add(new EnemyOutputData(enemy.getX(), enemy.getY(), enemy.getWidth(),
                     enemy.getHeight(), enemy.isMoving(), enemy.isFacingLeft(),
-                    enemy.isDefeated(), enemy.getTicksSinceDefeat()));
+                    enemy.isDefeated(), enemy.getTicksSinceDefeat(), enemy.getHealth(),
+                    enemy.getMaxHealth()));
         }
         return new GenerateMobWavesOutputData(wave.getWaveNumber(), enemyData);
     }

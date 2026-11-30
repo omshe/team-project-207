@@ -39,6 +39,26 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 
 ## Aayaan: first enemy
 
+> **Update (2026-11-30, Aayaan): health, damage and knockback.** Replaces the one-hit demo below.
+>
+> - **Health:** the player starts with 10 health (`Player.takeDamage`, `isAlive`); each slime
+>   has 1 (`Enemy` health, defeated at 0).
+> - **Slime attacks:** after the chase, each living slime that touches the player and whose
+>   own 60-tick cooldown has run out deals 1 damage (`MobCombatSettings`).
+> - **Knockback:** a hit pushes the player 32 px straight away from that slime over 12 ticks.
+>   Meanwhile the player cannot steer and plays the wizard's hurt animation.
+> - **Spell damage (Omer's code, changed with his OK):** `ProjectileDefinition` gained a damage
+>   and a blast size. Fireball deals 1 to the slime hit and to every other living slime
+>   overlapping a 96 px (3 x 3 tile) square around the impact. The Crystal Burst core deals 3,
+>   and each shard 1, to the slime hit only. Shards fly through the enemy the core hit
+>   (`Projectile.ignoreEnemy`), so one cast never strikes the same enemy twice. A defeated
+>   player cannot cast.
+> - **Defeat:** at 0 health the player and the wave freeze, and `DefeatPlaceholder` draws a
+>   temporary "You died" overlay until Jordan's death screen replaces it.
+> - **HUD:** health reaches the view through `GameState` (player) and `EnemyDisplayData`
+>   (each slime). `PlayerHealthHud` and `EnemyHealthBar` draw Jordan's health-bar art to the
+>   layout in `docs/ui/health-bars/README.md`.
+
 > **Update (2026-11-23, Aayaan): terrain, no stacking, one-hit defeat.**
 >
 > - **Terrain:** slimes only stand on walkable tiles (dirt). The enemy data access object
@@ -159,8 +179,9 @@ Spell. A rejection produces zero cast requests.
 5. On world exit, remove the projectile without an impact event.
 
 Enemy movement leaves the projectile's velocity fixed.
-Since 2026-11-23 the contacted enemy is defeated in one hit for the demo (see Aayaan's update);
-health and damage remain deferred.
+Since 2026-11-30 the contacted enemy loses the projectile's damage instead of being defeated
+outright, and a Fireball also damages every living enemy in its 96 px blast (see Aayaan's
+2026-11-30 update).
 
 ### Animation
 

@@ -8,21 +8,24 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 
 /**
- * Draws the mob-wave part of the screen: every enemy, the wave heading, and any status
- * message. {@code GamePanel} calls it while painting. It only reads the
- * {@link EnemyWaveViewModel}; it never changes the game.
+ * Draws the mob-wave part of the screen: every enemy with its health bar, the wave heading
+ * (below the player's health HUD), and any status message. {@code GamePanel} calls it while
+ * painting. It only reads the {@link EnemyWaveViewModel}; it never changes the game.
  *
  * <p>For checking collisions by eye, it can also outline each living enemy's hitbox (see
  * {@link #toggleHitboxOverlay()}). Defeated enemies have no hitbox, so they get no outline.
  */
 public class EnemyWaveLayer {
     private static final int TEXT_MARGIN = 12;
+    /** The heading sits under the player's health HUD, which ends at y = 108. */
+    private static final int HEADING_TOP = 120;
     private static final Font HEADING_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 16);
     private static final Font MESSAGE_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
     private static final Color HITBOX_COLOR = Color.CYAN;
 
     private final EnemyWaveViewModel viewModel;
     private final SlimeSprite slimeSprite;
+    private final EnemyHealthBar healthBar;
     private volatile boolean showHitboxes;
 
     /**
@@ -30,10 +33,13 @@ public class EnemyWaveLayer {
      *
      * @param viewModel   the mob-wave view model to read
      * @param slimeSprite how to draw each enemy
+     * @param healthBar   how to draw each living enemy's health
      */
-    public EnemyWaveLayer(EnemyWaveViewModel viewModel, SlimeSprite slimeSprite) {
+    public EnemyWaveLayer(EnemyWaveViewModel viewModel, SlimeSprite slimeSprite,
+                          EnemyHealthBar healthBar) {
         this.viewModel = viewModel;
         this.slimeSprite = slimeSprite;
+        this.healthBar = healthBar;
     }
 
     /**
@@ -72,13 +78,16 @@ public class EnemyWaveLayer {
         for (EnemyDisplayData enemy : state.getEnemies()) {
             slimeSprite.draw(graphics, enemy, state.getAnimationTick());
         }
+        for (EnemyDisplayData enemy : state.getEnemies()) {
+            healthBar.draw(graphics, enemy);
+        }
         if (showHitboxes) {
             paintHitboxes(graphics, state);
         }
 
         graphics.setColor(Color.WHITE);
         graphics.setFont(HEADING_FONT);
-        int headingBaseline = TEXT_MARGIN + graphics.getFontMetrics().getAscent();
+        int headingBaseline = HEADING_TOP + graphics.getFontMetrics().getAscent();
         graphics.drawString(state.getWaveLabel(), TEXT_MARGIN, headingBaseline);
 
         graphics.setColor(Color.ORANGE);

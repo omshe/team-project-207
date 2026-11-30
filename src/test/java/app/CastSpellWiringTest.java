@@ -49,7 +49,7 @@ class CastSpellWiringTest {
     private final EnemyWaveViewModel enemyViewModel = new EnemyWaveViewModel();
     private final GameViewModel gameViewModel =
             new GameViewModel(new GameState(456, 296, 48,
-                    PlayerAnimation.IDLE, player.isFacingLeft(), 0));
+                    PlayerAnimation.IDLE, player.isFacingLeft(), 0, 10, 10));
     private final InMemoryCastSpellDataAccessObject storage =
             new InMemoryCastSpellDataAccessObject(player, wave);
     private final KeyboardInput keyboard = new KeyboardInput();

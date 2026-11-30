@@ -9,7 +9,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Validates casting requests and launches projectiles from the player's centre.
+ * Validates casting requests and launches projectiles from the player's centre. A defeated
+ * player cannot cast.
  */
 public final class CastSpellInteractor implements CastSpellInputBoundary {
     private final CastSpellDataAccessInterface dataAccess;
@@ -97,6 +98,10 @@ public final class CastSpellInteractor implements CastSpellInputBoundary {
         }
 
         Player player = dataAccess.getPlayer();
+        if (!player.isAlive()) {
+            presenter.prepareFailView("You cannot cast while defeated.");
+            return;
+        }
         double centreX = player.getX() + player.getSize() / 2.0;
         double centreY = player.getY() + player.getSize() / 2.0;
 

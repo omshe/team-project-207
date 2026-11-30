@@ -25,6 +25,15 @@ fills the bar to show health.
 - Fill width = 224 x health / maxHealth, rounded to a multiple of 4. Show at least 4 px while
   health is above 0, and nothing at 0.
 - The "Wave N" heading moves down to y = 120 so it sits under the HUD.
+- **Added (Aayaan, 2026-11-30, for review):** so the bar reads as an amount and not just a
+  fraction:
+  - **Segments:** a 2 px divider in `#1F1A1A` at about 60% opacity splits the fill area into one
+    segment per point of max health, so each hit visibly removes one segment. Divider k sits at
+    the fill width for health k (same rounding as above), so the fill always ends on a divider.
+    Dividers are skipped when a segment would be narrower than 8 px (max health above 28).
+  - **Number:** the exact health is written centred on the bar as `current / max` (for example
+    `7 / 10`), in bold 14 px white with a 1 px `#1F1A1A` outline so it reads on both the red
+    fill and the dark trough.
 
 ## Enemy health (over each slime)
 
@@ -37,6 +46,13 @@ fills the bar to show health.
   2. `enemy-health-bar-fill.png`, 54 x 4, at (1, 1) inside it: draw only its left part, as wide
      as the fill width below (`#EE4049` 1 px highlight over `#D8303C`)
 - Fill width = 54 x health / maxHealth, at least 1 px while alive. Defeated enemies get no bar.
+- **Changed (Aayaan, 2026-11-30, for review):**
+  - **Only damaged enemies get a bar.** At full health the bar adds no information and clutters
+    the screen (1-health slimes, which die to any hit, never show one). It appears on the first
+    hit that leaves the enemy alive.
+  - **Segments:** a 1 px `#1F1A1A` divider splits the fill area into one segment per point of max
+    health, at the fill width for each health value, so it shows how many hits are left.
+    Dividers are skipped when a segment would be narrower than 3 px (max health above 18).
 
 ## Art credits
 

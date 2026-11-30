@@ -22,7 +22,7 @@ class HitboxOverlayTest {
     private EnemyWaveLayer layerShowing(EnemyDisplayData... enemies) {
         EnemyWaveViewModel viewModel = new EnemyWaveViewModel();
         viewModel.setState(new EnemyWaveState("Wave 1", "", List.of(enemies), 1));
-        return new EnemyWaveLayer(viewModel, new SlimeSprite());
+        return new EnemyWaveLayer(viewModel, new SlimeSprite(), new EnemyHealthBar());
     }
 
     private static BufferedImage paint(EnemyWaveLayer layer) {
@@ -36,7 +36,7 @@ class HitboxOverlayTest {
     @Test
     void theOverlayStartsOffAndDrawsNoOutline() {
         EnemyWaveLayer layer = layerShowing(
-                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0));
+                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1));
         assertFalse(layer.isHitboxOverlayShown());
         assertTrue(CYAN != paint(layer).getRGB(100, 100));
     }
@@ -44,7 +44,7 @@ class HitboxOverlayTest {
     @Test
     void theOverlayOutlinesTheHitboxsOuterPixels() {
         EnemyWaveLayer layer = layerShowing(
-                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0));
+                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1));
         layer.toggleHitboxOverlay();
         BufferedImage canvas = paint(layer);
         assertEquals(CYAN, canvas.getRGB(100, 100));
@@ -56,7 +56,7 @@ class HitboxOverlayTest {
     @Test
     void defeatedEnemiesGetNoOutline() {
         EnemyWaveLayer layer = layerShowing(
-                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 3));
+                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 3, 1, 1));
         layer.toggleHitboxOverlay();
         assertTrue(CYAN != paint(layer).getRGB(100, 100));
     }

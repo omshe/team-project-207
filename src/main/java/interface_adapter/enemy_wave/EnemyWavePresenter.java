@@ -48,7 +48,9 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
                     enemy.isMoving(),
                     enemy.isFacingLeft(),
                     enemy.isDefeated(),
-                    enemy.getTicksSinceDefeat()));
+                    enemy.getTicksSinceDefeat(),
+                    enemy.getHealth(),
+                    enemy.getMaxHealth()));
         }
 
         viewModel.setState(new EnemyWaveState(formatWaveLabel(outputData.getWaveNumber()),
