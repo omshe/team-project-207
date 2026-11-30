@@ -53,6 +53,11 @@ As a player, I want to be able to explore the map so I can fight new enemies, an
 #### Current map MVP — Seran Naventhan
 As a player, I want to enter a world with visible dirt and water terrain so that I can see the arena where I will play.
 
+#### Dungeon exploration — Seran Naventhan
+
+As a player, I want to explore a larger dungeon while my wizard stays centred on screen
+so that I can see the surrounding terrain and enemies as I move.
+
 ### User Story 5
 As a user, I want to be able to log in so that I can save my data across multiple devices
 
@@ -90,10 +95,11 @@ Trigger: The user presses the movement keys, which is w to move up, a to move le
 Success Outcome: The player moves to the tile corresponding to the key they pressed
 
 Main success scenario:
-The user presses one of the movement keys
-The system checks that the tile they are moving to is an allowed tile to move to
-The player’s coordinate is updated
-The player sprite is updated and displayed to the user
+
+1. The user presses one of the movement keys.
+2. The system checks that the tile they are moving to is an allowed tile to move to.
+3. The player’s coordinate is updated.
+4. The player sprite is updated and displayed to the user.
 
 Extensions:
 2a: The tile they are moving to is a wall
@@ -104,6 +110,22 @@ The player is pushed a short distance straight away from that mob and cannot ste
 The player shows a hurt animation while being pushed, then movement keys work again
 2c: The player has been defeated (health 0)
 The player no longer moves
+
+#### Dungeon camera extension
+
+Success outcome: The player explores the dungeon with the wizard centred in a 960 × 640
+view. Terrain, enemies and spells move across the view together; health, wave information
+and drawing ink keep their positions on the screen.
+
+Extensions:
+
+- 4a. The player approaches the map boundary: the wizard remains centred and the area beyond
+  the map appears black. The player remains inside the world.
+- 4b. Movement is blocked: the view follows only the movement that actually occurred.
+- 4c. The player is knocked back: the view follows the player's new position while keeping
+  the wizard centred.
+- 4d. An enemy or spell leaves the view: it continues its normal behaviour and can reappear
+  if it returns before being defeated or removed.
 
 ### Use Case 2
 Name: Generate Mob Waves
@@ -277,6 +299,24 @@ without opening a playable game; later map errors appear above the last complete
 Automated tests cover the startup builder, panel drawing and existing movement controls.
 Final verification is complete; the live display and keyboard checks were confirmed by Seran.
 Enemy spawning, player collision and camera behaviour are outside this map MVP.
+
+#### Dungeon arena variant
+
+The player starts on walkable floor beside the central brazier. The wizard is centred in
+a 960 × 640 window, with the surrounding dungeon visible at its original tile size.
+
+Main success scenario:
+
+1. The player starts a game.
+2. The game loads the dungeon and checks that the wizard fits on the designated starting tiles.
+3. The player sees the surrounding dungeon, with the wizard centred on screen and ready to move.
+
+The existing loading and display failure outcomes also apply to the dungeon.
+
+Additional extension:
+
+- 2d. If the starting position extends outside the dungeon or overlaps blocked terrain,
+  the player sees a starting-position error before the run begins.
 
 
 ### Use Case 6
@@ -705,6 +745,7 @@ Loads the terrain once at startup and prepares a cached map image, separately fr
 The map MVP is implemented and verified, including startup and game-panel integration.
 
 - `entity/TileType`: interface for immutable terrain types. `WaterTileType` has ID 0 and blocks walking; `DirtTileType` has ID 1 and permits walking.
+- `entity/BasicTileType`: stores a dungeon tile's ID and whether it permits walking.
 - `entity/TileTypeRegistry`: resolves IDs through registered terrain objects and rejects duplicate or unknown IDs.
 - `entity/TileMap`: an immutable grid of terrain objects, pixel-coordinate lookup and walkability (no Swing or file access).
 - `use_case/load_map`: `LoadMapInputBoundary` and immutable `LoadMapInputData` accept a map name. `LoadMapInteractor` loads through `MapDataAccessInterface`, then sends an immutable `LoadMapOutputData` snapshot of tile IDs and tile size through `LoadMapOutputBoundary`. Invalid names and `MapLoadingException` failures go through the fail output; the input boundary returns `void`.
@@ -716,8 +757,10 @@ The map MVP is implemented and verified, including startup and game-panel integr
 - `view/MapRenderer`: depends on `TileImageSource` and reads only `MapState`. It builds a cached image at the map's pixel dimensions, rebuilds when the grid or tile size changes, and preserves the last complete image if rendering fails. Loading/rendering error text is available through `getErrorMessage()`.
 - `view/MapLayer`: reads `MapViewModel`, draws the cached background at the top-left, and wraps error text into a banner. `GamePanel` receives the map, enemy-wave and projectile layers plus the player sprite. It draws terrain, enemies, the wizard, projectiles and then any map error. It subscribes to map changes while displayed and removes its listener when detached.
 - `view/GameWindow.showStartupError`: displays a failure dialog before a playable window is opened.
-- `app/MapBuilder`: owns the one terrain-registry definition (`standardTileTypes()`) and wires a map source (by default the file reader), use case, presenter and renderer; requests the starting map through `MapController`; and returns a prepared `MapLayer`. A map or image failure reports one error and returns no layer.
-- `app/Main`: supplies `level1.txt`, tile size 32, the image mappings and one shared caching map source to `MapBuilder`, then reuses that already loaded map for the enemies' walkability checks. It opens the window and starts the existing loop only after map preparation succeeds.
+- `app/MapTiles`: registers the original arena and dungeon terrain and selects one PNG per distinct ID in the loaded map.
+- `app/MapBuilder`: connects the map source, loading use case, presenter and renderer. It prepares the tile images before returning a drawable layer and reports startup errors through the supplied callback.
+- `app/Main` shares the loaded terrain between the display and gameplay. It validates the wizard's
+  full starting hitbox before opening the window and starting the game loop.
 
 The map flow is separate from per-tick player updates. Interactor tests use in-memory data
 access; an integration test connects the real file reader, controller, interactor, presenter
@@ -730,11 +773,12 @@ Cached tile and map images are shared within the view and must be treated as rea
 #### Map resource format
 
 The file reader loads names such as `level1.txt` from `maps/` on the classpath, so it does not
-depend on the current working directory. The production arena is
-`src/main/resources/maps/level1.txt`; small test maps live in `src/test/resources/maps/`.
+depend on the current working directory. Bundled maps live in `src/main/resources/maps/`
+and small test maps live in `src/test/resources/maps/`.
 
-Each non-comment line is one row of integer tile IDs, separated by whitespace. With the MVP
-terrain registry, `0` is water and `1` is dirt. Blank lines and lines whose first non-whitespace
+Each non-comment line is one row of integer tile IDs, separated by whitespace. ID `0` is water
+and `1` is dirt. Dungeon IDs 100–233 permit walking and IDs 500–756 block it.
+Blank lines and lines whose first non-whitespace
 character is `#` are skipped. Every tile row must have the same number of columns. The tile size
 is supplied when constructing the reader; the production arena uses 32-pixel tiles.
 
@@ -751,7 +795,8 @@ after startup, the panel displays the error above the previously rendered map.
 The centre and outer edges are dirt, with two water areas elsewhere. The placeholder sprites
 are `src/main/resources/tiles/dirt.png` (solid green, `#00FF00`) and
 `src/main/resources/tiles/water.png` (solid blue, `#0000FF`), both opaque 32 × 32 PNGs.
-`Main` supplies the mapping `0 -> /tiles/water.png`, `1 -> /tiles/dirt.png`.
+`dungeon1.txt` uses 391 tile images at `/tiles/dungeon/<ID>.png`. Both maps load through the
+same builder. `Main.STARTING_MAP` selects the map at startup.
 
 The renderer reads the IDs supplied by the map view model and places each image in its tile
 cell. It uses the map's dimensions rather than fitting the map to the window. Repainting the
@@ -759,7 +804,7 @@ same state reuses the cached image; error-only changes also reuse it. The helper
 about player movement, enemy behaviour, fireballs or a camera.
 
 To edit the map, change the numbers in `level1.txt` and rebuild resources before the next run
-(for example, with `mvn compile`). Player collision and detailed tile artwork are deferred.
+(for example, with `mvn compile`). Player terrain collision is a separate feature.
 The terrain data marks water as non-walkable; the enemies use it (through `TileMap.isWalkable`)
 to stay on dirt. Fireballs should cross water.
 
@@ -772,6 +817,47 @@ The image below shows the original map MVP before wizard animation was merged. I
 the shipped map and tile images, with a placeholder player at its starting position.
 
 ![Map MVP: green dirt, two blue water areas and the white player](docs/images/map-mvp.png)
+
+### Architecture (Dungeon camera, Seran)
+
+`interface_adapter/camera/CameraViewport` describes one frame using the rounded player
+position from `GameState` and the viewport dimensions in logical pixels. Its origin is the
+world position at the top-left of the window. Drawing subtracts this origin and aiming adds
+it back. The original 960 × 640 arena uses a fixed view. When the selected map is larger
+than the window, the panel follows the wizard in both directions.
+
+`maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
+960 × 640 window. IDs 100–233 are walkable and 500–756 are blocked, with images at
+`tiles/dungeon/<ID>.png`. The wizard's top-left corner starts at tile (44, 36), world pixel
+(1408, 1152). Movement, knockback, wave spawning and projectile travel use the loaded map's
+pixel dimensions. The original arena uses its centred spawn when selected.
+
+The camera can extend beyond the map; uncovered space is black. The dungeon has no added
+padding. One camera snapshot follows the same player display state used to draw the frame:
+
+```text
+cameraX = playerCentreX - viewportWidth / 2
+cameraY = playerCentreY - viewportHeight / 2
+screenX = worldX - cameraX
+screenY = worldY - cameraY
+worldX = screenX + cameraX
+worldY = screenY + cameraY
+```
+
+Terrain, enemies, enemy health bars, arrows, hitbox outlines, spells and effects follow the
+camera. Player health, wave information, healing popups, drawing ink, messages and overlays
+stay fixed on screen. The panel reuses the cached terrain image as the camera moves.
+Offscreen objects keep updating, colliding and expiring.
+
+Drawing submission converts the gesture's centre to a world aim using the last painted frame.
+That aim stays fixed during recognition and later movement. Camera movement alone does not
+cancel drawing. Development spell controls likewise convert the captured cursor position
+once before queuing a cast.
+
+Seran owns map integration, camera and culling. Jordan owns player collision, hitbox and UI;
+Aayaan owns valid enemy spawning and navigation; Omer owns drawing, recognition and casting.
+Player terrain collision remains a separate dependency, including during knockback.
+Dungeon waves grow from three enemies to ten and use the existing walkable-edge spawn rules.
 
 ### Architecture (Generate Mob Waves, Aayaan)
 
@@ -840,7 +926,7 @@ that the orc's 42-tick swing and the archer's 54-tick shot match their sheets), 
 between mobs, a defeated slime stays for its 32-tick death animation, 10 player health, 1 slime
 health, 1 damage per slime hit at most every 60 ticks, a 32 px knockback over 12 ticks,
 Fireball 1 damage in a 96 px blast, Crystal Burst core 3 and shards 1. The enemies use the same
-loaded `TileMap` that is drawn: `Main` reads `level1.txt` once through a
+loaded `TileMap` that is drawn: `Main` reads the starting map once through a
 `CachingMapDataAccessObject`, and `MapBuilder` and the enemy terrain checks share it.
 
 ---

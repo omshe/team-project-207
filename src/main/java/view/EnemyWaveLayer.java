@@ -86,7 +86,12 @@ public class EnemyWaveLayer {
      * @param graphics where to draw
      */
     public void paint(Graphics2D graphics) {
-        // Read the volatile reference once so the whole frame uses one consistent snapshot.
+        EnemyWaveState state = paintWorld(graphics);
+        paintHud(graphics, state);
+    }
+
+    /** Returns the snapshot drawn in world space so its heading can be drawn above the scene. */
+    EnemyWaveState paintWorld(Graphics2D graphics) {
         EnemyWaveState state = viewModel.getState();
 
         for (EnemyDisplayData enemy : state.getEnemies()) {
@@ -101,7 +106,10 @@ public class EnemyWaveLayer {
         if (showHitboxes) {
             paintHitboxes(graphics, state);
         }
+        return state;
+    }
 
+    void paintHud(Graphics2D graphics, EnemyWaveState state) {
         graphics.setColor(Color.WHITE);
         graphics.setFont(HEADING_FONT);
         int headingBaseline = HEADING_TOP + graphics.getFontMetrics().getAscent();

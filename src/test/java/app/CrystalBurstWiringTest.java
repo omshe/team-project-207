@@ -13,18 +13,22 @@ import entity.Projectile;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.cast_spell.CastSpellPresenter;
 import interface_adapter.cast_spell.CastSpellViewModel;
+import interface_adapter.game.GameViewModel;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
+import use_case.cast_spell.CastSpellInputData;
 import use_case.cast_spell.CastSpellInteractor;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import view.CrystalCastInput;
+import view.GamePanel;
 import view.MouseCastInput;
 import view.ProjectileLayer;
 
@@ -32,6 +36,38 @@ import view.ProjectileLayer;
 class CrystalBurstWiringTest {
     private final ProjectileConfiguration configuration = Main.createProjectileConfiguration(
             new FireballSpell(), new CrystalBurstSpell());
+
+    @Test
+    void bothShortcutsKeepTheWorldAimFromTheDisplayedFrame() throws Exception {
+        List<CastSpellInputData> casts = new ArrayList<>();
+        CastSpellController controller = new CastSpellController(cast -> casts.add(cast), () -> {});
+        SwingUtilities.invokeAndWait(() -> {
+            GameViewModel game = new GameViewModel(
+                    DrawingCaptureIntegrationTest.playerAt(240, 100));
+            GamePanel panel = DrawingCaptureIntegrationTest.panel(game);
+            panel.followPlayer();
+            DrawingCaptureIntegrationTest.paintFrame(panel);
+            game.setState(DrawingCaptureIntegrationTest.playerAt(340, 200));
+
+            MouseCastInput mouse = new MouseCastInput(Main.pointerCast(panel, controller,
+                    "fireball"));
+            mouse.mousePressed(new MouseEvent(panel, MouseEvent.MOUSE_PRESSED,
+                    0, 0, 20, 10, 1, false, MouseEvent.BUTTON1));
+            PointerSurface cursor = new PointerSurface(30, 40);
+            CrystalCastInput crystal = new CrystalCastInput(cursor,
+                    Main.pointerCast(panel, controller, "crystal_burst"));
+            crystal.keyPressed(keyPress(cursor));
+            DrawingCaptureIntegrationTest.paintFrame(panel);
+        });
+        controller.tick();
+        assertEquals(2, casts.size());
+        assertEquals("fireball", casts.get(0).getSpellId());
+        assertEquals(220, casts.get(0).getTargetWorldX());
+        assertEquals(82, casts.get(0).getTargetWorldY());
+        assertEquals("crystal_burst", casts.get(1).getSpellId());
+        assertEquals(230, casts.get(1).getTargetWorldX());
+        assertEquals(112, casts.get(1).getTargetWorldY());
+    }
 
     @Test
     void keyPressQueuesOneCastAndCoreImpactPublishesRenderableShards() throws Exception {

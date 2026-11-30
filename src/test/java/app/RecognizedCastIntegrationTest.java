@@ -10,6 +10,7 @@ import entity.Player;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.cast_spell.CastSpellPresenter;
 import interface_adapter.cast_spell.CastSpellViewModel;
+import interface_adapter.game.GameViewModel;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
@@ -48,7 +49,11 @@ class RecognizedCastIntegrationTest {
         final DrawingFeature[] feature = new DrawingFeature[1];
         try {
             SwingUtilities.invokeAndWait(() -> {
-                final GamePanel panel = DrawingCaptureIntegrationTest.panel();
+                GameViewModel game = new GameViewModel(
+                        DrawingCaptureIntegrationTest.playerAt(4, 4));
+                final GamePanel panel = DrawingCaptureIntegrationTest.panel(game);
+                panel.followPlayer();
+                DrawingCaptureIntegrationTest.paintFrame(panel);
                 feature[0] = DrawingFeature.installRecognition(panel, new MouseAdapter() {},
                         Set.of("fireball"), (id, x, y) -> {
                             casts.queueCast(id, x, y);
@@ -69,7 +74,12 @@ class RecognizedCastIntegrationTest {
                         input.mouseDragged(drag);
                     }
                 }
+                // Move the displayed camera during the gesture, then publish an unpainted tick.
+                game.setState(DrawingCaptureIntegrationTest.playerAt(240, 100));
+                DrawingCaptureIntegrationTest.paintFrame(panel);
+                game.setState(DrawingCaptureIntegrationTest.playerAt(340, 200));
                 DrawingCaptureIntegrationTest.shift(panel, false, 60);
+                DrawingCaptureIntegrationTest.paintFrame(panel);
             });
             assertTrue(enqueued.await(5, TimeUnit.SECONDS));
             assertTrue(requests.isEmpty());
@@ -80,8 +90,8 @@ class RecognizedCastIntegrationTest {
             assertEquals("Cast Fireball.", castModel.getState().getStatusMessage());
             final CastSpellInputData cast = requests.remove();
             assertEquals("fireball", cast.getSpellId());
-            assertEquals(48, cast.getTargetWorldX());
-            assertEquals(36, cast.getTargetWorldY());
+            assertEquals(248, cast.getTargetWorldX());
+            assertEquals(108, cast.getTargetWorldY());
         } finally {
             SwingUtilities.invokeAndWait(() -> {
                 if (feature[0] != null) {

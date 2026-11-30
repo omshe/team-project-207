@@ -1,14 +1,19 @@
 package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Player;
+import entity.TileMap;
+import interface_adapter.camera.CameraViewport;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.cast_spell.CastSpellPresenter;
 import interface_adapter.cast_spell.CastSpellViewModel;
@@ -177,6 +182,92 @@ class MapMovementIntegrationTest {
             }
             assertTrue(changed > 0, "The moving fireball should be visible over the water.");
         });
+    }
+
+    @Test
+    void movementUsesDungeonCoordinatesAtSpawnAndAtTheFarBoundary() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                .load("dungeon1.txt");
+        Player player = Main.createSession("dungeon1.txt", dungeon).getPlayer();
+        GameViewModel model = playerViewModel(player);
+        GameController movement = Main.createMovementController(player, dungeon, model);
+        movement.tick(false, false, false, true);
+        assertEquals(1412, model.getState().getPlayerX());
+        assertEquals(1152, model.getState().getPlayerY());
+
+        Player atEdge = new Player(dungeon.getWidthInPixels() - player.getSize(),
+                dungeon.getHeightInPixels() - player.getSize(), player.getSize(), 4);
+        GameController edgeMovement = Main.createMovementController(atEdge, dungeon, model);
+        edgeMovement.tick(false, true, false, true);
+        assertEquals(3024, model.getState().getPlayerX());
+        assertEquals(2000, model.getState().getPlayerY());
+    }
+
+    @Test
+    void dungeonViewCentresTheWizardAtSpawnAndRevealsBlackBeyondTheFarCorner() throws Exception {
+        FileMapDataAccessObject maps = new FileMapDataAccessObject(MapBuilder.standardTileTypes(),
+                32);
+        TileMap dungeon = maps.load("dungeon1.txt");
+        Player player = Main.createSession("dungeon1.txt", dungeon).getPlayer();
+        GameViewModel model = playerViewModel(player);
+        SwingUtilities.invokeAndWait(() -> {
+            MapLayer map = new MapBuilder().build(maps, "dungeon1.txt", 32, error -> fail(error));
+            EnemyWaveLayer mobs = new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of(),
+                    new EnemyHealthBar(), new ArrowSprite());
+            GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), map, mobs,
+                    emptyProjectiles(), new PlayerHealthHud(), 960, 640);
+            panel.followPlayer();
+            BufferedImage start = paint(panel);
+            CameraViewport camera = panel.getDisplayedViewport();
+            assertEquals(480, camera.toScreenX(player.getX() + player.getSize() / 2.0));
+            assertEquals(320, camera.toScreenY(player.getY() + player.getSize() / 2.0));
+            assertNotEquals(Color.BLACK.getRGB(), start.getRGB(700, 480));
+
+            model.setState(new GameState(3024, 2000, player.getSize(), PlayerAnimation.IDLE,
+                    false, 0, player.getHealth(), player.getMaxHealth()));
+            BufferedImage corner = paint(panel);
+            assertEquals(Color.BLACK.getRGB(), corner.getRGB(700, 480));
+            assertEquals(480, panel.getDisplayedViewport().toScreenX(3048));
+            assertEquals(320, panel.getDisplayedViewport().toScreenY(2024));
+        });
+    }
+
+    @Test
+    void fireballFliesPastTheDungeonViewportUntilItLeavesTheWorld() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                .load("dungeon1.txt");
+        InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt", dungeon);
+        CameraViewport camera = new CameraViewport(playerViewModel(session.getPlayer()).getState(),
+                960, 640);
+        FireballSpell fireball = new FireballSpell();
+        CastSpellViewModel spells = new CastSpellViewModel();
+        CastSpellController casting = Main.createCastController(session.getPlayer(),
+                session.getEnemyWave(), dungeon, spells,
+                Main.createProjectileConfiguration(fireball, new CrystalBurstSpell()));
+
+        casting.queueScreenCast(fireball.getId(), camera, camera.getWidth() - 1,
+                camera.getHeight() / 2);
+        casting.tick();
+        assertEquals(1, spells.getState().getProjectiles().size());
+        double lastRight = 0;
+        for (int tick = 0; tick < dungeon.getWidthInPixels(); tick++) {
+            if (spells.getState().getProjectiles().isEmpty()) {
+                break;
+            }
+            ProjectileDisplayData shot = spells.getState().getProjectiles().get(0);
+            lastRight = shot.getCenterX() + shot.getWidth() / 2;
+            assertTrue(lastRight <= dungeon.getWidthInPixels());
+            casting.tick();
+        }
+        assertTrue(lastRight > camera.toWorldX(camera.getWidth()));
+        assertEquals(dungeon.getWidthInPixels(), lastRight, 8);
+        assertTrue(spells.getState().getProjectiles().isEmpty());
+    }
+
+    private static GameViewModel playerViewModel(Player player) {
+        return new GameViewModel(new GameState((int) player.getX(), (int) player.getY(),
+                player.getSize(), PlayerAnimation.IDLE, false, 0,
+                player.getHealth(), player.getMaxHealth()));
     }
 
     private static ProjectileLayer emptyProjectiles() {
