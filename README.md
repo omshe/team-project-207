@@ -624,7 +624,7 @@ Runs every tick right after the player moves, as its own use case.
 
 Tunable defaults (in `Main`): 3 slimes in wave 1 and one more in each later wave up to 10, random
 outskirts spawns, a 56 x 34 px hitbox (exactly the area the idle and walk art covers at 2x,
-checked by `SlimeSpriteTest`), 2 px per tick (half the player's speed), at least 2 px between
+checked by `SlimeSpriteTest`), 1.8 px per tick (10% under half the player's speed), at least 2 px between
 slimes, and a defeated slime stays for its 32-tick death animation. The enemies use the same
 loaded `TileMap` that is drawn: `Main` reads `level1.txt` once through a
 `CachingMapDataAccessObject`, and `MapBuilder` and the enemy terrain checks share it.
