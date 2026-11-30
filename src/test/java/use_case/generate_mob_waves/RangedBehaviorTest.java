@@ -41,6 +41,11 @@ class RangedBehaviorTest {
         }
 
         @Override
+        public void chasePlayer(Enemy chaser) {
+            chaser.pursue(player, getMovementSpace());
+        }
+
+        @Override
         public void hitPlayer(int damage, Hitbox source) {
             throw new AssertionError("archers only hurt with arrows");
         }

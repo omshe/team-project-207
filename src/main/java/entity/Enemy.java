@@ -40,7 +40,8 @@ package entity;
  * If it cannot move in any of these ways, it stops following and waits this tick. This is a
  * simple local rule, not full pathfinding: routes can be longer than the shortest one, an
  * enemy may circle an obstacle when the target is unreachable, and a dead end can still trap
- * it.
+ * it. For real routes, the use case plans the way tile by tile and steps the enemy along it
+ * with {@link #moveToward(double, double, MovementSpace)}.
  *
  * <p><b>Health and defeat.</b> An enemy starts with its maximum health. {@link #takeDamage(int)}
  * lowers it, never below 0, and defeats the enemy when it reaches 0. {@link #defeat()} is
@@ -638,15 +639,63 @@ public class Enemy {
      */
     private boolean tryRetreatStep(Hitbox current, double directionX, double directionY,
                                    MovementSpace space) {
-        Hitbox next = new Hitbox(left + directionX * speed, top + directionY * speed,
-                width, height);
+        return tryMoveBy(current, directionX * speed, directionY * speed, space);
+    }
+
+    /**
+     * Moves one tick toward a point, for an enemy following a route worked out elsewhere (for
+     * example, from one map tile to the next around a wall). The point is where its top-left
+     * corner should end up.
+     *
+     * <p>It moves at most {@code speed} pixels and never past the point. If that step is not
+     * allowed, it tries the horizontal part alone and then the vertical part alone, so it can
+     * slide past a corner; if none is allowed it stays put. A defeated enemy does not move.
+     * Like {@link #retreatFrom(Hitbox, MovementSpace)}, this ends any obstacle following
+     * started by {@link #pursue(Hitbox, MovementSpace)}.
+     *
+     * @param goalLeft where the left edge should end up, in pixels
+     * @param goalTop  where the top edge should end up, in pixels
+     * @param space    decides which steps are allowed
+     */
+    public void moveToward(double goalLeft, double goalTop, MovementSpace space) {
+        moving = false;
+        if (defeated) {
+            return;
+        }
+        followingObstacle = false;
+        double deltaX = goalLeft - left;
+        double deltaY = goalTop - top;
+        double distance = Math.hypot(deltaX, deltaY);
+        if (distance == 0) {
+            return;
+        }
+        double length = Math.min(speed, distance);
+        Hitbox current = getHitbox();
+        if (tryMoveBy(current, deltaX / distance * length, deltaY / distance * length, space)) {
+            return;
+        }
+        // Blocked, usually by a corner or a neighbour: slide along one axis at a time.
+        double slideX = Math.signum(deltaX) * Math.min(speed, Math.abs(deltaX));
+        if (slideX != 0 && tryMoveBy(current, slideX, 0, space)) {
+            return;
+        }
+        double slideY = Math.signum(deltaY) * Math.min(speed, Math.abs(deltaY));
+        if (slideY != 0) {
+            tryMoveBy(current, 0, slideY, space);
+        }
+    }
+
+    /** Moves by the given offset if the space allows it, whatever else is there. */
+    private boolean tryMoveBy(Hitbox current, double offsetX, double offsetY,
+                              MovementSpace space) {
+        Hitbox next = new Hitbox(left + offsetX, top + offsetY, width, height);
         if (!space.canOccupy(current, next)) {
             return false;
         }
         left = next.getX();
         top = next.getY();
         moving = true;
-        updateFacing(directionX);
+        updateFacing(offsetX);
         return true;
     }
 

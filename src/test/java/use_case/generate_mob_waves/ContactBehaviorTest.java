@@ -31,6 +31,11 @@ class ContactBehaviorTest {
         }
 
         @Override
+        public void chasePlayer(Enemy chaser) {
+            chaser.pursue(player, getMovementSpace());
+        }
+
+        @Override
         public void hitPlayer(int damage, Hitbox source) {
             hits.add(damage);
             sources.add(source);

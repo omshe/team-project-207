@@ -46,6 +46,7 @@ import use_case.generate_mob_waves.ArrowShot;
 import use_case.generate_mob_waves.ContactBehavior;
 import use_case.generate_mob_waves.EnemyKind;
 import use_case.generate_mob_waves.FirstAvailableSpawnPositionStrategy;
+import use_case.generate_mob_waves.FlowFieldChase;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.Knockback;
 import use_case.generate_mob_waves.MobOdds;
@@ -388,6 +389,9 @@ public class Main {
                         ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE,
                         HEAL_PER_WAVE),
                 roster, new Knockback(KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
+                // Mobs route around walls and water one map tile at a time.
+                new FlowFieldChase(terrain.getTileSize(), terrain.getWidthInPixels(),
+                        terrain.getHeightInPixels()),
                 terrain.getWidthInPixels(), terrain.getHeightInPixels());
         return new EnemyWaveController(generateMobWaves);
     }

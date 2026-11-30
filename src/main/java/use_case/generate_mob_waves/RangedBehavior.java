@@ -80,7 +80,7 @@ public final class RangedBehavior implements EnemyBehavior {
             return;
         }
         if (distance > shootRange) {
-            enemy.pursue(player, context.getMovementSpace());
+            context.chasePlayer(enemy);
         } else if (distance < retreatRange) {
             enemy.retreatFrom(player, context.getMovementSpace());
         } else {

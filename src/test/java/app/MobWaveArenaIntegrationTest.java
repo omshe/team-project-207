@@ -17,15 +17,18 @@ import entity.WaterTileType;
 import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.enemy_wave.EnemyWavePresenter;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.generate_mob_waves.EdgeSpawnPositionStrategy;
+import use_case.generate_mob_waves.FlowFieldChase;
 import use_case.generate_mob_waves.GenerateMobWavesInputData;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
+import use_case.generate_mob_waves.StandableArea;
 
 /**
  * Runs mob waves on the real {@code level1.txt} arena with the game's real numbers (56 x 34
@@ -254,6 +257,117 @@ class MobWaveArenaIntegrationTest {
                 assertTrue(session.isWalkable(enemy.getHitbox()));
             }
         }
+    }
+
+    @Test
+    void slimeFindsItsWayToThePlayerFromAnywhereNearbyInTheDungeon() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load("dungeon1.txt");
+        InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt", dungeon);
+        double worldWidth = dungeon.getWidthInPixels();
+        double worldHeight = dungeon.getHeightInPixels();
+        StandableArea terrain = area -> area.isInsideWorld(worldWidth, worldHeight)
+                && session.isWalkable(area);
+        Player start = session.getPlayer();
+        Hitbox target = new Hitbox(start.getX(), start.getY(), start.getSize(), start.getSize());
+        boolean[][] connected = tilesConnectedTo(target, terrain, dungeon);
+
+        int startColumn = (int) (start.getX() / TILE_SIZE);
+        int startRow = (int) (start.getY() / TILE_SIZE);
+        int cases = 0;
+        for (int column = startColumn - 25; column <= startColumn + 25; column += 3) {
+            for (int row = startRow - 25; row <= startRow + 25; row += 3) {
+                if (column < 0 || row < 0 || column >= connected.length
+                        || row >= connected[0].length || !connected[column][row]) {
+                    continue;
+                }
+                Enemy slime = new Enemy(column * TILE_SIZE, row * TILE_SIZE, 56, 34, 1.8);
+                FlowFieldChase chase = new FlowFieldChase(TILE_SIZE, worldWidth, worldHeight);
+                int tick = 0;
+                while (!slime.getHitbox().touches(target) && tick < 4000) {
+                    chase.chase(slime, target, (current, next) -> terrain.isStandable(next),
+                            terrain);
+                    tick = tick + 1;
+                }
+                assertTrue(slime.getHitbox().touches(target),
+                        "stuck: spawned at tile " + column + "," + row + ", ended at "
+                                + slime.getX() + "," + slime.getY());
+                cases = cases + 1;
+            }
+        }
+        assertTrue(cases > 100, "only " + cases + " spawn spots checked");
+    }
+
+    /** Chases a lone dungeon slime at a still player; returns whether it ever touches them. */
+    private static boolean dungeonSlimeReaches(double slimeX, double slimeY, double playerX,
+                                               double playerY, int maxTicks) throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load("dungeon1.txt");
+        InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt", dungeon);
+        double worldWidth = dungeon.getWidthInPixels();
+        double worldHeight = dungeon.getHeightInPixels();
+        StandableArea terrain = area -> area.isInsideWorld(worldWidth, worldHeight)
+                && session.isWalkable(area);
+        Hitbox target = new Hitbox(playerX, playerY, 48, 48);
+        Enemy slime = new Enemy(slimeX, slimeY, 56, 34, 1.8);
+        FlowFieldChase chase = new FlowFieldChase(TILE_SIZE, worldWidth, worldHeight);
+        for (int tick = 0; tick < maxTicks; tick++) {
+            if (slime.getHitbox().touches(target)) {
+                return true;
+            }
+            chase.chase(slime, target, (current, next) -> terrain.isStandable(next), terrain);
+        }
+        return slime.getHitbox().touches(target);
+    }
+
+    @Test
+    void slimeBetweenTilesDoesNotCutThroughWallCornersToItsNextTile() throws Exception {
+        // Regression (Codex review, 2026-11-30): the slime picked a diagonal tile past a wall
+        // corner and stayed stuck near (2343, 509).
+        assertTrue(dungeonSlimeReaches(2336, 480, 2208, 512, 3000));
+    }
+
+    @Test
+    void slimeCloseEnoughToTouchClosesTheLastFractionOfPixel() throws Exception {
+        // Regression (Codex review, 2026-11-30): a whole route step would overlap the player,
+        // so the slime stood 0.6 px away for ever instead of shortening the step.
+        assertTrue(dungeonSlimeReaches(2199.4, 1088, 2256, 1044, 600));
+    }
+
+    /**
+     * Independently works out where a 56 x 34 slime could stand with its corner on a tile
+     * corner and still walk (tile by tile) to within half a tile of the target.
+     */
+    private static boolean[][] tilesConnectedTo(Hitbox target, StandableArea terrain,
+                                                TileMap map) {
+        int columns = map.getColumnCount();
+        int rows = map.getRowCount();
+        boolean[][] connected = new boolean[columns][rows];
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        for (int column = 0; column < columns; column++) {
+            for (int row = 0; row < rows; row++) {
+                Hitbox box = new Hitbox(column * TILE_SIZE, row * TILE_SIZE, 56, 34);
+                if (terrain.isStandable(box) && box.separationFrom(target) <= TILE_SIZE / 2.0) {
+                    connected[column][row] = true;
+                    queue.add(new int[] {column, row});
+                }
+            }
+        }
+        int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!queue.isEmpty()) {
+            int[] cell = queue.poll();
+            for (int[] step : steps) {
+                int column = cell[0] + step[0];
+                int row = cell[1] + step[1];
+                if (column >= 0 && row >= 0 && column < columns && row < rows
+                        && !connected[column][row] && terrain.isStandable(new Hitbox(
+                                column * TILE_SIZE, row * TILE_SIZE, 56, 34))) {
+                    connected[column][row] = true;
+                    queue.add(new int[] {column, row});
+                }
+            }
+        }
+        return connected;
     }
 
     @Test
