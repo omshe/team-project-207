@@ -19,6 +19,9 @@ import java.util.Objects;
  * hitbox overlaps the blast square centred on the point of impact. Each enemy takes the damage
  * at most once per impact.
  *
+ * <p>Secondary projectiles (such as Crystal Burst shards) pass through the enemy their parent
+ * hit, so one cast never strikes the same enemy with both the core and its shards.
+ *
  * <p>Once the player has been defeated the game is over, so projectiles freeze: nothing moves,
  * hits, splits or expires, the tick count stops, and the frozen projectiles are presented as
  * they are.
@@ -107,8 +110,9 @@ public final class UpdateProjectilesInteractor
             Enemy hitEnemy = null;
 
             for (Enemy enemy : enemies) {
-                // An enemy defeated earlier this tick is no longer a target.
-                if (enemy.isDefeated()) {
+                // An enemy defeated earlier this tick is no longer a target, and a shard flies
+                // through the enemy its parent already hit.
+                if (enemy.isDefeated() || projectile.ignores(enemy)) {
                     continue;
                 }
                 double enemyContactTime =
@@ -125,6 +129,9 @@ public final class UpdateProjectilesInteractor
                 ProjectileImpactContext context = new ProjectileImpactContext(centerX, centerY,
                         projectile.getVelocityX(), projectile.getVelocityY());
                 List<Projectile> children = resolveChildren(projectile, context);
+                for (Projectile child : children) {
+                    child.ignoreEnemy(hitEnemy);
+                }
                 dataAccess.removeProjectile(projectile);
                 damageEnemies(projectile, hitEnemy, centerX, centerY, enemies);
                 pending.addAll(children);
@@ -174,7 +181,7 @@ public final class UpdateProjectilesInteractor
             Hitbox blast = new Hitbox(centerX - blastSize / 2, centerY - blastSize / 2,
                     blastSize, blastSize);
             for (Enemy enemy : enemies) {
-                if (enemy != hitEnemy && !enemy.isDefeated()
+                if (enemy != hitEnemy && !enemy.isDefeated() && !projectile.ignores(enemy)
                         && enemy.getHitbox().overlaps(blast)) {
                     targets.add(enemy);
                 }

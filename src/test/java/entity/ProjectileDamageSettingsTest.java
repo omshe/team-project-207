@@ -1,7 +1,9 @@
 package entity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +37,20 @@ class ProjectileDamageSettingsTest {
 
         assertEquals(ProjectileDefinition.DEFAULT_DAMAGE, projectile.getDamage());
         assertEquals(0, projectile.getBlastSize());
+    }
+
+    @Test
+    void projectileCanBeToldToPassThroughOneEnemy() {
+        Projectile shard = new Projectile(fireball, 0, 0, 8, 0, 8, 8);
+        Enemy struck = new Enemy(0, 0, 10, 10, 1);
+        final Enemy other = new Enemy(0, 0, 10, 10, 1);
+
+        assertFalse(shard.ignores(struck));
+        shard.ignoreEnemy(struck);
+
+        assertTrue(shard.ignores(struck));
+        assertFalse(shard.ignores(other));
+        assertFalse(shard.ignores(null));
     }
 
     @Test

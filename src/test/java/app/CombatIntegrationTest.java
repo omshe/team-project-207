@@ -157,6 +157,38 @@ class CombatIntegrationTest {
     }
 
     @Test
+    void crystalShardsFlyThroughTheEnemyTheCoreHitAndStrikeTheOneBehindIt() {
+        ProjectileConfiguration configuration = Main.createProjectileConfiguration(
+                new FireballSpell(), new CrystalBurstSpell());
+        EnemyWave targets = new EnemyWave();
+        Enemy brute = new Enemy(400, 299, 50, 42, 0, 5);
+        Enemy behind = new Enemy(520, 303, 56, 34, 0, 1);
+        targets.startNextWave(List.of(brute, behind));
+        InMemoryCastSpellDataAccessObject spells =
+                new InMemoryCastSpellDataAccessObject(new Player(100, 296, 48, 4, 10), targets);
+        new CastSpellInteractor(spells, new CastSpellOutputBoundary() {
+            @Override
+            public void prepareSuccessView(CastSpellOutputData outputData) {
+            }
+
+            @Override
+            public void prepareFailView(String errorMessage) {
+            }
+        }, configuration.getCastDefinitions())
+                .execute(new CastSpellInputData("crystal_burst", 425, 320));
+        UpdateProjectilesInteractor flight = new UpdateProjectilesInteractor(spells,
+                outputData -> {}, 960, 640, configuration.getImpactBehaviors());
+
+        for (int ticks = 0; ticks < 120; ticks++) {
+            flight.execute();
+        }
+
+        // Only the core's 3 damage reaches the 5-health brute; a shard reaches the slime.
+        assertEquals(2, brute.getHealth());
+        assertTrue(behind.isDefeated());
+    }
+
+    @Test
     void defeatShowsOnTheGameStateAndFreezesPlayerAndSlimes() {
         tick(1);
         while (player.isAlive()) {

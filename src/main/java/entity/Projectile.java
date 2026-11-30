@@ -5,6 +5,10 @@ import java.util.Objects;
 /**
  * A moving spell projectile with a position, fixed velocity, rectangular hitbox and the damage
  * its hit deals (see {@link ProjectileDefinition} for the damage and blast rules).
+ *
+ * <p>A projectile can be told to pass through one enemy without hitting it
+ * ({@link #ignoreEnemy(Enemy)}). Secondary projectiles use this so they never hit the enemy
+ * their parent already hit: a Crystal Burst's shards fly on through the enemy the core struck.
  */
 public final class Projectile {
 
@@ -16,6 +20,7 @@ public final class Projectile {
     private final double height;
     private final int damage;
     private final double blastSize;
+    private Enemy ignoredEnemy;
 
     private double positionX;
     private double positionY;
@@ -97,6 +102,25 @@ public final class Projectile {
     public void move() {
         positionX += velocityX;
         positionY += velocityY;
+    }
+
+    /**
+     * Makes this projectile pass through the given enemy without hitting or damaging it.
+     *
+     * @param enemy the enemy to pass through; replaces any enemy ignored before
+     */
+    public void ignoreEnemy(Enemy enemy) {
+        ignoredEnemy = enemy;
+    }
+
+    /**
+     * Returns whether this projectile passes through the given enemy.
+     *
+     * @param enemy the enemy to check
+     * @return {@code true} if it is the enemy set with {@link #ignoreEnemy(Enemy)}
+     */
+    public boolean ignores(Enemy enemy) {
+        return enemy != null && enemy == ignoredEnemy;
     }
 
     /**

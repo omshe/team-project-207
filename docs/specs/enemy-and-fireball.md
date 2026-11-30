@@ -50,7 +50,9 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 > - **Spell damage (Omer's code, changed with his OK):** `ProjectileDefinition` gained a damage
 >   and a blast size. Fireball deals 1 to the slime hit and to every other living slime
 >   overlapping a 96 px (3 x 3 tile) square around the impact. The Crystal Burst core deals 3,
->   and each shard 1, to the slime hit only. A defeated player cannot cast.
+>   and each shard 1, to the slime hit only. Shards fly through the enemy the core hit
+>   (`Projectile.ignoreEnemy`), so one cast never strikes the same enemy twice. A defeated
+>   player cannot cast.
 > - **Defeat:** at 0 health the player and the wave freeze, and `DefeatPlaceholder` draws a
 >   temporary "You died" overlay until Jordan's death screen replaces it.
 > - **HUD:** health reaches the view through `GameState` (player) and `EnemyDisplayData`

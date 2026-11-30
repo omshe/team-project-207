@@ -198,7 +198,7 @@ Main success scenario:
 2. One projectile launches from the player's current centre and keeps its initial direction.
 3. The first living enemy contacted loses the spell's damage in health, and a visual impact plays once. Fireball is a blast: every other living enemy overlapping the 3 x 3 tile square around the impact loses the same damage. An enemy at 0 health is defeated (Use Case 2, step 7).
 4. For Crystal Burst, that impact also releases three shards in a forward fan.
-5. Each shard follows its own straight line until its first living-enemy hit or world exit.
+5. Each shard follows its own straight line until its first living-enemy hit or world exit. Shards fly through the enemy the core hit, so one cast never strikes the same enemy twice.
 6. Shards never split again. World exit removes any projectile without an impact effect.
 
 Extensions:
@@ -211,7 +211,8 @@ Extensions:
 - 5a. An enemy moves out of a shard's path: the shard misses and continues without steering.
 
 Damage: Fireball deals 1 to everything in its blast. The Crystal Burst core deals 3 to the enemy
-it hits, and each shard deals 1. Status effects remain future work.
+it hits, and each shard deals 1 to a different enemy (shards pass through the one the core hit,
+so a Crystal Burst deals 3 to a single target). Status effects remain future work.
 
 ### Use Case 5
 Name: Enter the world
