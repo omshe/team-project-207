@@ -59,6 +59,12 @@ As a user, I want to be able to log in so that I can save my data across multipl
 ### User Story 6
 As a player, I want to save a run card showing my stats and a snapshot of the dungeon after each run so I can keep it or share it with friends.
 
+### User Story 7
+As a player, I want to start a run from a title screen when I am ready, so that the game does not drop me into a fight the moment it opens.
+
+### User Story 8
+As a player, I want to quit the game from the title screen, so that I can leave without hunting for the window's close button.
+
 ---
 
 ## Use Cases
@@ -276,6 +282,46 @@ Extensions:
 1. The game reports that the card could not be saved.
 2. The player can choose another destination using the image already generated.
 
+### Use Case 7
+Name: Start a run
+
+Primary actor: Player
+
+Preconditions: The game is open and shows the main menu (the SpellBound title, the wizard and
+the Play and Exit choices).
+
+Trigger: The player chooses Play.
+
+Success outcome: The main menu disappears and the player sees the arena with the wizard ready
+to move. Nothing in the arena has moved while the menu was showing.
+
+Main success scenario:
+1. The player chooses Play.
+2. The game hides the main menu and shows the arena.
+3. The game starts running, and the player's keys now move the wizard.
+
+Extensions:
+- 1a. The player chooses Exit instead: see Use Case 8. No run starts.
+
+Planned: once a run can end, a game-over screen will offer a way back to this menu.
+
+### Use Case 8
+Name: Quit the game
+
+Primary actor: Player
+
+Preconditions: The game is open and shows the main menu.
+
+Trigger: The player chooses Exit.
+
+Success outcome: The game window closes and the program ends.
+
+Main success scenario:
+1. The player chooses Exit.
+2. The game closes its window and ends.
+
+Extensions: none yet. (Planned: if a run is ever saved, the game will save it before closing.)
+
 
 ---
 
@@ -423,6 +469,9 @@ Requires JDK 11+ (17 recommended).
 - IntelliJ: open the project and run `app.Main`.
 - Maven: `mvn compile exec:java -Dexec.mainClass=app.Main`, or `mvn compile` then `java -cp target/classes app.Main`.
 
+The game opens on the main menu. Click **Play** (or press Space) to enter the arena, or
+**Exit** to close the game.
+
 Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
 Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
 when they reach you. They walk around water and around each other instead of stacking.
@@ -459,6 +508,27 @@ at random spots around the edges of the map. Press F3 to show or hide the slimes
 - `interface_adapter/game`: `GameController` (key state -> request), `GamePresenter` + `GameViewModel` (result -> what to draw, including which `PlayerAnimation` to play and for how many ticks).
 - `view`: `GameWindow` (JFrame), `GamePanel` (draws), `KeyboardInput` (records held keys), `PlayerSprite` + `SpriteAnimation` (draw the wizard's idle/walk animations from `src/main/resources/sprites/wizard`, flipped when facing left).
 - `app`: `GameLoop` (60 ticks/s thread: input -> player update -> mob-wave update -> queued casts and projectile update -> repaint) and `Main` (builds and wires everything).
+
+### Architecture (Screens: Start a Run and Quit the Game, Jordan)
+
+The window shows one screen at a time. It opens on the main menu, and the game loop starts only
+once the arena is first shown.
+
+- `use_case/start_run` and `use_case/quit_game`: one interactor each, with an input boundary
+  (`execute()`) and an output boundary (`prepareSuccessView()`). Neither needs input or output
+  data yet.
+- `interface_adapter/screen`: `Screen` (the screens the window can show: `MAIN_MENU`, `GAME`;
+  a game-over screen gets added here) and `ScreenViewModel` (the active screen, plus a close
+  request, with property-change notifications).
+- `interface_adapter/main_menu`: `MainMenuController` (Play -> Start a Run, Exit -> Quit the
+  Game), `StartRunPresenter` (makes `GAME` active) and `QuitGamePresenter` (asks for the window
+  to close).
+- `view`: `ScreenDeck` (a `CardLayout` panel that shows the active screen, gives it focus, and
+  closes the window the same way its close button does) and `MainMenuPanel` (the SpellBound title,
+  the idle wizard at 6x, and the Play and Exit buttons). `PlayerSprite.wizard(scale)` draws the
+  same wizard at any scale.
+- `app/Main`: registers both screens with the deck and starts `GameLoop` the first time `GAME`
+  becomes active.
 
 ### Architecture (Prepare a Spell)
 
