@@ -177,7 +177,7 @@ class GamePanelTest {
             int repaintCount = panel.repaints;
 
             enemies.setState(new EnemyWaveState("", "",
-                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0)), 0));
+                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0, 1, 1)), 0));
 
             assertEquals(repaintCount + 1, panel.repaints);
             BufferedImage after = paint(panel);
@@ -199,8 +199,26 @@ class GamePanelTest {
         });
     }
 
+    @Test
+    void showsTheDeathPlaceholderOnlyOnceThePlayerIsDefeated() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GameViewModel game = new GameViewModel(state(0, 0, 16));
+            GamePanel panel = panel(game, 128, 96,
+                    new MapLayer(loadedMap(), new MapRenderer(new RecordingImages())),
+                    emptyEnemyLayer());
+            assertEquals(Color.BLUE.getRGB(), paint(panel).getRGB(20, 40));
+
+            game.setState(new GameState(0, 0, 16, PlayerAnimation.IDLE, false, 0, 0, 10));
+            BufferedImage defeated = paint(panel);
+
+            // The whole screen is shaded, so the blue tile underneath turns much darker.
+            Color shaded = new Color(defeated.getRGB(20, 40));
+            assertTrue(shaded.getBlue() < 100, "expected a dark overlay, got " + shaded);
+        });
+    }
+
     private static GameState state(int x, int y, int size) {
-        return new GameState(x, y, size, PlayerAnimation.IDLE, false, 0);
+        return new GameState(x, y, size, PlayerAnimation.IDLE, false, 0, 10, 10);
     }
 
     private static GamePanel panel(GameViewModel game, int width, int height,

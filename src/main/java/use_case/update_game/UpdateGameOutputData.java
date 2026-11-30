@@ -7,6 +7,8 @@ public class UpdateGameOutputData {
     private final int playerSize;
     private final boolean playerMoving;
     private final boolean playerFacingLeft;
+    private final int playerHealth;
+    private final int playerMaxHealth;
 
     /**
      * Creates the result of one tick.
@@ -16,14 +18,19 @@ public class UpdateGameOutputData {
      * @param playerSize       width and height of the player box, in pixels
      * @param playerMoving     whether the player was asked to move this tick
      * @param playerFacingLeft whether the player faces left
+     * @param playerHealth     the player's current health, between 0 and {@code playerMaxHealth}
+     * @param playerMaxHealth  the player's starting health, at least 1
      */
     public UpdateGameOutputData(double playerX, double playerY, int playerSize,
-                                boolean playerMoving, boolean playerFacingLeft) {
+                                boolean playerMoving, boolean playerFacingLeft,
+                                int playerHealth, int playerMaxHealth) {
         this.playerX = playerX;
         this.playerY = playerY;
         this.playerSize = playerSize;
         this.playerMoving = playerMoving;
         this.playerFacingLeft = playerFacingLeft;
+        this.playerHealth = playerHealth;
+        this.playerMaxHealth = playerMaxHealth;
     }
 
     public double getPlayerX() {
@@ -44,5 +51,32 @@ public class UpdateGameOutputData {
 
     public boolean isPlayerFacingLeft() {
         return playerFacingLeft;
+    }
+
+    /**
+     * Returns the player's current health.
+     *
+     * @return between 0 and {@link #getPlayerMaxHealth()}
+     */
+    public int getPlayerHealth() {
+        return playerHealth;
+    }
+
+    /**
+     * Returns the player's starting health.
+     *
+     * @return at least 1
+     */
+    public int getPlayerMaxHealth() {
+        return playerMaxHealth;
+    }
+
+    /**
+     * Returns whether the player has been defeated.
+     *
+     * @return {@code true} once the player's health is 0
+     */
+    public boolean isPlayerDefeated() {
+        return playerHealth == 0;
     }
 }

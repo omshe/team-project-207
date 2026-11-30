@@ -47,6 +47,20 @@ class CastSpellInteractorTest {
     }
 
     /**
+     * Verifies that a defeated player cannot cast.
+     */
+    @Test
+    void defeatedPlayerCannotCast() {
+        dataAccess.player.takeDamage(dataAccess.player.getMaxHealth());
+
+        interactor.execute(new CastSpellInputData("fireball", 224, 224));
+
+        assertTrue(dataAccess.projectiles.isEmpty());
+        assertEquals(0, presenter.successCalls);
+        assertEquals(1, presenter.failureCalls);
+    }
+
+    /**
      * Verifies that horizontal and diagonal launches have the configured speed.
      */
     @Test

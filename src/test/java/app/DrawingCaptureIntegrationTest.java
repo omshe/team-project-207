@@ -85,7 +85,7 @@ class DrawingCaptureIntegrationTest {
 
     static GamePanel panel() {
         final GameViewModel game = new GameViewModel(
-                new GameState(4, 4, 16, PlayerAnimation.IDLE, false, 0));
+                new GameState(4, 4, 16, PlayerAnimation.IDLE, false, 0, 10, 10));
         final MapLayer map = new MapLayer(new MapViewModel(), new MapRenderer(path -> null));
         final GamePanel panel = new GamePanel(game, PlayerSprite.wizard(), map,
                 new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite()),

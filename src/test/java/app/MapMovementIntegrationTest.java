@@ -61,7 +61,7 @@ class MapMovementIntegrationTest {
             for (int[] movement : cases) {
                 Player player = new Player(456, 296, 48, 4);
                 GameViewModel model = new GameViewModel(new GameState(456, 296, 48,
-                        PlayerAnimation.IDLE, false, 0));
+                        PlayerAnimation.IDLE, false, 0, 10, 10));
                 GameController controller = new GameController(
                         new UpdateGameInteractor(player, 960, 640, new GamePresenter(model)));
                 EnemyWaveViewModel enemies = new EnemyWaveViewModel();
@@ -98,7 +98,7 @@ class MapMovementIntegrationTest {
             MapLayer layer = loadMap();
             Player player = new Player(700, 128, 48, 4);
             GameViewModel model = new GameViewModel(new GameState(700, 128, 48,
-                    PlayerAnimation.IDLE, false, 0));
+                    PlayerAnimation.IDLE, false, 0, 10, 10));
             GameController controller = new GameController(
                     new UpdateGameInteractor(player, 960, 640, new GamePresenter(model)));
             GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
@@ -122,7 +122,7 @@ class MapMovementIntegrationTest {
         Player player = new Player(648, 136, 48, 4);
         EnemyWave wave = new EnemyWave();
         GameViewModel game = new GameViewModel(new GameState(648, 136, 48,
-                PlayerAnimation.IDLE, false, 0));
+                PlayerAnimation.IDLE, false, 0, 10, 10));
         GameController movement = new GameController(
                 new UpdateGameInteractor(player, 960, 640, new GamePresenter(game)));
         EnemyWaveViewModel enemies = new EnemyWaveViewModel();

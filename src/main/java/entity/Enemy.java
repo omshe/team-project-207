@@ -42,9 +42,15 @@ package entity;
  * enemy may circle an obstacle when the target is unreachable, and a dead end can still trap
  * it.
  *
- * <p><b>Defeat.</b> {@link #defeat()} is one-way. A defeated enemy never moves again and only
- * counts the ticks since its defeat, so the use case can decide when to remove it (for example,
- * after a death animation).
+ * <p><b>Health and defeat.</b> An enemy starts with its maximum health. {@link #takeDamage(int)}
+ * lowers it, never below 0, and defeats the enemy when it reaches 0. {@link #defeat()} is
+ * one-way. A defeated enemy never moves, takes damage or attacks again, and only counts the
+ * ticks since its defeat, so the use case can decide when to remove it (for example, after a
+ * death animation).
+ *
+ * <p><b>Attack cooldown.</b> After an attack, an enemy must wait a number of ticks before it can
+ * attack again ({@link #startAttackCooldown(int)}, {@link #advanceAttackCooldown()}). A new
+ * enemy can attack straight away. What an attack does is decided by the use case.
  */
 public class Enemy {
     /** Halvings used to find the longest allowed part of a blocked step. */
@@ -73,9 +79,13 @@ public class Enemy {
     private double distanceWhenBlocked;
     private boolean defeated;
     private int ticksSinceDefeat;
+    private final int maxHealth;
+    private int health;
+    /** Ticks left before this enemy may attack again; 0 means it is ready. */
+    private int attackCooldownTicks;
 
     /**
-     * Creates an enemy that starts still and facing right.
+     * Creates an enemy with 1 health that starts still and facing right.
      *
      * @param left starting left edge, in pixels
      * @param top starting top edge, in pixels
@@ -85,6 +95,27 @@ public class Enemy {
      * @throws IllegalArgumentException if the size is not positive or the speed is negative
      */
     public Enemy(double left, double top, double width, double height, double speed) {
+        this(left, top, width, height, speed, 1);
+    }
+
+    /**
+     * Creates an enemy at full health that starts still and facing right.
+     *
+     * @param left starting left edge, in pixels
+     * @param top starting top edge, in pixels
+     * @param width hitbox width, in pixels; must be positive
+     * @param height hitbox height, in pixels; must be positive
+     * @param speed largest distance moved per tick, in pixels; must not be negative
+     * @param maxHealth starting and largest health; must be at least 1
+     * @throws IllegalArgumentException if the size is not positive, the speed is negative or
+     *     the health is below 1
+     */
+    public Enemy(double left, double top, double width, double height, double speed,
+                 int maxHealth) {
+        if (maxHealth < 1) {
+            throw new IllegalArgumentException("Enemy health must be at least 1, got "
+                    + maxHealth);
+        }
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException(
                     "Enemy size must be positive, got " + width + " x " + height);
@@ -97,6 +128,8 @@ public class Enemy {
         this.width = width;
         this.height = height;
         this.speed = speed;
+        this.maxHealth = maxHealth;
+        this.health = maxHealth;
     }
 
     /**
@@ -387,6 +420,74 @@ public class Enemy {
      */
     public boolean isDefeated() {
         return defeated;
+    }
+
+    /**
+     * Lowers this enemy's health by the given amount, never below 0. When it reaches 0, the
+     * enemy is defeated (see {@link #defeat()}). A defeated enemy ignores further damage.
+     *
+     * @param amount how much health to remove; must not be negative
+     * @throws IllegalArgumentException if {@code amount} is negative
+     */
+    public void takeDamage(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Damage must not be negative, got " + amount);
+        }
+        if (defeated) {
+            return;
+        }
+        health = Math.max(0, health - amount);
+        if (health == 0) {
+            defeat();
+        }
+    }
+
+    /**
+     * Returns this enemy's current health.
+     *
+     * @return between 0 and {@link #getMaxHealth()}; 0 once defeated by damage
+     */
+    public int getHealth() {
+        return health;
+    }
+
+    /**
+     * Returns the health this enemy started with.
+     *
+     * @return the largest health this enemy can have, at least 1
+     */
+    public int getMaxHealth() {
+        return maxHealth;
+    }
+
+    /**
+     * Returns whether this enemy may attack now.
+     *
+     * @return {@code true} if it is not defeated and its attack cooldown has run out
+     */
+    public boolean isReadyToAttack() {
+        return !defeated && attackCooldownTicks == 0;
+    }
+
+    /**
+     * Makes this enemy wait before its next attack. Call it right after it attacks.
+     *
+     * @param ticks how many calls to {@link #advanceAttackCooldown()} must pass before it is
+     *     ready again; must not be negative
+     * @throws IllegalArgumentException if {@code ticks} is negative
+     */
+    public void startAttackCooldown(int ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("Cooldown must not be negative, got " + ticks);
+        }
+        attackCooldownTicks = ticks;
+    }
+
+    /** Counts one tick of the attack cooldown. Does nothing once the enemy is ready. */
+    public void advanceAttackCooldown() {
+        if (attackCooldownTicks > 0) {
+            attackCooldownTicks = attackCooldownTicks - 1;
+        }
     }
 
     /** Counts one more tick since the defeat. Does nothing if the enemy is not defeated. */

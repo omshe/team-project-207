@@ -12,9 +12,16 @@ import java.util.Objects;
 /**
  * Advances projectiles and reports the earliest enemy contact before world exit.
  *
- * <p>A projectile that reaches an enemy defeats it (a one-hit kill for the MVP demo) and
- * then disappears. Only the first enemy along its path is hit, and enemies already defeated
- * are ignored, so they never absorb a second projectile.
+ * <p>A projectile that reaches an enemy damages it by the projectile's damage and then
+ * disappears; an enemy whose health reaches 0 is defeated. Only the first enemy along its path
+ * is hit, and enemies already defeated are ignored, so they never absorb a second projectile.
+ * A projectile with a blast (a positive blast size) also damages every other living enemy whose
+ * hitbox overlaps the blast square centred on the point of impact. Each enemy takes the damage
+ * at most once per impact.
+ *
+ * <p>Once the player has been defeated the game is over, so projectiles freeze: nothing moves,
+ * hits, splits or expires, the tick count stops, and the frozen projectiles are presented as
+ * they are.
  */
 public final class UpdateProjectilesInteractor
         implements UpdateProjectilesInputBoundary {
@@ -60,6 +67,10 @@ public final class UpdateProjectilesInteractor
     /** {@inheritDoc} */
     @Override
     public void execute() {
+        if (dataAccess.isPlayerDefeated()) {
+            presentFrozen();
+            return;
+        }
         List<ProjectileOutputData> survivors = new ArrayList<>();
         List<ProjectileImpactOutputData> impacts = new ArrayList<>();
         List<Enemy> enemies = dataAccess.getEnemies();
@@ -115,7 +126,7 @@ public final class UpdateProjectilesInteractor
                         projectile.getVelocityX(), projectile.getVelocityY());
                 List<Projectile> children = resolveChildren(projectile, context);
                 dataAccess.removeProjectile(projectile);
-                hitEnemy.defeat();
+                damageEnemies(projectile, hitEnemy, centerX, centerY, enemies);
                 pending.addAll(children);
                 impacts.add(new ProjectileImpactOutputData(projectile.getSpell().getId(),
                         projectile.getProjectileTypeId(), centerX, centerY));
@@ -139,6 +150,41 @@ public final class UpdateProjectilesInteractor
         tick++;
         presenter.present(new UpdateProjectilesOutputData(
                 tick, survivors, impacts));
+    }
+
+    /** Presents every projectile where it is, without moving it or advancing the tick. */
+    private void presentFrozen() {
+        List<ProjectileOutputData> frozen = new ArrayList<>();
+        for (Projectile projectile : dataAccess.getProjectiles()) {
+            frozen.add(snapshot(projectile));
+        }
+        presenter.present(new UpdateProjectilesOutputData(tick, frozen, List.of()));
+    }
+
+    /**
+     * Applies one impact's damage: to the enemy hit, and, for a blast, to every other living
+     * enemy that overlaps the blast square centred on the impact.
+     */
+    private static void damageEnemies(Projectile projectile, Enemy hitEnemy,
+                                      double centerX, double centerY, List<Enemy> enemies) {
+        List<Enemy> targets = new ArrayList<>();
+        targets.add(hitEnemy);
+        double blastSize = projectile.getBlastSize();
+        if (blastSize > 0) {
+            Hitbox blast = new Hitbox(centerX - blastSize / 2, centerY - blastSize / 2,
+                    blastSize, blastSize);
+            for (Enemy enemy : enemies) {
+                if (enemy != hitEnemy && !enemy.isDefeated()
+                        && enemy.getHitbox().overlaps(blast)) {
+                    targets.add(enemy);
+                }
+            }
+        }
+        // Damage only after choosing every target, so the blast's reach does not depend on
+        // which enemies the same hit has already defeated.
+        for (Enemy target : targets) {
+            target.takeDamage(projectile.getDamage());
+        }
     }
 
     /** Validates every requested child before applying this contact's mutations. */

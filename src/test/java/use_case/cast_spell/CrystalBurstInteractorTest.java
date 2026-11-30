@@ -229,6 +229,11 @@ class CrystalBurstInteractorTest {
         public List<Enemy> getEnemies() {
             return List.copyOf(enemies);
         }
+
+        @Override
+        public boolean isPlayerDefeated() {
+            return !player.isAlive();
+        }
     }
 
     /** Records public boundary output without Swing or persistence. */

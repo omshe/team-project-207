@@ -39,4 +39,11 @@ public interface UpdateProjectilesDataAccessInterface {
      * @return the current enemies to check for projectile contact
      */
     List<Enemy> getEnemies();
+
+    /**
+     * Returns whether the session's player has been defeated, which ends the game.
+     *
+     * @return {@code true} once the shared player's health has reached 0
+     */
+    boolean isPlayerDefeated();
 }

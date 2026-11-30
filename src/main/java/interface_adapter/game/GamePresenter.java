@@ -45,6 +45,8 @@ public class GamePresenter implements UpdateGameOutputBoundary {
                 outputData.getPlayerSize(),
                 currentAnimation,
                 outputData.isPlayerFacingLeft(),
-                animationTick));
+                animationTick,
+                outputData.getPlayerHealth(),
+                outputData.getPlayerMaxHealth()));
     }
 }

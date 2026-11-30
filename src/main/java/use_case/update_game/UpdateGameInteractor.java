@@ -3,8 +3,9 @@ package use_case.update_game;
 import entity.Player;
 
 /**
- * Runs one tick of the game rules. Right now: move the player and keep them inside the world.
- * Later steps (enemies, spells, collisions, waves) are added here in order.
+ * Runs one tick of the game rules. Right now: move the player and keep them inside the world,
+ * then report where they are and how much health they have. A defeated player stays where it
+ * is (see {@link Player#move(int, int)}).
  */
 public class UpdateGameInteractor implements UpdateGameInputBoundary {
     private final Player player;
@@ -34,6 +35,7 @@ public class UpdateGameInteractor implements UpdateGameInputBoundary {
         player.clampTo(worldWidth, worldHeight);
 
         presenter.present(new UpdateGameOutputData(player.getX(), player.getY(), player.getSize(),
-                player.isMoving(), player.isFacingLeft()));
+                player.isMoving(), player.isFacingLeft(), player.getHealth(),
+                player.getMaxHealth()));
     }
 }
