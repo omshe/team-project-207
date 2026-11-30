@@ -142,7 +142,7 @@ Success outcome: A wave of mobs appears inside the world, away from the player, 
 
 Main Success Scenario:
 1. The player presses a movement key for the first time.
-2. The game places a wave of mobs at random spots on the outskirts of the world (near its edges, never right beside the player), on walkable ground, with a small gap between mobs. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
+2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
 3. The game shows the current wave number.
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
@@ -633,7 +633,7 @@ segmented bar above it; mobs at full health show none, so today's 1-health slime
 (layout: `docs/ui/health-bars/README.md`).
 
 When a whole wave is gone, the next one appears with one more mob (3, 4, 5, ... up to 10), at
-random spots around the edges of the map. Wave 2 brings a skeleton archer, which keeps its
+random spots just off-screen around you. Wave 2 brings a skeleton archer, which keeps its
 distance and shoots dodgeable arrows (2 damage); wave 3 adds an armored orc, a slow 5-health
 brute whose telegraphed axe swing hits for 3 from one tile away (step back during the wind-up to
 dodge it). From wave 4 on, each mob is an archer 35% of the time and an orc 25% of the time,
@@ -886,9 +886,12 @@ Runs every tick right after the player moves, as its own use case.
   `WaveRoster` interface (Strategy) with `ScriptedWaveRoster` (the wave 1-3 script, then random
   rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2 points per wave up
   to 50% and 40%, with an injected `Random`) and `SingleKindRoster`, `Knockback`, and
-  `EnemyProjectileOutputData` and the `SpawnPositionStrategy` interface with two implementations:
-  `RandomEdgeSpawnPositionStrategy` (used by the game: random spots 16 to 80 px in from an edge
-  and at least 192 px from the player) and `EdgeSpawnPositionStrategy` (fixed spots, used by tests
+  `EnemyProjectileOutputData` and the `SpawnPositionStrategy` interface with these
+  implementations: `NearPlayerSpawnPositionStrategy` (used by the game: random spots 1 to 5 tiles
+  outside the 960 x 640 view centred on the player), `RandomEdgeSpawnPositionStrategy` (random
+  spots 16 to 80 px in from the world's edge and at least 192 px from the player; the game's
+  fallback when the whole map fits on screen), `FirstAvailableSpawnPositionStrategy` (tries
+  strategies in order of preference) and `EdgeSpawnPositionStrategy` (fixed spots, used by tests
   for repeatable layouts).
 - `data_access`: `InMemoryEnemyWaveDataAccessObject` holds the shared player and the wave, and
   checks walkability against the loaded `TileMap` (every tile under the area must be walkable).

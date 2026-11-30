@@ -39,6 +39,14 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 
 ## Aayaan: first enemy
 
+> **Update (2026-11-30, Aayaan): spawning in the dungeon.** With the 3072 x 2048 dungeon and
+> the player-centred camera (#34), edge spawns landed about 1,400 px away and most mobs never
+> reached the player. Waves now spawn 1 to 5 tiles outside the 960 x 640 view centred on the
+> player (`NearPlayerSpawnPositionStrategy`), falling back to the old edge spots when the map fits
+> on one screen (`FirstAvailableSpawnPositionStrategy`). In a 10-seed probe, wave-1 slimes now
+> spawn 385 to 811 px away and 23 of 30 reach a still player within 60 s (previously about 1 in
+> 3). Mobs trapped behind room walls are left for grid pathfinding in a follow-up.
+
 > **Update (2026-11-30, Aayaan): orc, skeleton archer and mixed waves.**
 >
 > - **Slimes** are 10% slower: 1.8 px per tick instead of 2.
