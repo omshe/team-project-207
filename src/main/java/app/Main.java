@@ -23,6 +23,14 @@ import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
+import interface_adapter.main_menu.MainMenuController;
+import interface_adapter.main_menu.QuitGamePresenter;
+import interface_adapter.main_menu.StartRunPresenter;
+import interface_adapter.pause.PauseGamePresenter;
+import interface_adapter.pause.PauseMenuController;
+import interface_adapter.pause.ResumeGamePresenter;
+import interface_adapter.screen.Screen;
+import interface_adapter.screen.ScreenViewModel;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -46,6 +54,10 @@ import use_case.generate_mob_waves.ScriptedWaveRoster;
 import use_case.generate_mob_waves.WaveRoster;
 import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
+import use_case.pause_game.PauseGameInteractor;
+import use_case.quit_game.QuitGameInteractor;
+import use_case.resume_game.ResumeGameInteractor;
+import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
 import view.ArrowSprite;
 import view.CrystalCastInput;
@@ -58,12 +70,16 @@ import view.GamePanel;
 import view.GameWindow;
 import view.HitboxOverlayKey;
 import view.KeyboardInput;
+import view.MainMenuPanel;
 import view.MapLayer;
 import view.MouseCastInput;
+import view.PauseKey;
+import view.PausePanel;
 import view.PlayerHealthHud;
 import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.ProjectileSprite;
+import view.ScreenDeck;
 import view.SlimeSprite;
 
 /** Assembles the game, prepares its map, and starts it on Swing's event thread. */
@@ -74,6 +90,8 @@ public class Main {
     private static final double PLAYER_SPEED = 4;
     private static final int TILE_SIZE = 32;
     private static final String STARTING_MAP = "level1.txt";
+    // The main menu shows the same wizard twice as large as in the arena.
+    private static final int MENU_WIZARD_SCALE = 6;
     // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
 
@@ -242,7 +260,7 @@ public class Main {
             GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
             return;
         }
-        CastSpellController castSpellController = new CastSpellController(
+        final CastSpellController castSpellController = new CastSpellController(
                 new CastSpellInteractor(castDataAccess, castSpellPresenter,
                         projectiles.getCastDefinitions()),
                 new UpdateProjectilesInteractor(castDataAccess, castSpellPresenter,
@@ -257,8 +275,13 @@ public class Main {
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
                 projectileLayer, new PlayerHealthHud(), SCREEN_WIDTH, SCREEN_HEIGHT);
         panel.addKeyListener(keyboard);
+        panel.addFocusListener(keyboard.focus());
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
-        GameWindow window = new GameWindow(panel);
+
+        // Screens: the window opens on the main menu.
+        ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
+        ScreenDeck deck = buildScreens(screens, panel);
+        GameWindow window = new GameWindow(deck);
         DrawingFeature.installRecognition(panel,
                         new MouseCastInput(castSpellController, fireball.getId()),
                         projectiles.getCastDefinitions().keySet(), castSpellController::queueCast)
@@ -269,9 +292,56 @@ public class Main {
                     panel.addFocusListener(crystalInput);
                 });
         window.setVisible(true);
-        panel.requestFocusInWindow();
+        deck.showActiveScreen();
 
-        new GameLoop(controller, enemyWaveController, castSpellController, keyboard, panel).start();
+        GameLoop loop = new GameLoop(controller, enemyWaveController, castSpellController,
+                keyboard, panel);
+        runLoopOnlyInArena(screens, loop);
+    }
+
+    /**
+     * Builds the main menu, the arena and the pause menu, and the use cases that move between
+     * them: Play shows the arena, Escape in the arena pauses, Resume returns to it, and Exit or
+     * Quit closes the game.
+     *
+     * @param screens the shared active-screen state
+     * @param arena   the game panel, shown as the GAME screen
+     * @return the deck holding every screen, following {@code screens}
+     */
+    private static ScreenDeck buildScreens(ScreenViewModel screens, GamePanel arena) {
+        QuitGameInteractor quitGame = new QuitGameInteractor(new QuitGamePresenter(screens));
+        MainMenuController menuController = new MainMenuController(
+                new StartRunInteractor(new StartRunPresenter(screens)), quitGame);
+        PauseMenuController pauseController = new PauseMenuController(
+                new PauseGameInteractor(new PauseGamePresenter(screens)),
+                new ResumeGameInteractor(new ResumeGamePresenter(screens)), quitGame);
+        PauseKey.bind(arena, pauseController);
+
+        ScreenDeck deck = new ScreenDeck(screens);
+        deck.addScreen(Screen.MAIN_MENU, new MainMenuPanel(menuController,
+                PlayerSprite.wizard(MENU_WIZARD_SCALE), SCREEN_WIDTH, SCREEN_HEIGHT));
+        deck.addScreen(Screen.GAME, arena);
+        deck.addOverlay(Screen.PAUSED, Screen.GAME, new PausePanel(pauseController));
+        return deck;
+    }
+
+    /**
+     * Runs the game loop only while the arena is the active screen: it starts the first time the
+     * arena shows, pauses behind any other screen (such as the pause menu), and resumes when the
+     * arena comes back.
+     *
+     * @param screens the active-screen state to follow
+     * @param loop    the loop to start, pause and resume
+     */
+    private static void runLoopOnlyInArena(ScreenViewModel screens, GameLoop loop) {
+        screens.addPropertyChangeListener(ScreenViewModel.ACTIVE_SCREEN, event -> {
+            if (screens.getActiveScreen() == Screen.GAME) {
+                loop.resume();
+                loop.start();
+            } else {
+                loop.pause();
+            }
+        });
     }
 
     /**

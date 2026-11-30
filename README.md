@@ -59,6 +59,18 @@ As a user, I want to be able to log in so that I can save my data across multipl
 ### User Story 6
 As a player, I want to save a run card showing my stats and a snapshot of the dungeon after each run so I can keep it or share it with friends.
 
+### User Story 7
+As a player, I want to start a run from a title screen when I am ready, so that the game does not drop me into a fight the moment it opens.
+
+### User Story 8
+As a player, I want to quit the game from the title screen, so that I can leave without hunting for the window's close button.
+
+### User Story 9
+As a player, I want to pause in the middle of a run, so that I can step away without the slimes reaching me.
+
+### User Story 10
+As a player, I want to resume a paused run exactly where I left it, so that pausing never costs me progress.
+
 ---
 
 ## Use Cases
@@ -309,6 +321,89 @@ Extensions:
 1. The game reports that the card could not be saved.
 2. The player can choose another destination using the image already generated.
 
+### Use Case 7
+Name: Start a run
+
+Primary actor: Player
+
+Preconditions: The game is open and shows the main menu (the SpellBound title, the wizard and
+the Play and Exit choices).
+
+Trigger: The player chooses Play.
+
+Success outcome: The main menu disappears and the player sees the arena with the wizard ready
+to move. Nothing in the arena has moved while the menu was showing.
+
+Main success scenario:
+1. The player chooses Play.
+2. The game hides the main menu and shows the arena.
+3. The game starts running, and the player's keys now move the wizard.
+
+Extensions:
+- 1a. The player chooses Exit instead: see Use Case 8. No run starts.
+
+Planned: once a run can end, a game-over screen will offer a way back to this menu.
+
+### Use Case 8
+Name: Quit the game
+
+Primary actor: Player
+
+Preconditions: The game is open and shows the main menu or the pause menu.
+
+Trigger: The player chooses Exit on the main menu, or Quit on the pause menu.
+
+Success outcome: The game window closes and the program ends.
+
+Main success scenario:
+1. The player chooses Exit (or Quit).
+2. The game closes its window and ends.
+
+Extensions: none yet. (Planned: if a run is ever saved, the game will save it before closing.)
+
+### Use Case 9
+Name: Pause the game
+
+Primary actor: Player
+
+Preconditions: A run is in progress and the arena is showing.
+
+Trigger: The player presses Escape.
+
+Success outcome: Everything in the arena stops where it is (the wizard, slimes, spells and
+animations), and a pause menu with Resume and Quit appears over the dimmed arena.
+
+Main success scenario:
+1. The player presses Escape.
+2. The game stops advancing: nothing in the arena moves or animates.
+3. The game dims the arena and shows the pause menu with Resume and Quit.
+
+Extensions:
+- 1a. The player is holding Left Shift to draw a spell: Escape cancels the drawing only, as in
+  Use Case 3, and the game does not pause.
+- 1b. The player was holding a movement key: the key counts as released, so the wizard does not
+  keep walking after resuming.
+
+### Use Case 10
+Name: Resume the game
+
+Primary actor: Player
+
+Preconditions: The game is paused and shows the pause menu.
+
+Trigger: The player chooses Resume or presses Escape.
+
+Success outcome: The pause menu disappears and the run continues exactly where it stopped.
+
+Main success scenario:
+1. The player chooses Resume (or presses Escape).
+2. The game hides the pause menu and shows the arena.
+3. The game continues from the moment it paused, at normal speed, without catching up on the
+   time spent paused.
+
+Extensions:
+- 1a. The player chooses Quit instead: see Use Case 8.
+
 
 ---
 
@@ -463,6 +558,10 @@ Requires JDK 11+ (17 recommended).
 - IntelliJ: open the project and run `app.Main`.
 - Maven: `mvn compile exec:java -Dexec.mainClass=app.Main`. Maven supplies the ONNX Runtime and Gson classpath.
 
+The game opens on the main menu. Click **Play** (or press Space) to enter the arena, or
+**Exit** to close the game. During a run, press **Escape** to pause: choose **Resume** (or press
+Escape again) to carry on, or **Quit** to close the game.
+
 Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
 Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
 when they reach you. They walk around water and around each other instead of stacking.
@@ -520,6 +619,35 @@ Press F3 to show or hide the mobs' hitboxes.
 - `interface_adapter/game`: `GameController` (key state -> request), `GamePresenter` + `GameViewModel` (result -> what to draw, including which `PlayerAnimation` to play and for how many ticks).
 - `view`: `GameWindow` (JFrame), `GamePanel` (draws), `KeyboardInput` (records held keys), `PlayerSprite` + `SpriteAnimation` (draw the wizard's idle/walk animations from `src/main/resources/sprites/wizard`, flipped when facing left).
 - `app`: `GameLoop` (60 ticks/s thread: input -> player update -> mob-wave update -> queued casts and projectile update -> repaint) and `Main` (builds and wires everything).
+
+### Architecture (Screens: Start, Pause, Resume and Quit, Jordan)
+
+The window shows one screen at a time. It opens on the main menu. The game loop runs only while
+the arena is the active screen, so nothing moves behind the menu or the pause menu.
+
+- `use_case/start_run`, `use_case/pause_game`, `use_case/resume_game` and `use_case/quit_game`:
+  one interactor each, with an input boundary (`execute()`) and an output boundary
+  (`prepareSuccessView()`). None needs input or output data yet.
+- `interface_adapter/screen`: `Screen` (the screens the window can show: `MAIN_MENU`, `GAME`,
+  `PAUSED`; a game-over screen gets added here) and `ScreenViewModel` (the active screen, plus a
+  close request, with property-change notifications).
+- `interface_adapter/main_menu`: `MainMenuController` (Play -> Start a Run, Exit -> Quit the
+  Game), `StartRunPresenter` (makes `GAME` active) and `QuitGamePresenter` (asks for the window
+  to close).
+- `interface_adapter/pause`: `PauseMenuController` (Escape -> Pause, Resume -> Resume, Quit ->
+  the same Quit the Game use case), `PauseGamePresenter` (makes `PAUSED` active) and
+  `ResumeGamePresenter` (makes `GAME` active).
+- `view`: `ScreenDeck` (a layered panel: full screens are `CardLayout` cards, and an overlay
+  screen such as `PAUSED` is drawn on top of its base screen; it gives the active screen focus and
+  closes the window the same way its close button does), `MainMenuPanel` (the SpellBound title,
+  the idle wizard at 6x, Play and Exit), `PausePanel` (dims the frozen arena; Paused title, Resume
+  and Quit; Escape resumes), `PauseKey` (binds plain Escape on the arena, so Shift+Escape while
+  drawing only cancels the drawing) and `MenuButton` (the shared menu button style).
+  `PlayerSprite.wizard(scale)` draws the same wizard at any scale. `KeyboardInput.focus()` releases
+  held keys when the arena loses focus, so the wizard does not keep walking after a pause.
+- `app`: `GameLoop.pause()` / `resume()` stop and restart ticks without catching up on paused
+  time. `Main.buildScreens` wires the screens and their use cases, and `Main.runLoopOnlyInArena`
+  starts, pauses and resumes the loop as the active screen changes.
 
 ### Architecture (Prepare a Spell)
 
