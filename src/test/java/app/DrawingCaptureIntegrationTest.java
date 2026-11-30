@@ -29,6 +29,7 @@ import view.ArrowSprite;
 import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.GamePanel;
+import view.HealEffectSprite;
 import view.MapLayer;
 import view.MapRenderer;
 import view.PlayerHealthHud;
@@ -98,7 +99,7 @@ class DrawingCaptureIntegrationTest {
                 new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
                         new EnemyHealthBar(), new ArrowSprite()),
                 new ProjectileLayer(new CastSpellViewModel(), Map.of()), new PlayerHealthHud(),
-                96, 72);
+                new HealEffectSprite(), 96, 72);
         panel.setSize(96, 72);
         paintFrame(panel);
         return panel;

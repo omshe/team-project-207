@@ -13,7 +13,10 @@ import java.awt.RenderingHints;
 import java.beans.PropertyChangeListener;
 import javax.swing.JPanel;
 
-/** Draws terrain, enemies, the wizard, projectiles and map errors from display state. */
+/**
+ * Draws terrain, enemies, the wizard (with its heal effect), projectiles and map errors from
+ * display state.
+ */
 public class GamePanel extends JPanel {
     private final GameViewModel viewModel;
     private final PlayerSprite playerSprite;
@@ -21,6 +24,7 @@ public class GamePanel extends JPanel {
     private final EnemyWaveLayer enemyWaveLayer;
     private final ProjectileLayer projectileLayer;
     private final PlayerHealthHud healthHud;
+    private final HealEffectSprite healEffect;
     private DrawingLayer drawingLayer;
     private boolean followPlayer;
     private CameraViewport displayedViewport;
@@ -35,13 +39,16 @@ public class GamePanel extends JPanel {
      * @param enemyWaveLayer non-null enemy and wave-heading layer
      * @param projectileLayer non-null flight, impact and casting-feedback layer
      * @param healthHud non-null player health display, drawn above the game objects
+     * @param healEffect non-null effect played on the player after a wave-clear heal
      * @param width preferred panel width in pixels
      * @param height preferred panel height in pixels
      */
     public GamePanel(GameViewModel viewModel, PlayerSprite playerSprite, MapLayer mapLayer,
                      EnemyWaveLayer enemyWaveLayer, ProjectileLayer projectileLayer,
-                     PlayerHealthHud healthHud, int width, int height) {
+                     PlayerHealthHud healthHud, HealEffectSprite healEffect, int width,
+                     int height) {
         this.healthHud = healthHud;
+        this.healEffect = healEffect;
         this.viewModel = viewModel;
         this.playerSprite = playerSprite;
         this.mapLayer = mapLayer;
@@ -123,6 +130,7 @@ public class GamePanel extends JPanel {
             mapLayer.draw(world);
             wave = enemyWaveLayer.paintWorld(world);
             playerSprite.draw(world, state);
+            healEffect.draw(world, state, wave);
             spells = projectileLayer.paintWorld(world);
         } finally {
             world.dispose();

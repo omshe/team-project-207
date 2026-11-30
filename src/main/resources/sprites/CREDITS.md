@@ -5,6 +5,7 @@
 | `enemy/slime/slime-idle.png`, `enemy/slime/slime-walk.png`, `enemy/slime/slime-death.png` | *Tiny RPG Character Asset Pack v1.03b – Full 20 Characters*, `Characters(100x100)/Slime/Slime/Slime-Idle.png`, `Slime-Walk.png` and `Slime-Death.png`, copied unchanged and renamed to lowercase. |
 | `enemy/orc/armored-orc-idle.png`, `-walk.png`, `-attack.png`, `-death.png` | The same pack's `Characters(100x100)/Armored Orc/Armored Orc/Armored Orc-Idle.png`, `-Walk.png`, `-Attack01.png` (the axe swing) and `-Death.png`, copied unchanged and renamed to lowercase. |
 | `enemy/skeleton-archer/skeleton-archer-idle.png`, `-walk.png`, `-attack.png`, `-death.png`, `enemy/skeleton-archer/arrow.png` | The same pack's `Characters(100x100)/Skeleton Archer/Skeleton Archer/Skeleton Archer-Idle.png`, `-Walk.png`, `-Attack.png`, `-Death.png` and `Skeleton Archer/Arrow(projectile)/Arrow03(32x32).png`, copied unchanged and renamed to lowercase. |
+| `effects/priest-heal-effect.png` | The same pack's `Characters(100x100)/Priest/Priest(Split Effects)/Priest-Heal_Effect.png`, copied unchanged and renamed to lowercase. Four 100 x 100 frames on the same grid as the wizard (the effect fills x 36..66, its ring sits around row 60), played once on the wizard after a wave-clear heal. |
 | `wizard/Wizard-*.png` | The same pack's Wizard character sheets (Idle, Walk, Attack01, Attack02, Hurt, DEATH). The game uses Idle and Walk so far. |
 
 Licence: the asset pack was purchased by Jordan Lin for the team, and its art is used under

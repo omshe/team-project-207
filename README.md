@@ -148,7 +148,7 @@ Main Success Scenario:
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
 7. When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
-8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. As a reward for clearing the wave, the player regains 1 health, never above their maximum, and a green "+1 HP" briefly appears beside the health bar.
+8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. As a reward for clearing the wave, the player regains 1 health, never above their maximum, a green "+1 HP" briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
    - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
@@ -901,7 +901,9 @@ Runs every tick right after the player moves, as its own use case.
   and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
   outlines), `EnemySprite` (chooses idle, walk, attack or death frames, fits the art to the
   hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
-  flight), `SpriteSheet` (loads a classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).
+  flight), `HealEffectSprite` (plays the priest heal effect on the wizard for 0.6 s after a
+  wave-clear heal, timed from the wave state's ticks since the heal), `SpriteSheet` (loads a
+  classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).
 - Combat hook (Cast a Spell): each `ProjectileDefinition` has a damage and a blast size.
   `UpdateProjectilesInteractor` calls `Enemy.takeDamage` on the first living enemy a projectile
   reaches and, for a blast, on every other living enemy overlapping the blast square, each

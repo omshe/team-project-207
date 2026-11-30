@@ -259,7 +259,7 @@ class GamePanelTest {
     private static GamePanel panel(GameViewModel game, int width, int height,
                                   MapLayer map, EnemyWaveLayer enemies) {
         return new GamePanel(game, new BoxPlayerSprite(), map, enemies,
-                emptyProjectileLayer(), new NoHud(), width, height);
+                emptyProjectileLayer(), new NoHud(), new HealEffectSprite(), width, height);
     }
 
     private static ProjectileLayer emptyProjectileLayer() {
@@ -338,7 +338,7 @@ class GamePanelTest {
             super(game, new BoxPlayerSprite(), layer,
                     new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
                             new EnemyHealthBar(), new ArrowSprite()),
-                    emptyProjectileLayer(), new NoHud(), 128, 96);
+                    emptyProjectileLayer(), new NoHud(), new HealEffectSprite(), 128, 96);
         }
 
         @Override

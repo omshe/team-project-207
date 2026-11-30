@@ -46,6 +46,7 @@ import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
+import view.HealEffectSprite;
 import view.KeyboardInput;
 import view.MapLayer;
 import view.MouseCastInput;
@@ -77,7 +78,8 @@ class MapMovementIntegrationTest {
                 GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
                         new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
                                 new EnemyHealthBar(), new ArrowSprite()),
-                        emptyProjectiles(), new PlayerHealthHud(), 960, 640);
+                        emptyProjectiles(), new PlayerHealthHud(), new HealEffectSprite(),
+                        960, 640);
                 KeyboardInput keyboard = new KeyboardInput();
 
                 keyboard.keyPressed(key(panel, KeyEvent.KEY_PRESSED, movement[0]));
@@ -113,7 +115,7 @@ class MapMovementIntegrationTest {
             GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
                     new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
                             new EnemyHealthBar(), new ArrowSprite()),
-                    emptyProjectiles(), new PlayerHealthHud(), 960, 640);
+                    emptyProjectiles(), new PlayerHealthHud(), new HealEffectSprite(), 960, 640);
             KeyboardInput keyboard = new KeyboardInput();
 
             keyboard.keyPressed(key(panel, KeyEvent.KEY_PRESSED, KeyEvent.VK_D));
@@ -154,7 +156,7 @@ class MapMovementIntegrationTest {
                     new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
                             new EnemyHealthBar(), new ArrowSprite()),
                     new ProjectileLayer(spells, Map.of(fireball.getId(), new FireballSprite())),
-                    new PlayerHealthHud(), 960, 640);
+                    new PlayerHealthHud(), new HealEffectSprite(), 960, 640);
             panel[0].addMouseListener(new MouseCastInput(casting, fireball.getId()));
             before[0] = paint(panel[0]);
             panel[0].dispatchEvent(new MouseEvent(panel[0], MouseEvent.MOUSE_PRESSED,
@@ -215,7 +217,7 @@ class MapMovementIntegrationTest {
             EnemyWaveLayer mobs = new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of(),
                     new EnemyHealthBar(), new ArrowSprite());
             GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), map, mobs,
-                    emptyProjectiles(), new PlayerHealthHud(), 960, 640);
+                    emptyProjectiles(), new PlayerHealthHud(), new HealEffectSprite(), 960, 640);
             panel.followPlayer();
             BufferedImage start = paint(panel);
             CameraViewport camera = panel.getDisplayedViewport();

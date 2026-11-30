@@ -72,6 +72,7 @@ import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
 import view.GameWindow;
+import view.HealEffectSprite;
 import view.HitboxOverlayKey;
 import view.KeyboardInput;
 import view.MainMenuPanel;
@@ -267,7 +268,8 @@ public class Main {
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
-                projectileLayer, new PlayerHealthHud(), SCREEN_WIDTH, SCREEN_HEIGHT);
+                projectileLayer, new PlayerHealthHud(), new HealEffectSprite(), SCREEN_WIDTH,
+                SCREEN_HEIGHT);
         if (terrain.getWidthInPixels() > SCREEN_WIDTH
                 || terrain.getHeightInPixels() > SCREEN_HEIGHT) {
             panel.followPlayer();
