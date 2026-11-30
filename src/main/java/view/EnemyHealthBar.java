@@ -1,12 +1,17 @@
 package view;
 
 import interface_adapter.enemy_wave.EnemyDisplayData;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 /**
- * Draws a small health bar just above a living enemy, as wide as its hitbox, following
+ * Draws a small health bar just above a damaged enemy, as wide as its hitbox, following
  * {@code docs/ui/health-bars/README.md}: an outlined dark trough with a red fill inside it.
+ *
+ * <p>An enemy at full health gets no bar, so a screen of untouched enemies stays uncluttered
+ * (and 1-health enemies, which die to any hit, never show one). Once damaged, the bar is split
+ * into one segment per point of health, so it shows how many hits are left.
  */
 public class EnemyHealthBar {
     /** Bar height, and the gap between the bar's bottom edge and the hitbox's top edge. */
@@ -14,6 +19,9 @@ public class EnemyHealthBar {
     static final int GAP_ABOVE_HITBOX = 2;
     /** Width of the outline on each side of the fill. */
     private static final int BORDER = 1;
+    /** Segments narrower than this are too crowded to divide, so no dividers are drawn. */
+    static final int MIN_SEGMENT_WIDTH = 3;
+    private static final Color DIVIDER_COLOR = new Color(31, 26, 26);
 
     private final BufferedImage empty = HudImage.load("enemy-health-bar-empty.png");
     private final BufferedImage fill = HudImage.load("enemy-health-bar-fill.png");
@@ -36,13 +44,23 @@ public class EnemyHealthBar {
     }
 
     /**
-     * Draws the bar above one enemy. Defeated enemies get no bar.
+     * Returns whether an enemy shows a health bar.
+     *
+     * @param enemy the enemy's display values
+     * @return {@code true} if it is alive and has lost some health
+     */
+    static boolean showsBar(EnemyDisplayData enemy) {
+        return !enemy.isDefeated() && enemy.getHealth() < enemy.getMaxHealth();
+    }
+
+    /**
+     * Draws the bar above one enemy, if it shows one (see {@link #showsBar}).
      *
      * @param graphics where to draw
      * @param enemy    the enemy's display values
      */
     public void draw(Graphics2D graphics, EnemyDisplayData enemy) {
-        if (enemy.isDefeated()) {
+        if (!showsBar(enemy)) {
             return;
         }
         int left = enemy.getX();
@@ -59,6 +77,23 @@ public class EnemyHealthBar {
             int fillTop = top + BORDER;
             graphics.drawImage(fill, fillLeft, fillTop, fillLeft + fillWidth,
                     fillTop + fill.getHeight(), 0, 0, sourceWidth, fill.getHeight(), null);
+        }
+        drawDividers(graphics, enemy.getMaxHealth(), left + BORDER, top + BORDER, innerWidth);
+    }
+
+    /**
+     * Splits the inside of the bar into one segment per point of health, with a 1 px divider at
+     * the end of every segment but the last, exactly where the fill ends at that health.
+     */
+    private void drawDividers(Graphics2D graphics, int maxHealth, int innerLeft, int innerTop,
+                              int innerWidth) {
+        if (maxHealth < 2 || innerWidth / maxHealth < MIN_SEGMENT_WIDTH) {
+            return;
+        }
+        graphics.setColor(DIVIDER_COLOR);
+        for (int segment = 1; segment < maxHealth; segment++) {
+            int boundary = innerLeft + fillWidth(segment, maxHealth, innerWidth);
+            graphics.fillRect(boundary, innerTop, 1, fill.getHeight());
         }
     }
 }

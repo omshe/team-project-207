@@ -469,8 +469,10 @@ each shard 1. A defeated slime plays its death animation and disappears.
 You start with 10 health. A slime touching you hits for 1, at most once a second per slime,
 knocking you back one tile while the wizard plays its hurt animation. At 0 health the game
 stops and a temporary "You died" screen appears; close the window to quit. Your health is the
-red bar in the top-left wooden panel, and each slime has a small health bar above it (layout:
-`docs/ui/health-bars/README.md`).
+red bar in the top-left wooden panel: one segment per point of health, with the exact value
+(such as `7 / 10`) written on it. A mob that has been hurt but is still alive shows a small
+segmented bar above it; mobs at full health show none, so today's 1-health slimes never do
+(layout: `docs/ui/health-bars/README.md`).
 
 When a whole wave is gone, the next one appears with one more slime (3, 4, 5, ... up to 10),
 at random spots around the edges of the map. Press F3 to show or hide the slimes' hitboxes.
@@ -660,7 +662,8 @@ Runs every tick right after the player moves, as its own use case.
   `GamePanel` draws `PlayerHealthHud` (the wooden panel and red bar in the top-left) and
   `DefeatPlaceholder` (a temporary "You died" overlay) once the player is defeated.
   `EnemyDisplayData` carries each mob's health, and `EnemyWaveLayer` draws an `EnemyHealthBar`
-  above each living mob and moves the wave heading under the HUD. Both bars load Jordan's art
+  above each damaged, living mob and moves the wave heading under the HUD. Both bars are split
+  into one segment per point of health, and the player's shows its health as `current / max`. Both bars load Jordan's art
   from `src/main/resources/ui/hud/` (through `HudImage`) and follow the layout in
   `docs/ui/health-bars/README.md`.
 

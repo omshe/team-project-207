@@ -16,8 +16,9 @@ import org.junit.jupiter.api.Test;
  * {@code docs/ui/health-bars/README.md}, drawing into an off-screen image.
  */
 class HealthBarsTest {
-    /** A pixel in the middle of the HUD's red fill row, x offset added per test. */
-    private static final int FILL_ROW = 12 + 36 + 10;
+    /** A row near the top of the HUD's red fill, above the health text. */
+    private static final int FILL_ROW = 12 + 36 + 1;
+    private static final int TEXT_ROW = 12 + 36 + 10;
     private static final int FILL_LEFT = 12 + 100;
 
     private static GameState stateWithHealth(int health) {
@@ -62,7 +63,7 @@ class HealthBarsTest {
         BufferedImage half = drawHud(5);
 
         assertTrue(isRed(half.getRGB(FILL_LEFT + 2, FILL_ROW)));
-        assertTrue(isRed(half.getRGB(FILL_LEFT + 110, FILL_ROW)));
+        assertTrue(isRed(half.getRGB(FILL_LEFT + 108, FILL_ROW)));
         assertTrue(!isRed(half.getRGB(FILL_LEFT + 114, FILL_ROW)));
         assertTrue(isRed(drawHud(10).getRGB(FILL_LEFT + 222, FILL_ROW)));
     }
@@ -94,14 +95,8 @@ class HealthBarsTest {
 
     @Test
     void enemyBarSitsTwoPixelsAboveTheHitboxAndIsAsWideAsIt() {
-        BufferedImage canvas = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = canvas.createGraphics();
-        try {
-            new EnemyHealthBar().draw(graphics,
-                    new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1));
-        } finally {
-            graphics.dispose();
-        }
+        // Nearly full and too many segments to divide, so the fill is one solid red run.
+        BufferedImage canvas = drawEnemyBar(99, 100);
 
         // The bar covers rows 92..97, then a 2 px gap above the hitbox at row 100.
         assertEquals(255, new Color(canvas.getRGB(100, 92), true).getAlpha());
@@ -114,17 +109,74 @@ class HealthBarsTest {
 
     @Test
     void damagedEnemyBarIsOnlyPartlyFilled() {
-        BufferedImage canvas = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = canvas.createGraphics();
-        try {
-            new EnemyHealthBar().draw(graphics,
-                    new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 3));
-        } finally {
-            graphics.dispose();
-        }
+        BufferedImage canvas = drawEnemyBar(1, 3);
 
         assertTrue(isRed(canvas.getRGB(105, 95)));
         assertTrue(!isRed(canvas.getRGB(150, 95)));
+    }
+
+    @Test
+    void enemyAtFullHealthHasNoBar() {
+        BufferedImage canvas = drawEnemyBar(3, 3);
+
+        assertTrue(EnemyHealthBar.showsBar(
+                new EnemyDisplayData(0, 0, 56, 34, false, false, false, 0, 2, 3)));
+        for (int y = 90; y < 100; y++) {
+            for (int x = 100; x < 156; x++) {
+                assertEquals(0, new Color(canvas.getRGB(x, y), true).getAlpha());
+            }
+        }
+    }
+
+    @Test
+    void damagedEnemyBarIsSplitIntoOneSegmentPerHealth() {
+        BufferedImage canvas = drawEnemyBar(2, 3);
+
+        // Inside starts at x 101 and is 54 px wide, so segments end at 101 + 18 and 101 + 36.
+        Color divider = new Color(canvas.getRGB(101 + 18, 95), true);
+        assertTrue(!isRed(divider.getRGB()), "expected a divider at the first boundary");
+        assertTrue(isRed(canvas.getRGB(101 + 17, 95)));
+        assertTrue(isRed(canvas.getRGB(101 + 19, 95)));
+    }
+
+    @Test
+    void playerBarIsDividedPerHealthWhenSegmentsAreWideEnough() {
+        assertTrue(PlayerHealthHud.showsDividers(10));
+        assertTrue(!PlayerHealthHud.showsDividers(1));
+        assertTrue(!PlayerHealthHud.showsDividers(100));
+
+        BufferedImage full = drawHud(10);
+        int boundary = FILL_LEFT + PlayerHealthHud.fillWidth(1, 10);
+        int dividerRed = new Color(full.getRGB(boundary, FILL_ROW)).getRed();
+        int fillRed = new Color(full.getRGB(boundary + 3, FILL_ROW)).getRed();
+        assertTrue(dividerRed < fillRed - 50, "expected a darker divider at the boundary");
+    }
+
+    @Test
+    void playerHealthIsWrittenOverTheBar() {
+        assertEquals("7 / 10", PlayerHealthHud.healthText(7, 10));
+
+        BufferedImage hud = drawHud(7);
+        boolean whiteText = false;
+        for (int x = FILL_LEFT + 80; x < FILL_LEFT + 144; x++) {
+            Color color = new Color(hud.getRGB(x, TEXT_ROW), true);
+            if (color.getRed() > 230 && color.getGreen() > 230 && color.getBlue() > 230) {
+                whiteText = true;
+            }
+        }
+        assertTrue(whiteText, "expected white health text in the middle of the bar");
+    }
+
+    private static BufferedImage drawEnemyBar(int health, int maxHealth) {
+        BufferedImage canvas = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = canvas.createGraphics();
+        try {
+            new EnemyHealthBar().draw(graphics, new EnemyDisplayData(100, 100, 56, 34, false,
+                    false, false, 0, health, maxHealth));
+        } finally {
+            graphics.dispose();
+        }
+        return canvas;
     }
 
     @Test
