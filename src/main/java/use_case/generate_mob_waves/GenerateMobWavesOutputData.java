@@ -5,22 +5,26 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Immutable result of one Generate Mob Waves tick: the wave number and a copy of every active
- * enemy's values.
+ * Immutable result of one Generate Mob Waves tick: the wave number, a copy of every active
+ * enemy's values, and the mob missiles in flight.
  */
 public class GenerateMobWavesOutputData {
     private final int waveNumber;
     private final List<EnemyOutputData> enemies;
+    private final List<EnemyProjectileOutputData> projectiles;
 
     /**
      * Creates the output for one tick.
      *
      * @param waveNumber the current wave number, or 0 before the first wave
-     * @param enemies    the active enemies' values; the list is copied defensively
+     * @param enemies     the active enemies' values; the list is copied defensively
+     * @param projectiles the mob missiles in flight; the list is copied defensively
      */
-    public GenerateMobWavesOutputData(int waveNumber, List<EnemyOutputData> enemies) {
+    public GenerateMobWavesOutputData(int waveNumber, List<EnemyOutputData> enemies,
+                                      List<EnemyProjectileOutputData> projectiles) {
         this.waveNumber = waveNumber;
         this.enemies = Collections.unmodifiableList(new ArrayList<>(enemies));
+        this.projectiles = Collections.unmodifiableList(new ArrayList<>(projectiles));
     }
 
     /**
@@ -39,5 +43,14 @@ public class GenerateMobWavesOutputData {
      */
     public List<EnemyOutputData> getEnemies() {
         return enemies;
+    }
+
+    /**
+     * Returns the mob missiles in flight.
+     *
+     * @return an unmodifiable list of immutable missile values
+     */
+    public List<EnemyProjectileOutputData> getProjectiles() {
+        return projectiles;
     }
 }

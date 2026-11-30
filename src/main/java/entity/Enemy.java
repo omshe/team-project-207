@@ -51,8 +51,20 @@ package entity;
  * <p><b>Attack cooldown.</b> After an attack, an enemy must wait a number of ticks before it can
  * attack again ({@link #startAttackCooldown(int)}, {@link #advanceAttackCooldown()}). A new
  * enemy can attack straight away. What an attack does is decided by the use case.
+ *
+ * <p><b>Attack swing.</b> Some attacks take time: {@link #startAttack(int, int)} starts a swing
+ * that strikes a given number of ticks in and lasts a given number of ticks in total (wind-up,
+ * strike, recovery). {@link #advanceAttack()} counts one tick and reports the strike tick, so
+ * the use case can decide then whether the strike lands. While the swing lasts the enemy is
+ * {@linkplain #isAttacking() attacking}; defeat cancels it.
+ *
+ * <p><b>Type.</b> Each enemy carries a type ID (for example {@code "slime"}) naming which kind
+ * of mob it is, so the use case can look up its behaviour and the view its artwork.
  */
 public class Enemy {
+    /** Type ID of enemies created without one: the basic slime. */
+    public static final String DEFAULT_TYPE_ID = "slime";
+
     /** Halvings used to find the longest allowed part of a blocked step. */
     private static final int STEP_SEARCH_ROUNDS = 12;
     /** Shorter partial steps than this, in pixels, count as not moving. */
@@ -83,6 +95,11 @@ public class Enemy {
     private int health;
     /** Ticks left before this enemy may attack again; 0 means it is ready. */
     private int attackCooldownTicks;
+    private final String typeId;
+    private boolean attacking;
+    private int attackTick;
+    private int attackStrikeTick;
+    private int attackDurationTicks;
 
     /**
      * Creates an enemy with 1 health that starts still and facing right.
@@ -112,6 +129,27 @@ public class Enemy {
      */
     public Enemy(double left, double top, double width, double height, double speed,
                  int maxHealth) {
+        this(DEFAULT_TYPE_ID, left, top, width, height, speed, maxHealth);
+    }
+
+    /**
+     * Creates an enemy of a given type at full health that starts still and facing right.
+     *
+     * @param typeId which kind of mob this is, such as {@code "slime"}; must not be blank
+     * @param left starting left edge, in pixels
+     * @param top starting top edge, in pixels
+     * @param width hitbox width, in pixels; must be positive
+     * @param height hitbox height, in pixels; must be positive
+     * @param speed largest distance moved per tick, in pixels; must not be negative
+     * @param maxHealth starting and largest health; must be at least 1
+     * @throws IllegalArgumentException if the type ID is null or blank, the size is not
+     *     positive, the speed is negative or the health is below 1
+     */
+    public Enemy(String typeId, double left, double top, double width, double height,
+                 double speed, int maxHealth) {
+        if (typeId == null || typeId.isBlank()) {
+            throw new IllegalArgumentException("Enemy type ID must not be blank");
+        }
         if (maxHealth < 1) {
             throw new IllegalArgumentException("Enemy health must be at least 1, got "
                     + maxHealth);
@@ -130,6 +168,7 @@ public class Enemy {
         this.speed = speed;
         this.maxHealth = maxHealth;
         this.health = maxHealth;
+        this.typeId = typeId;
     }
 
     /**
@@ -409,6 +448,7 @@ public class Enemy {
         }
         defeated = true;
         moving = false;
+        attacking = false;
         followingObstacle = false;
         ticksSinceDefeat = 0;
     }
@@ -488,6 +528,149 @@ public class Enemy {
         if (attackCooldownTicks > 0) {
             attackCooldownTicks = attackCooldownTicks - 1;
         }
+    }
+
+    /**
+     * Starts a timed attack swing. The enemy stops moving for this tick. Does nothing if it is
+     * defeated or already swinging.
+     *
+     * @param strikeTicks   on which tick of the swing the blow lands; must be at least 1
+     * @param durationTicks how long the whole swing lasts; must be at least {@code strikeTicks}
+     * @throws IllegalArgumentException if the tick counts are out of range
+     */
+    public void startAttack(int strikeTicks, int durationTicks) {
+        if (strikeTicks < 1 || durationTicks < strikeTicks) {
+            throw new IllegalArgumentException("Attack must strike within its duration");
+        }
+        if (defeated || attacking) {
+            return;
+        }
+        attacking = true;
+        attackTick = 0;
+        attackStrikeTick = strikeTicks;
+        attackDurationTicks = durationTicks;
+        moving = false;
+    }
+
+    /**
+     * Counts one tick of the current swing.
+     *
+     * @return {@code true} exactly on the tick the blow lands; {@code false} otherwise,
+     *     including when the enemy is not swinging
+     */
+    public boolean advanceAttack() {
+        if (!attacking) {
+            return false;
+        }
+        attackTick = attackTick + 1;
+        boolean strikes = attackTick == attackStrikeTick;
+        if (attackTick >= attackDurationTicks) {
+            attacking = false;
+        }
+        return strikes;
+    }
+
+    /**
+     * Returns whether a timed swing is in progress.
+     *
+     * @return {@code true} from {@link #startAttack(int, int)} until the swing's last tick
+     */
+    public boolean isAttacking() {
+        return attacking;
+    }
+
+    /**
+     * Returns how far into the current swing the enemy is, so the view can pick a frame.
+     *
+     * @return ticks counted since the swing started; 0 on its first tick or when not swinging
+     */
+    public int getTicksIntoAttack() {
+        if (!attacking) {
+            return 0;
+        }
+        return attackTick;
+    }
+
+    /**
+     * Moves one tick straight away from a threat, for a mob that wants to keep its distance.
+     * If the straight step is not allowed, it tries the horizontal part alone and then the
+     * vertical part alone; if none is allowed it stays put. A defeated enemy does not move.
+     * Retreating ends any obstacle following started by {@link #pursue(Hitbox, MovementSpace)}.
+     *
+     * @param threat the hitbox to move away from, normally the player's
+     * @param space  decides which steps are allowed
+     */
+    public void retreatFrom(Hitbox threat, MovementSpace space) {
+        moving = false;
+        if (defeated) {
+            return;
+        }
+        followingObstacle = false;
+        Hitbox current = getHitbox();
+        double awayX = current.getCenterX() - threat.getCenterX();
+        double awayY = current.getCenterY() - threat.getCenterY();
+        double distance = Math.hypot(awayX, awayY);
+        if (distance == 0) {
+            // Exactly on top of the threat: back off the way it is not facing.
+            awayX = -1;
+            if (facingLeft) {
+                awayX = 1;
+            }
+            awayY = 0;
+            distance = 1;
+        }
+        double directionX = awayX / distance;
+        double directionY = awayY / distance;
+        if (tryRetreatStep(current, directionX, directionY, space)) {
+            return;
+        }
+        if (directionX != 0 && tryRetreatStep(current, Math.signum(directionX), 0, space)) {
+            return;
+        }
+        if (directionY != 0) {
+            tryRetreatStep(current, 0, Math.signum(directionY), space);
+        }
+    }
+
+    /**
+     * Takes one full step if the space allows it. Unlike a chase step, it may end overlapping
+     * the threat, so an enemy already on top of the player can still back out.
+     */
+    private boolean tryRetreatStep(Hitbox current, double directionX, double directionY,
+                                   MovementSpace space) {
+        Hitbox next = new Hitbox(left + directionX * speed, top + directionY * speed,
+                width, height);
+        if (!space.canOccupy(current, next)) {
+            return false;
+        }
+        left = next.getX();
+        top = next.getY();
+        moving = true;
+        updateFacing(directionX);
+        return true;
+    }
+
+    /** Stays where it is this tick, for example while aiming or swinging. */
+    public void standStill() {
+        moving = false;
+    }
+
+    /**
+     * Turns to face a target horizontally without moving.
+     *
+     * @param target the hitbox to face
+     */
+    public void faceToward(Hitbox target) {
+        updateFacing(target.getCenterX() - getHitbox().getCenterX());
+    }
+
+    /**
+     * Returns which kind of mob this is.
+     *
+     * @return the type ID, such as {@code "slime"}
+     */
+    public String getTypeId() {
+        return typeId;
     }
 
     /** Counts one more tick since the defeat. Does nothing if the enemy is not defeated. */

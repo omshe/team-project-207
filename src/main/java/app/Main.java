@@ -5,6 +5,7 @@ import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
 import entity.CrystalBurstSpell;
+import entity.Enemy;
 import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Player;
@@ -39,6 +40,7 @@ import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
 import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
 import use_case.update_game.UpdateGameInteractor;
+import view.ArrowSprite;
 import view.CrystalCastInput;
 import view.CrystalSprite;
 import view.EnemyHealthBar;
@@ -194,8 +196,9 @@ public class Main {
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
-        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, slimeSprite,
-                new EnemyHealthBar());
+        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel,
+                Map.of(Enemy.DEFAULT_TYPE_ID, slimeSprite), new EnemyHealthBar(),
+                new ArrowSprite());
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,

@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import use_case.generate_mob_waves.EnemyOutputData;
+import use_case.generate_mob_waves.EnemyProjectileOutputData;
 import use_case.generate_mob_waves.GenerateMobWavesOutputData;
 
 class EnemyWavePresenterTest {
@@ -18,7 +19,7 @@ class EnemyWavePresenterTest {
     private final EnemyWavePresenter presenter = new EnemyWavePresenter(viewModel);
 
     private static GenerateMobWavesOutputData output(int waveNumber, EnemyOutputData... enemies) {
-        return new GenerateMobWavesOutputData(waveNumber, Arrays.asList(enemies));
+        return new GenerateMobWavesOutputData(waveNumber, Arrays.asList(enemies), List.of());
     }
 
     @Test
@@ -33,7 +34,8 @@ class EnemyWavePresenterTest {
     @Test
     void successRoundsPositionsAndCopiesFlags() {
         presenter.prepareSuccessView(output(1,
-                new EnemyOutputData(10.4, 20.6, 56, 34, true, true, false, 0, 1, 1)));
+                new EnemyOutputData(10.4, 20.6, 56, 34, true, true, false, 0, 1, 1,
+                        "slime", false, 0)));
 
         EnemyDisplayData enemy = viewModel.getState().getEnemies().get(0);
         assertEquals(10, enemy.getX());
@@ -45,9 +47,32 @@ class EnemyWavePresenterTest {
     }
 
     @Test
+    void turnsMissilesIntoCentresAndFlightAngles() {
+        presenter.prepareSuccessView(new GenerateMobWavesOutputData(1, List.of(), List.of(
+                new EnemyProjectileOutputData(100, 200, 10, 10, 0, 5))));
+
+        EnemyProjectileDisplayData arrow = viewModel.getState().getProjectiles().get(0);
+        assertEquals(105, arrow.getCenterX());
+        assertEquals(205, arrow.getCenterY());
+        assertEquals(Math.PI / 2, arrow.getAngleRadians(), 1e-9);
+    }
+
+    @Test
+    void passesTypeAndAttackThrough() {
+        presenter.prepareSuccessView(output(1, new EnemyOutputData(0, 0, 50, 42, false, false,
+                false, 0, 5, 5, "orc", true, 12)));
+
+        EnemyDisplayData enemy = viewModel.getState().getEnemies().get(0);
+        assertEquals("orc", enemy.getTypeId());
+        assertTrue(enemy.isAttacking());
+        assertEquals(12, enemy.getTicksIntoAttack());
+    }
+
+    @Test
     void passesEachEnemysHealthThrough() {
         presenter.prepareSuccessView(output(1,
-                new EnemyOutputData(0, 0, 56, 34, false, false, false, 0, 2, 3)));
+                new EnemyOutputData(0, 0, 56, 34, false, false, false, 0, 2, 3,
+                        "slime", false, 0)));
 
         EnemyDisplayData enemy = viewModel.getState().getEnemies().get(0);
         assertEquals(2, enemy.getHealth());
@@ -87,11 +112,11 @@ class EnemyWavePresenterTest {
     @Test
     void earlierSnapshotsNeverChange() {
         presenter.prepareSuccessView(output(1,
-                new EnemyOutputData(5, 5, 10, 10, true, false, false, 0, 1, 1)));
+                new EnemyOutputData(5, 5, 10, 10, true, false, false, 0, 1, 1, "slime", false, 0)));
         EnemyWaveState first = viewModel.getState();
 
         presenter.prepareSuccessView(output(1,
-                new EnemyOutputData(9, 9, 10, 10, false, true, false, 0, 1, 1)));
+                new EnemyOutputData(9, 9, 10, 10, false, true, false, 0, 1, 1, "slime", false, 0)));
         EnemyWaveState second = viewModel.getState();
 
         assertNotSame(first, second);
@@ -104,8 +129,9 @@ class EnemyWavePresenterTest {
     @Test
     void stateCopiesItsListAndIsReadOnly() {
         List<EnemyDisplayData> enemies = new ArrayList<>();
-        enemies.add(new EnemyDisplayData(1, 2, 3, 4, false, false, false, 0, 1, 1));
-        EnemyWaveState state = new EnemyWaveState("Wave 1", "", enemies, 7);
+        enemies.add(new EnemyDisplayData(1, 2, 3, 4, false, false, false, 0, 1, 1,
+                "slime", false, 0));
+        EnemyWaveState state = new EnemyWaveState("Wave 1", "", enemies, 7, List.of());
         enemies.clear();
 
         assertEquals(1, state.getEnemies().size());
@@ -117,8 +143,9 @@ class EnemyWavePresenterTest {
         EnemyWaveViewModel viewModel = new EnemyWaveViewModel();
         EnemyWavePresenter presenter = new EnemyWavePresenter(viewModel);
         presenter.prepareSuccessView(new GenerateMobWavesOutputData(1, List.of(
-                new EnemyOutputData(5, 5, 10, 10, false, true, true, 7, 1, 1),
-                new EnemyOutputData(50, 5, 10, 10, true, false, false, 0, 1, 1))));
+                new EnemyOutputData(5, 5, 10, 10, false, true, true, 7, 1, 1, "slime", false, 0),
+                new EnemyOutputData(50, 5, 10, 10, true, false, false, 0, 1, 1,
+                        "slime", false, 0)), List.of()));
 
         EnemyDisplayData defeated = viewModel.getState().getEnemies().get(0);
         assertTrue(defeated.isDefeated());

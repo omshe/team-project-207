@@ -120,7 +120,8 @@ class HealthBarsTest {
         BufferedImage canvas = drawEnemyBar(3, 3);
 
         assertTrue(EnemyHealthBar.showsBar(
-                new EnemyDisplayData(0, 0, 56, 34, false, false, false, 0, 2, 3)));
+                new EnemyDisplayData(0, 0, 56, 34, false, false, false, 0, 2, 3,
+                        "slime", false, 0)));
         for (int y = 90; y < 100; y++) {
             for (int x = 100; x < 156; x++) {
                 assertEquals(0, new Color(canvas.getRGB(x, y), true).getAlpha());
@@ -172,7 +173,7 @@ class HealthBarsTest {
         Graphics2D graphics = canvas.createGraphics();
         try {
             new EnemyHealthBar().draw(graphics, new EnemyDisplayData(100, 100, 56, 34, false,
-                    false, false, 0, health, maxHealth));
+                    false, false, 0, health, maxHealth, "slime", false, 0));
         } finally {
             graphics.dispose();
         }
@@ -185,7 +186,8 @@ class HealthBarsTest {
         Graphics2D graphics = canvas.createGraphics();
         try {
             new EnemyHealthBar().draw(graphics,
-                    new EnemyDisplayData(100, 100, 56, 34, false, false, true, 3, 0, 1));
+                    new EnemyDisplayData(100, 100, 56, 34, false, false, true, 3, 0, 1,
+                            "slime", false, 0));
         } finally {
             graphics.dispose();
         }

@@ -31,6 +31,7 @@ import java.util.List;
  */
 public class EnemyWave {
     private final List<Enemy> enemies = new ArrayList<>();
+    private final List<EnemyProjectile> projectiles = new ArrayList<>();
     private int waveNumber;
     private boolean encounterTriggered;
 
@@ -168,5 +169,34 @@ public class EnemyWave {
      */
     public List<Enemy> getRemainingEnemies() {
         return Collections.unmodifiableList(new ArrayList<>(enemies));
+    }
+
+    /**
+     * Adds a missile fired by one of the wave's mobs. Missiles do not count toward clearing the
+     * wave.
+     *
+     * @param projectile the missile to add
+     */
+    public void addEnemyProjectile(EnemyProjectile projectile) {
+        projectiles.add(projectile);
+    }
+
+    /**
+     * Removes a missile, for example after it hits the player or leaves the world.
+     *
+     * @param projectile the missile to remove
+     * @return {@code true} if it was in flight
+     */
+    public boolean removeEnemyProjectile(EnemyProjectile projectile) {
+        return projectiles.remove(projectile);
+    }
+
+    /**
+     * Returns the missiles in flight.
+     *
+     * @return a snapshot list; the missiles in it are the live objects
+     */
+    public List<EnemyProjectile> getEnemyProjectiles() {
+        return List.copyOf(projectiles);
     }
 }

@@ -177,7 +177,8 @@ class GamePanelTest {
             int repaintCount = panel.repaints;
 
             enemies.setState(new EnemyWaveState("", "",
-                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0, 1, 1)), 0));
+                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0, 1, 1,
+                            "slime", false, 0)), 0, List.of()));
 
             assertEquals(repaintCount + 1, panel.repaints);
             BufferedImage after = paint(panel);
@@ -232,8 +233,8 @@ class GamePanelTest {
     }
 
     private static EnemyWaveLayer emptyEnemyLayer() {
-        return new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite(),
-                new EnemyHealthBar());
+        return new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
+                new EnemyHealthBar(), new ArrowSprite());
     }
 
     private static MapViewModel loadedMap() {
@@ -301,7 +302,8 @@ class GamePanelTest {
 
         private CountingPanel(GameViewModel game, MapLayer layer, EnemyWaveViewModel enemies) {
             super(game, new BoxPlayerSprite(), layer,
-                    new EnemyWaveLayer(enemies, new SlimeSprite(), new EnemyHealthBar()),
+                    new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
+                            new EnemyHealthBar(), new ArrowSprite()),
                     emptyProjectileLayer(), new NoHud(), 128, 96);
         }
 

@@ -12,6 +12,7 @@ public class EnemyWaveState {
     private final String waveLabel;
     private final String statusMessage;
     private final List<EnemyDisplayData> enemies;
+    private final List<EnemyProjectileDisplayData> projectiles;
     private final long animationTick;
 
     /**
@@ -22,13 +23,16 @@ public class EnemyWaveState {
      * @param enemies       the enemies to draw; the list is copied defensively
      * @param animationTick number of simulation ticks presented so far, used by the view to
      *                      pick animation frames
+     * @param projectiles   the mob missiles to draw; the list is copied defensively
      */
     public EnemyWaveState(String waveLabel, String statusMessage,
-                          List<EnemyDisplayData> enemies, long animationTick) {
+                          List<EnemyDisplayData> enemies, long animationTick,
+                          List<EnemyProjectileDisplayData> projectiles) {
         this.waveLabel = waveLabel;
         this.statusMessage = statusMessage;
         this.enemies = Collections.unmodifiableList(new ArrayList<>(enemies));
         this.animationTick = animationTick;
+        this.projectiles = Collections.unmodifiableList(new ArrayList<>(projectiles));
     }
 
     /**
@@ -37,7 +41,7 @@ public class EnemyWaveState {
      * @return an empty snapshot
      */
     public static EnemyWaveState empty() {
-        return new EnemyWaveState("", "", new ArrayList<>(), 0);
+        return new EnemyWaveState("", "", new ArrayList<>(), 0, new ArrayList<>());
     }
 
     /**
@@ -74,5 +78,14 @@ public class EnemyWaveState {
      */
     public long getAnimationTick() {
         return animationTick;
+    }
+
+    /**
+     * Returns the mob missiles to draw.
+     *
+     * @return an unmodifiable list of immutable missile values
+     */
+    public List<EnemyProjectileDisplayData> getProjectiles() {
+        return projectiles;
     }
 }

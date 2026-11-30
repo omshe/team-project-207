@@ -51,7 +51,7 @@ class SlimeSpriteTest {
         for (boolean facingLeft : new boolean[] {false, true}) {
             for (boolean moving : new boolean[] {false, true}) {
                 EnemyDisplayData enemy = new EnemyDisplayData(100, 100, 56, 34, moving,
-                        facingLeft, false, 0, 1, 1);
+                        facingLeft, false, 0, 1, 1, "slime", false, 0);
                 Rectangle drawn = drawAndMeasure(sprite, enemy);
                 // Every visible pixel stays inside the hitbox ...
                 assertTrue(new Rectangle(100, 100, 56, 34).contains(drawn),
@@ -68,7 +68,8 @@ class SlimeSpriteTest {
         BufferedImage canvas = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
         sprite.draw(graphics,
-                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1), 0);
+                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1,
+                        "slime", false, 0), 0);
         graphics.dispose();
         assertEquals(0, canvas.getRGB(5, 5) >>> 24);
         assertEquals(0, canvas.getRGB(100, 60) >>> 24);
@@ -113,7 +114,7 @@ class SlimeSpriteTest {
                         tick += SlimeSprite.TICKS_PER_FRAME) {
                     Rectangle drawn = drawAndMeasure(sprite,
                             new EnemyDisplayData(100, 100, 56, 34, moving, facingLeft, false,
-                                    0, 1, 1),
+                                    0, 1, 1, "slime", false, 0),
                             tick);
                     if (drawnUnion == null) {
                         drawnUnion = drawn;
@@ -137,13 +138,16 @@ class SlimeSpriteTest {
     void defeatedSlimePlaysTheDeathFramesOnceThenHoldsTheLast() {
         SlimeSprite sprite = new SlimeSprite();
         BufferedImage alive = render(sprite,
-                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1), 0);
+                new EnemyDisplayData(100, 100, 56, 34, false, false, false, 0, 1, 1,
+                        "slime", false, 0), 0);
         BufferedImage firstDeathFrame = render(sprite,
-                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 0, 1, 1), 0);
+                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 0, 1, 1,
+                        "slime", false, 0), 0);
         BufferedImage lastDeathFrame = render(sprite, new EnemyDisplayData(100, 100, 56, 34,
-                false, false, true, 3 * SlimeSprite.TICKS_PER_FRAME, 1, 1), 0);
+                false, false, true, 3 * SlimeSprite.TICKS_PER_FRAME, 1, 1, "slime", false, 0), 0);
         BufferedImage longAfter = render(sprite,
-                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 1000, 1, 1), 0);
+                new EnemyDisplayData(100, 100, 56, 34, false, false, true, 1000, 1, 1,
+                        "slime", false, 0), 0);
 
         assertFalse(samePixels(alive, firstDeathFrame), "death art differs from idle art");
         assertFalse(samePixels(firstDeathFrame, lastDeathFrame));

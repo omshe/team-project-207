@@ -3,6 +3,7 @@ package interface_adapter.enemy_wave;
 import java.util.ArrayList;
 import java.util.List;
 import use_case.generate_mob_waves.EnemyOutputData;
+import use_case.generate_mob_waves.EnemyProjectileOutputData;
 import use_case.generate_mob_waves.GenerateMobWavesOutputBoundary;
 import use_case.generate_mob_waves.GenerateMobWavesOutputData;
 
@@ -50,11 +51,22 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
                     enemy.isDefeated(),
                     enemy.getTicksSinceDefeat(),
                     enemy.getHealth(),
-                    enemy.getMaxHealth()));
+                    enemy.getMaxHealth(),
+                    enemy.getTypeId(),
+                    enemy.isAttacking(),
+                    enemy.getTicksIntoAttack()));
+        }
+
+        List<EnemyProjectileDisplayData> projectiles = new ArrayList<>();
+        for (EnemyProjectileOutputData projectile : outputData.getProjectiles()) {
+            projectiles.add(new EnemyProjectileDisplayData(
+                    (int) Math.round(projectile.getCenterX()),
+                    (int) Math.round(projectile.getCenterY()),
+                    Math.atan2(projectile.getVelocityY(), projectile.getVelocityX())));
         }
 
         viewModel.setState(new EnemyWaveState(formatWaveLabel(outputData.getWaveNumber()),
-                statusMessage, enemies, presentedTicks));
+                statusMessage, enemies, presentedTicks, projectiles));
     }
 
     /** Wave 0 means no wave has started, so there is no heading to show. */

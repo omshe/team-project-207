@@ -36,6 +36,7 @@ import use_case.generate_mob_waves.EdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.update_game.UpdateGameInteractor;
+import view.ArrowSprite;
 import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
@@ -69,7 +70,8 @@ class MapMovementIntegrationTest {
                 EnemyWaveViewModel enemies = new EnemyWaveViewModel();
                 final EnemyWaveController enemyController = enemyController(player, enemies);
                 GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
-                        new EnemyWaveLayer(enemies, new SlimeSprite(), new EnemyHealthBar()),
+                        new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
+                                new EnemyHealthBar(), new ArrowSprite()),
                         emptyProjectiles(), new PlayerHealthHud(), 960, 640);
                 KeyboardInput keyboard = new KeyboardInput();
 
@@ -104,8 +106,8 @@ class MapMovementIntegrationTest {
             GameController controller = new GameController(
                     new UpdateGameInteractor(player, 960, 640, new GamePresenter(model)));
             GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
-                    new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite(),
-                            new EnemyHealthBar()),
+                    new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
+                            new EnemyHealthBar(), new ArrowSprite()),
                     emptyProjectiles(), new PlayerHealthHud(), 960, 640);
             KeyboardInput keyboard = new KeyboardInput();
 
@@ -144,7 +146,8 @@ class MapMovementIntegrationTest {
         BufferedImage[] before = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
             panel[0] = new GamePanel(game, PlayerSprite.wizard(), loadMap(),
-                    new EnemyWaveLayer(enemies, new SlimeSprite(), new EnemyHealthBar()),
+                    new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
+                            new EnemyHealthBar(), new ArrowSprite()),
                     new ProjectileLayer(spells, Map.of(fireball.getId(), new FireballSprite())),
                     new PlayerHealthHud(), 960, 640);
             panel[0].addMouseListener(new MouseCastInput(casting, fireball.getId()));
