@@ -53,6 +53,11 @@ As a player, I want to be able to explore the map so I can fight new enemies, an
 #### Current map MVP — Seran Naventhan
 As a player, I want to enter a world with visible dirt and water terrain so that I can see the arena where I will play.
 
+#### Dungeon exploration — Seran Naventhan (planned)
+
+As a player, I want to explore a larger dungeon while my wizard stays centred on screen
+so that I can see the surrounding terrain and enemies as I move.
+
 ### User Story 5
 As a user, I want to be able to log in so that I can save my data across multiple devices
 
@@ -78,10 +83,11 @@ Trigger: The user presses the movement keys, which is w to move up, a to move le
 Success Outcome: The player moves to the tile corresponding to the key they pressed
 
 Main success scenario:
-The user presses one of the movement keys
-The system checks that the tile they are moving to is an allowed tile to move to
-The player’s coordinate is updated
-The player sprite is updated and displayed to the user
+
+1. The user presses one of the movement keys.
+2. The system checks that the tile they are moving to is an allowed tile to move to.
+3. The player’s coordinate is updated.
+4. The player sprite is updated and displayed to the user.
 
 Extensions:
 2a: The tile they are moving to is a wall
@@ -92,6 +98,22 @@ The player is pushed a short distance straight away from that mob and cannot ste
 The player shows a hurt animation while being pushed, then movement keys work again
 2c: The player has been defeated (health 0)
 The player no longer moves
+
+#### Dungeon camera extension (planned)
+
+Success outcome: The player explores the dungeon with the wizard centred in a 960 × 640
+view. Terrain, enemies and spells move across the view together; health, wave information
+and drawing ink keep their positions on the screen.
+
+Extensions:
+
+- 4a. The player approaches the map boundary: the wizard remains centred and the area beyond
+  the map appears black. The player remains inside the world.
+- 4b. Movement is blocked: the view follows only the movement that actually occurred.
+- 4c. The player is knocked back: the view follows the player's new position while keeping
+  the wizard centred.
+- 4d. An enemy or spell leaves the view: it continues its normal behaviour and can reappear
+  if it returns before being defeated or removed.
 
 ### Use Case 2
 Name: Generate Mob Waves
@@ -265,6 +287,25 @@ without opening a playable game; later map errors appear above the last complete
 Automated tests cover the startup builder, panel drawing and existing movement controls.
 Final verification is complete; the live display and keyboard checks were confirmed by Seran.
 Enemy spawning, player collision and camera behaviour are outside this map MVP.
+
+#### Dungeon arena variant (planned)
+
+Success outcome: The player enters a larger dungeon, starting at its exact centre on
+walkable ground, with the nearby terrain visible at its original tile size. The full player
+hitbox fits on walkable ground. The window remains 960 × 640.
+
+Main success scenario:
+
+1. The player starts a game.
+2. The game obtains the dungeon terrain and a valid starting position at its centre.
+3. The player sees the surrounding dungeon, with the wizard centred and ready to move.
+
+The existing loading and display failure outcomes also apply to the dungeon.
+
+Additional extension:
+
+- 2d. The dungeon's centre cannot accommodate the player on walkable ground: the player sees
+  a starting-position error and no new run begins.
 
 
 ### Use Case 6
@@ -644,6 +685,52 @@ The image below shows the original map MVP before wizard animation was merged. I
 the shipped map and tile images, with a placeholder player at its starting position.
 
 ![Map MVP: green dirt, two blue water areas and the white player](docs/images/map-mvp.png)
+
+### Architecture (Dungeon camera, Seran — planned)
+
+The camera extends the display of Enter the World and Move the Player. Gameplay positions
+remain in world coordinates; camera movement changes only their presentation. These additions
+are not yet connected to the game.
+
+`maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
+960 × 640 window. IDs 100–233 are walkable and 500–756 are blocked, with images at
+`tiles/dungeon/<ID>.png`. The player starts at the map's exact centre on walkable ground.
+Movement, spawning and projectile boundaries use the full map dimensions.
+
+- `interface_adapter/camera`: immutable camera state and centring calculations using the
+  player's displayed position and the viewport dimensions, without Swing or entity access.
+- `view`: one camera snapshot positions the world layers for each frame. HUD elements and
+  drawing ink remain in screen coordinates. Visibility affects drawing only.
+- `app`: supplies the dungeon resources, map-sized gameplay bounds, centred player start and
+  the displayed camera conversion used by spell input.
+
+The camera can extend beyond the map; uncovered space is black. The dungeon has no added
+padding. One camera snapshot follows the same player display state used to draw the frame:
+
+```text
+cameraX = playerCentreX - viewportWidth / 2
+cameraY = playerCentreY - viewportHeight / 2
+screenX = worldX - cameraX
+screenY = worldY - cameraY
+worldX = screenX + cameraX
+worldY = screenY + cameraY
+```
+
+Terrain, enemies, enemy health bars, arrows, hitbox outlines, spells and effects follow the
+camera. Player health, wave information, healing popups, drawing ink, messages and overlays
+stay fixed on screen. Partially visible artwork is drawn using its full visual bounds;
+offscreen objects keep updating, colliding and expiring. The cached terrain image is reused
+as the camera moves, with only its visible portion displayed.
+
+Drawing submission converts the gesture's centre to a world aim using the displayed camera.
+That aim stays fixed during recognition and later movement. Camera movement alone does not
+cancel drawing. Development spell controls likewise convert the captured cursor position
+once before queuing a cast.
+
+Seran owns map integration, camera and culling. Jordan owns player collision, hitbox and UI;
+Aayaan owns valid enemy spawning and navigation; Omer owns drawing, recognition and casting.
+Player terrain collision remains a separate dependency, including during knockback.
+Valid dungeon spawning still needs verification for every enemy size and wave size.
 
 ### Architecture (Generate Mob Waves, Aayaan)
 
