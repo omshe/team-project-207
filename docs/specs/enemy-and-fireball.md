@@ -146,7 +146,7 @@ The default drawing session reserves primary mouse input for strokes.
 
 [Prepare a Spell capture](drawing-capture.md) collects strokes while Left Shift is held.
 Release submits the whole gesture and freezes its bounding-box centre in world coordinates.
-The separate recognition integration will supply the recognized spell ID and aim to Cast a
+Local recognition supplies an accepted, registered spell ID and its fixed aim to Cast a
 Spell. A rejection produces zero cast requests.
 
 ### Projectile behavior

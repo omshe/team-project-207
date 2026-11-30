@@ -147,8 +147,8 @@ Preconditions: The player is in an active game and can interact with the arena.
 
 Trigger: The player starts a drawing.
 
-Success outcome: The game confirms that it accepted one complete drawing at a fixed
-location while the arena stays responsive.
+Success outcome: The game recognizes a registered spell and requests one cast toward the
+location captured from the drawing while the arena stays responsive.
 
 Main success scenario:
 1. The player holds the drawing key and traces a stroke over the arena.
@@ -157,6 +157,7 @@ Main success scenario:
 3. The player releases the drawing key.
 4. The game submits all strokes together, fixes the aim at the centre of their bounds,
    and confirms submission as the visible ink fades.
+5. The game recognizes the spell. If available, it queues one cast toward the fixed aim.
 
 Extensions:
 - 2a. The player cancels, switches away, loses the drawing surface, or leaves it while tracing.
@@ -167,8 +168,10 @@ Extensions:
 - 3b. A stroke is still in progress. The game submits through the last drawn point.
 - 4a. The game cannot accept or deliver the drawing. It reports failure and allows a new attempt.
 
-Planned recognition integration: a supported recognition result proceeds to Cast a Spell
-using the fixed aim. Rejection prompts the player to redraw.
+- 5a. The drawing is too small, uncertain or fails the Fireball completeness check.
+  The game prompts the player to redraw.
+- 5b. The spell is recognized but unavailable. The game names it and explains its status.
+- 5c. Local recognition fails. The game shows retry feedback and play continues.
 
 ### Use Case 4
 
@@ -421,7 +424,7 @@ After completing a run, the player can generate a QR code to share their results
 Requires JDK 11+ (17 recommended).
 
 - IntelliJ: open the project and run `app.Main`.
-- Maven: `mvn compile exec:java -Dexec.mainClass=app.Main`, or `mvn compile` then `java -cp target/classes app.Main`.
+- Maven: `mvn compile exec:java -Dexec.mainClass=app.Main`. Maven supplies the ONNX Runtime and Gson classpath.
 
 Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
 Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
@@ -430,7 +433,12 @@ Player-water collision is deferred, so the player can cross water.
 Hold **Left Shift** and draw with the **left mouse button**. Release the mouse button
 to finish a stroke. While still holding Left Shift, press and drag again to add another
 stroke. Release Left Shift to submit the whole drawing, or press **Escape** to cancel.
-The game confirms submission. Spell recognition is planned for a separate PR.
+
+Draw a circle for Fireball or a diamond for Crystal Burst. When the local model
+recognizes an available spell, the wizard casts it toward the centre of the drawing
+as captured at submission. The model recognizes eight spell IDs. If a recognized
+spell is unavailable, the game names it. If the drawing is rejected, the game asks
+you to redraw.
 
 To test spells directly, launch with `-Dspellbook.developmentCasting=true`
 (IntelliJ Run Configuration → VM options). In development casting mode, **left-click**
@@ -468,7 +476,10 @@ at random spots around the edges of the map. Press F3 to show or hide the slimes
   geometry to the clean image renderer.
 - `view`: Swing input, toned-down wand ink, and the separate grayscale renderer.
 - `data_access` and `app`: bounded in-memory delivery, a single worker, mutually exclusive
-  play/development input and a replaceable drawing consumer.
+  play/development input and a reusable native CPU session.
+- `RecognitionInteractor` handles accepted, rejected, unavailable and failed results.
+  `RecognitionPresenter` delivers feedback or queues one cast at the original aim.
+  `data_access/recognition` implements the frozen model, raster and rejection contracts.
 
 See the [capture specification](docs/specs/drawing-capture.md) for the source image and
 recognition handoff contracts.
