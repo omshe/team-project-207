@@ -1,5 +1,8 @@
 package view;
 
+import interface_adapter.camera.CameraViewport;
+import interface_adapter.cast_spell.CastSpellState;
+import interface_adapter.enemy_wave.EnemyWaveState;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import java.awt.Color;
@@ -19,6 +22,8 @@ public class GamePanel extends JPanel {
     private final ProjectileLayer projectileLayer;
     private final PlayerHealthHud healthHud;
     private DrawingLayer drawingLayer;
+    private boolean followPlayer;
+    private CameraViewport displayedViewport;
     private final PropertyChangeListener mapListener = event -> repaint();
 
     /**
@@ -61,6 +66,25 @@ public class GamePanel extends JPanel {
         repaint();
     }
 
+    /** Centres subsequent frames on the player's displayed position. Call on the Swing thread. */
+    public void followPlayer() {
+        followPlayer = true;
+        repaint();
+    }
+
+    /**
+     * Supplies input with the viewport used for the last completed paint on the Swing thread.
+     *
+     * @return displayed viewport, or null before painting or while awaiting a resized frame
+     */
+    public CameraViewport getDisplayedViewport() {
+        if (displayedViewport == null || displayedViewport.getWidth() != getWidth()
+                || displayedViewport.getHeight() != getHeight()) {
+            return null;
+        }
+        return displayedViewport;
+    }
+
     @Override
     public void addNotify() {
         super.addNotify();
@@ -69,6 +93,7 @@ public class GamePanel extends JPanel {
 
     @Override
     public void removeNotify() {
+        displayedViewport = null;
         mapLayer.removePropertyChangeListener(mapListener);
         super.removeNotify();
     }
@@ -76,16 +101,34 @@ public class GamePanel extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        if (getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
         Graphics2D g2 = (Graphics2D) g;
         // Keep pixel art sharp when it is scaled up.
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        mapLayer.draw(g2);
         GameState state = viewModel.getState();
-
-        enemyWaveLayer.paint(g2);
-        playerSprite.draw(g2, state);
-        projectileLayer.paint(g2, getHeight());
+        CameraViewport camera;
+        if (followPlayer) {
+            camera = new CameraViewport(state, getWidth(), getHeight());
+        } else {
+            camera = CameraViewport.fixed(getWidth(), getHeight());
+        }
+        Graphics2D world = (Graphics2D) g2.create();
+        EnemyWaveState wave;
+        CastSpellState spells;
+        try {
+            world.translate(-camera.getOriginX(), -camera.getOriginY());
+            mapLayer.draw(world);
+            wave = enemyWaveLayer.paintWorld(world);
+            playerSprite.draw(world, state);
+            spells = projectileLayer.paintWorld(world);
+        } finally {
+            world.dispose();
+        }
+        enemyWaveLayer.paintHud(g2, wave);
+        projectileLayer.paintHud(g2, getHeight(), spells);
         healthHud.draw(g2, state);
         if (drawingLayer != null) {
             drawingLayer.paint(g2, getHeight());
@@ -94,5 +137,6 @@ public class GamePanel extends JPanel {
             DefeatPlaceholder.draw(g2, getWidth(), getHeight());
         }
         mapLayer.drawError(g2, getWidth());
+        displayedViewport = camera;
     }
 }

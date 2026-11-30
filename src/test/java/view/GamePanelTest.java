@@ -1,6 +1,7 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import interface_adapter.cast_spell.CastSpellViewModel;
@@ -23,6 +24,39 @@ import org.junit.jupiter.api.Test;
 
 /** Checks the panel's layer order, state updates and listener lifecycle on Swing's thread. */
 class GamePanelTest {
+    @Test
+    void scrollsTerrainAndMobsWhileTheWizardAndWaveHeadingStayInPlace() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GameViewModel game = new GameViewModel(state(0, 0, 16));
+            EnemyWaveViewModel waves = new EnemyWaveViewModel();
+            waves.setState(new EnemyWaveState("Wave 1", "",
+                    List.of(new EnemyDisplayData(40, 12, 56, 34, false, false, false, 0, 1, 1,
+                            "slime", false, 0)), 0, List.of(), "", 0));
+            EnemyWaveLayer mobs = new EnemyWaveLayer(waves, Map.of("slime", new SlimeSprite()),
+                    new EnemyHealthBar(), new ArrowSprite());
+            mobs.toggleHitboxOverlay();
+            GamePanel panel = panel(game, 240, 200,
+                    new MapLayer(loadedMap(), new MapRenderer(new RecordingImages())), mobs);
+            panel.followPlayer();
+            assertNull(panel.getDisplayedViewport());
+            BufferedImage first = paint(panel);
+            assertEquals(Color.GREEN.getRGB(), first.getRGB(133, 94));
+            assertEquals(Color.CYAN.getRGB(), first.getRGB(152, 104));
+            assertEquals(Color.WHITE.getRGB(), first.getRGB(120, 100));
+            assertTrue(hasWhiteText(first, 12, 120, 75, 145));
+
+            game.setState(state(32, 0, 16));
+            BufferedImage next = paint(panel);
+            assertEquals(Color.BLUE.getRGB(), next.getRGB(133, 94));
+            assertEquals(Color.CYAN.getRGB(), next.getRGB(135, 104));
+            assertEquals(Color.WHITE.getRGB(), next.getRGB(120, 100));
+            assertTrue(hasWhiteText(next, 12, 120, 75, 145));
+            assertEquals(Color.BLACK.getRGB(), next.getRGB(0, 0));
+            panel.setSize(200, 160);
+            assertNull(panel.getDisplayedViewport());
+        });
+    }
+
     @Test
     void drawsLoadedMapBehindThePlayerWithoutStretchingIt() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

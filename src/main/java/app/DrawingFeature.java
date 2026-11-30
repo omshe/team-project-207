@@ -2,6 +2,7 @@ package app;
 
 import data_access.InMemoryDrawingDataAccessObject;
 import data_access.recognition.OnnxSpellRecognizer;
+import interface_adapter.camera.CameraViewport;
 import interface_adapter.drawing.DrawingController;
 import interface_adapter.drawing.DrawingController.Surface;
 import interface_adapter.drawing.DrawingImageHandoffAdapter;
@@ -182,14 +183,17 @@ final class DrawingFeature {
     }
 
     private Surface displayedSurface() {
+        final CameraViewport viewport = panel.getDisplayedViewport();
+        if (viewport == null) {
+            return null;
+        }
         final GraphicsConfiguration config = panel.getGraphicsConfiguration();
         AffineTransform transform = new AffineTransform();
         if (config != null) {
             transform = config.getDefaultTransform();
         }
-        // The current map, entities and projectiles draw at their world coordinates.
-        return new Surface(panel.getWidth(), panel.getHeight(), transform.getScaleX(),
-                transform.getScaleY(), 0, 0, 1, 1);
+        return new Surface(viewport.getWidth(), viewport.getHeight(), transform.getScaleX(),
+                transform.getScaleY(), viewport.getOriginX(), viewport.getOriginY(), 1, 1);
     }
 
     private void deliver() {

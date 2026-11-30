@@ -26,6 +26,7 @@ import interface_adapter.game.PlayerAnimation;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.BiConsumer;
 import javax.swing.SwingUtilities;
 import use_case.cast_spell.CastSpellInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
@@ -73,7 +74,7 @@ public class Main {
     private static final int PLAYER_SIZE = 48;
     private static final double PLAYER_SPEED = 4;
     private static final int TILE_SIZE = 32;
-    private static final String STARTING_MAP = "level1.txt";
+    private static final String STARTING_MAP = "dungeon1.txt";
     // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
 
@@ -181,7 +182,6 @@ public class Main {
         MapDataAccessInterface maps = new CachingMapDataAccessObject(
                 new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE));
         MapLayer mapLayer = new MapBuilder().build(maps, STARTING_MAP, TILE_SIZE,
-                Map.of(0, "/tiles/water.png", 1, "/tiles/dirt.png"),
                 message -> GameWindow.showStartupError(message));
         if (mapLayer == null) {
             return;
@@ -242,7 +242,7 @@ public class Main {
             GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
             return;
         }
-        CastSpellController castSpellController = new CastSpellController(
+        final CastSpellController castSpellController = new CastSpellController(
                 new CastSpellInteractor(castDataAccess, castSpellPresenter,
                         projectiles.getCastDefinitions()),
                 new UpdateProjectilesInteractor(castDataAccess, castSpellPresenter,
@@ -256,15 +256,20 @@ public class Main {
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
                 projectileLayer, new PlayerHealthHud(), SCREEN_WIDTH, SCREEN_HEIGHT);
+        if (enemyTerrain.getWidthInPixels() > SCREEN_WIDTH
+                || enemyTerrain.getHeightInPixels() > SCREEN_HEIGHT) {
+            panel.followPlayer();
+        }
         panel.addKeyListener(keyboard);
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
         GameWindow window = new GameWindow(panel);
         DrawingFeature.installRecognition(panel,
-                        new MouseCastInput(castSpellController, fireball.getId()),
+                        new MouseCastInput(pointerCast(panel, castSpellController,
+                                fireball.getId())),
                         projectiles.getCastDefinitions().keySet(), castSpellController::queueCast)
                 .ifPresentOrElse(drawing -> drawing.watchWindow(window), () -> {
-                    CrystalCastInput crystalInput = new CrystalCastInput(
-                            castSpellController, panel, crystal.getId());
+                    CrystalCastInput crystalInput = new CrystalCastInput(panel,
+                            pointerCast(panel, castSpellController, crystal.getId()));
                     panel.addKeyListener(crystalInput);
                     panel.addFocusListener(crystalInput);
                 });
@@ -272,6 +277,11 @@ public class Main {
         panel.requestFocusInWindow();
 
         new GameLoop(controller, enemyWaveController, castSpellController, keyboard, panel).start();
+    }
+
+    static BiConsumer<Integer, Integer> pointerCast(GamePanel panel, CastSpellController controller,
+                                                    String spellId) {
+        return (x, y) -> controller.queueScreenCast(spellId, panel.getDisplayedViewport(), x, y);
     }
 
     /**

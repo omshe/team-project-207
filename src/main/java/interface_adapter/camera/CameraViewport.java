@@ -12,6 +12,16 @@ public final class CameraViewport {
     private final int width;
     private final int height;
 
+    private CameraViewport(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Viewport dimensions must be positive.");
+        }
+        this.width = width;
+        this.height = height;
+        originX = 0;
+        originY = 0;
+    }
+
     /**
      * Centres the viewport on the displayed player box, including when it is near a map edge.
      * The origin is the world position displayed at the top-left of the viewport.
@@ -32,6 +42,18 @@ public final class CameraViewport {
         double halfPlayer = player.getPlayerSize() * HALF;
         originX = player.getPlayerX() + halfPlayer - width * HALF;
         originY = player.getPlayerY() + halfPlayer - height * HALF;
+    }
+
+    /**
+     * Describes a fixed view with world (0, 0) at the top-left.
+     *
+     * @param width viewport width in logical pixels
+     * @param height viewport height in logical pixels
+     * @return the fixed viewport for this frame
+     * @throws IllegalArgumentException if either dimension is not positive
+     */
+    public static CameraViewport fixed(int width, int height) {
+        return new CameraViewport(width, height);
     }
 
     /**

@@ -48,8 +48,8 @@ logical pixel. It does not multiply pointer coordinates or the clean image size.
 The interactor maintains the extrema of the original points across strokes. At Shift release
 it takes their bounding-box centre and applies the injected current viewport conversion
 independently on each axis: world = origin + logical coordinate × world units per logical
-pixel. The current fixed arena gives an identity conversion. Retain this world point even if a
-future camera or the player moves. The submission ID is ordered within its process-local session
+pixel. The viewport origin comes from the last painted frame. The world aim stays fixed if
+the camera or player moves during recognition. The submission ID is ordered within its process-local session
 ID. Match both fields when correlating results across sessions.
 
 ## Image contracts and downstream boundary

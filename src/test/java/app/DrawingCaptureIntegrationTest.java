@@ -11,10 +11,12 @@ import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
 import interface_adapter.map.MapViewModel;
+import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.awt.image.BufferedImage;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -87,8 +89,10 @@ class DrawingCaptureIntegrationTest {
     }
 
     static GamePanel panel() {
-        final GameViewModel game = new GameViewModel(
-                new GameState(4, 4, 16, PlayerAnimation.IDLE, false, 0, 10, 10));
+        return panel(new GameViewModel(playerAt(4, 4)));
+    }
+
+    static GamePanel panel(GameViewModel game) {
         final MapLayer map = new MapLayer(new MapViewModel(), new MapRenderer(path -> null));
         final GamePanel panel = new GamePanel(game, PlayerSprite.wizard(), map,
                 new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
@@ -96,7 +100,23 @@ class DrawingCaptureIntegrationTest {
                 new ProjectileLayer(new CastSpellViewModel(), Map.of()), new PlayerHealthHud(),
                 96, 72);
         panel.setSize(96, 72);
+        paintFrame(panel);
         return panel;
+    }
+
+    static GameState playerAt(int x, int y) {
+        return new GameState(x, y, 16, PlayerAnimation.IDLE, false, 0, 10, 10);
+    }
+
+    static void paintFrame(GamePanel panel) {
+        BufferedImage image = new BufferedImage(panel.getWidth(), panel.getHeight(),
+                BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            panel.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
     }
 
     static void shift(GamePanel panel, boolean held, long time) {

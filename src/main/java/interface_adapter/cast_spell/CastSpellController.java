@@ -1,5 +1,6 @@
 package interface_adapter.cast_spell;
 
+import interface_adapter.camera.CameraViewport;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -42,6 +43,21 @@ public final class CastSpellController {
     public void queueCast(String spellId, double targetWorldX, double targetWorldY) {
         pendingRequests.add(new CastSpellInputData(
                 spellId, targetWorldX, targetWorldY));
+    }
+
+    /**
+     * Captures a pointer target in world coordinates using the frame visible at the press.
+     *
+     * @param spellId requested spell
+     * @param viewport displayed frame, or null to ignore input before a frame is available
+     * @param screenX pointer x in logical screen pixels
+     * @param screenY pointer y in logical screen pixels
+     */
+    public void queueScreenCast(String spellId, CameraViewport viewport,
+                                double screenX, double screenY) {
+        if (viewport != null) {
+            queueCast(spellId, viewport.toWorldX(screenX), viewport.toWorldY(screenY));
+        }
     }
 
     /**

@@ -695,19 +695,13 @@ the shipped map and tile images, with a placeholder player at its starting posit
 `interface_adapter/camera/CameraViewport` describes one frame using the rounded player
 position from `GameState` and the viewport dimensions in logical pixels. Its origin is the
 world position at the top-left of the window. Drawing subtracts this origin and aiming adds
-it back. The game panel currently uses a fixed view.
-
-**Planned integration**
+it back. The 960 × 640 starting arena uses a fixed view. When the selected map is larger
+than the window, the panel follows the wizard in both directions.
 
 `maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
 960 × 640 window. IDs 100–233 are walkable and 500–756 are blocked, with images at
-`tiles/dungeon/<ID>.png`. The player starts at the map's exact centre on walkable ground.
-Movement, spawning and projectile boundaries use the full map dimensions.
-
-- `view`: one camera snapshot positions the world layers for each frame. HUD elements and
-  drawing ink remain in screen coordinates. Visibility affects drawing only.
-- `app`: supplies the dungeon resources, map-sized gameplay bounds, centred player start and
-  the displayed camera conversion used by spell input.
+`tiles/dungeon/<ID>.png`. A walkable start at its exact centre and full dungeon bounds
+for movement, spawning and projectile travel are planned.
 
 The camera can extend beyond the map; uncovered space is black. The dungeon has no added
 padding. One camera snapshot follows the same player display state used to draw the frame:
@@ -723,11 +717,11 @@ worldY = screenY + cameraY
 
 Terrain, enemies, enemy health bars, arrows, hitbox outlines, spells and effects follow the
 camera. Player health, wave information, healing popups, drawing ink, messages and overlays
-stay fixed on screen. Partially visible artwork is drawn using its full visual bounds;
-offscreen objects keep updating, colliding and expiring. The cached terrain image is reused
-as the camera moves, with only its visible portion displayed.
+stay fixed on screen. The panel reuses the cached terrain image as the camera moves.
+Offscreen objects keep updating, colliding and expiring. Skipping draw calls for artwork
+fully outside the viewport is planned.
 
-Drawing submission converts the gesture's centre to a world aim using the displayed camera.
+Drawing submission converts the gesture's centre to a world aim using the last painted frame.
 That aim stays fixed during recognition and later movement. Camera movement alone does not
 cancel drawing. Development spell controls likewise convert the captured cursor position
 once before queuing a cast.

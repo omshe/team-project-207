@@ -10,18 +10,18 @@ import java.awt.event.FocusListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 
 /** Captures one cursor-aimed Crystal Burst request per E press on Swing's event thread. */
 public final class CrystalCastInput extends KeyAdapter implements FocusListener {
-    private final CastSpellController controller;
+    private final BiConsumer<Integer, Integer> castAt;
     private final Component surface;
-    private final String spellId;
     private boolean focused;
     private boolean pressed;
 
     /**
      * Creates the E-key adapter; register it as both key and focus listener on the surface.
-     * The current game surface uses world pixels directly, as MouseCastInput does.
+     * Use for a fixed view with origin (0, 0).
      *
      * @param controller queues immutable requests without executing game rules
      * @param surface game surface whose current pointer position supplies the aim
@@ -29,9 +29,23 @@ public final class CrystalCastInput extends KeyAdapter implements FocusListener 
      * @throws NullPointerException if a dependency is null
      */
     public CrystalCastInput(CastSpellController controller, Component surface, String spellId) {
-        this.controller = Objects.requireNonNull(controller);
+        Objects.requireNonNull(controller);
         this.surface = Objects.requireNonNull(surface);
-        this.spellId = Objects.requireNonNull(spellId);
+        Objects.requireNonNull(spellId);
+        castAt = (x, y) -> controller.queueCast(spellId, x, y);
+        focused = surface.isFocusOwner();
+    }
+
+    /**
+     * Captures the cursor on a fresh E press for a spell bound to the displayed viewport.
+     *
+     * @param surface component supplying focus and pointer position
+     * @param castAt receives the logical screen coordinates at the press
+     * @throws NullPointerException if either dependency is null
+     */
+    public CrystalCastInput(Component surface, BiConsumer<Integer, Integer> castAt) {
+        this.surface = Objects.requireNonNull(surface);
+        this.castAt = Objects.requireNonNull(castAt);
         focused = surface.isFocusOwner();
     }
 
@@ -58,7 +72,7 @@ public final class CrystalCastInput extends KeyAdapter implements FocusListener 
             return;
         }
         if (pointer != null && surface.contains(pointer)) {
-            controller.queueCast(spellId, pointer.x, pointer.y);
+            castAt.accept(pointer.x, pointer.y);
         }
     }
 
