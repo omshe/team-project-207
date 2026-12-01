@@ -97,6 +97,33 @@ class MobKindsTest {
     }
 
     @Test
+    void behavioursMoveUnderTheInteractorsMovementRules() {
+        EnemyKind shy = new EnemyKind("small", 20, 10, 2, 1,
+                (enemy, context) -> enemy.retreatFrom(context.getPlayerHitbox(),
+                        context.getMovementSpace()));
+        GenerateMobWavesInteractor interactor = interactor(new SingleKindRoster(shy));
+        interactor.execute(new GenerateMobWavesInputData(1, 0));
+        Hitbox playerBox = new Hitbox(player.getX(), player.getY(), player.getSize(),
+                player.getSize());
+        List<Double> before = new ArrayList<>();
+        for (Enemy enemy : wave.getActiveEnemies()) {
+            before.add(enemy.getHitbox().separationFrom(playerBox));
+        }
+
+        for (int tick = 0; tick < 50; tick++) {
+            interactor.execute(new GenerateMobWavesInputData(0, 0));
+        }
+
+        List<Enemy> enemies = wave.getActiveEnemies();
+        for (int index = 0; index < enemies.size(); index++) {
+            Hitbox box = enemies.get(index).getHitbox();
+            // They backed away but the world's edge stopped them.
+            assertTrue(box.separationFrom(playerBox) >= before.get(index));
+            assertTrue(box.isInsideWorld(960, 640));
+        }
+    }
+
+    @Test
     void chasingGoesThroughTheInjectedChaseStrategy() {
         EnemyKind chaser = new EnemyKind("small", 20, 10, 1, 1,
                 (enemy, context) -> context.chasePlayer(enemy));

@@ -95,4 +95,12 @@ class UpdateGameInteractorTest {
         assertEquals(960 - 48, presenter.last.getPlayerX(), 1e-9);
         assertEquals(0, presenter.last.getPlayerY(), 1e-9);
     }
+
+    @Test
+    void outputReportsDefeatOnlyAtZeroHealth() {
+        assertFalse(new UpdateGameOutputData(0, 0, 48, false, false, 1, 10, false)
+                .isPlayerDefeated());
+        assertTrue(new UpdateGameOutputData(0, 0, 48, false, false, 0, 10, false)
+                .isPlayerDefeated());
+    }
 }
