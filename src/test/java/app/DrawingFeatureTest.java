@@ -35,7 +35,6 @@ class DrawingFeatureTest {
                         drawingPanel, caster, Set.of("fireball"), (id, x, y) -> {});
                 assertTrue(drawing.isPresent());
                 try {
-                    DrawingCaptureIntegrationTest.shift(drawingPanel, true, 1);
                     DrawingCaptureIntegrationTest.mouse(drawingPanel, true, 24, 24, 2);
                     assertEquals(0, casts.get());
                 } finally {

@@ -10,7 +10,7 @@ import use_case.prepare_spell.DrawingSubmission.Viewport;
 public final class DrawingController {
     /** Names the semantic events exposed to the input driver. */
     public enum Event {
-        ARM(Kind.ARM), SUBMIT(Kind.SUBMIT), PRESS(Kind.PRESS), DRAG(Kind.DRAG),
+        PRESS(Kind.PRESS), DRAG(Kind.DRAG),
         RELEASE(Kind.RELEASE), LEAVE(Kind.LEAVE), CANCEL(Kind.CANCEL),
         INTERRUPT(Kind.INTERRUPT), REFRESH(Kind.REFRESH);
 

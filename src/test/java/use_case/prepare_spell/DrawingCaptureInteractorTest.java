@@ -21,162 +21,128 @@ class DrawingCaptureInteractorTest {
     private long clock;
 
     @Test
-    void multipleStrokesSubmitOnceAndFreezeReleaseViewportAim() {
-        send(Kind.ARM, 0, 0);
+    void releaseIncludesItsFinalPointAndUsesTheDisplayedViewportOnce() {
         send(Kind.PRESS, 10, 12);
+        send(Kind.PRESS, 80, 70);
         send(Kind.DRAG, 20, 22);
-        send(Kind.RELEASE, 22, 24);
-        send(Kind.ARM, 0, 0);
-        send(Kind.LEAVE, 100, 10);
-        send(Kind.PRESS, 40, 42);
-        send(Kind.DRAG, 50, 52);
         assertTrue(submissions.isEmpty());
-        capture.execute(DrawingCaptureInputData.event(Kind.SUBMIT,
-                new Viewport(100, 80, 1, 1, 100, 200, 2, 3), 0, 0, ++clock));
+        capture.execute(DrawingCaptureInputData.event(Kind.RELEASE,
+                new Viewport(100, 80, 1, 1, 100, 200, 2, 3), 40, 42, ++clock));
         send(Kind.RELEASE, 55, 60);
-        send(Kind.SUBMIT, 0, 0);
-
-        assertEquals(1, submissions.size());
         final DrawingSubmission drawing = submissions.get(0);
-        assertEquals(2, drawing.strokes().size());
+        assertEquals(1, submissions.size());
+        assertEquals(1, drawing.strokes().size());
         assertEquals(3, drawing.strokes().get(0).points().size());
-        assertEquals(2, drawing.strokes().get(1).points().size());
         assertEquals(10, drawing.bounds().minX());
-        assertEquals(12, drawing.bounds().minY());
-        assertEquals(50, drawing.bounds().maxX());
-        assertEquals(52, drawing.bounds().maxY());
-        assertEquals(160, drawing.aim().horizontal());
-        assertEquals(296, drawing.aim().vertical());
-        assertEquals(100, drawing.viewport().worldX());
-        assertEquals(200, drawing.viewport().worldY());
-        assertEquals(2, drawing.viewport().worldPerX());
-        assertEquals(3, drawing.viewport().worldPerY());
+        assertEquals(42, drawing.bounds().maxY());
+        assertEquals(150, drawing.aim().horizontal());
+        assertEquals(281, drawing.aim().vertical());
         assertEquals(Result.SUBMITTED, results.last.result());
     }
 
     @Test
-    void emptyAndRightAfterNewArmStaleEventsDoNotCreateInk() {
-        send(Kind.ARM, 0, 0);
-        send(Kind.SUBMIT, 0, 0);
+    void tinyDragsEndQuietlyAndPreserveFirstSubmissionId() {
+        send(Kind.PRESS, 1, 1);
+        send(Kind.RELEASE, 1, 1);
         assertEquals(Result.EMPTY, results.last.result());
-        send(Kind.ARM, 0, 0);
-        capture.execute(DrawingCaptureInputData.event(Kind.PRESS, SURFACE, 1, 1, clock - 1));
-        capture.execute(DrawingCaptureInputData.event(Kind.SUBMIT, SURFACE, 0, 0, clock - 1));
-        send(Kind.DRAG, 8, 8);
-        send(Kind.RELEASE, 8, 8);
-        send(Kind.SUBMIT, 0, 0);
+        send(Kind.PRESS, 1, 1);
+        send(Kind.DRAG, 6, 6);
+        send(Kind.RELEASE, 1, 1);
+        assertEquals(Result.EMPTY, results.last.result());
+        assertFalse(results.failure);
         assertTrue(submissions.isEmpty());
+        send(Kind.PRESS, 1, 1);
+        send(Kind.DRAG, 7, 1);
+        send(Kind.RELEASE, 7, 1);
+        assertEquals(1, submissions.get(0).id());
+        assertEquals(2, submissions.get(0).strokes().get(0).points().size());
     }
 
     @Test
-    void cancellationRequiresReleaseBeforeFreshCapture() {
+    void cancellationRejectsOrphanEventsButAcceptsTheNextFreshPress() {
         for (Kind reason : List.of(Kind.CANCEL, Kind.INTERRUPT, Kind.LEAVE)) {
-            send(Kind.ARM, 0, 0);
             send(Kind.PRESS, 20, 20);
-            send(Kind.REFRESH, 0, 0);
-            assertTrue(results.last.penDown());
+            send(Kind.DRAG, 40, 40);
             send(reason, 105, 20);
             assertTrue(results.failure);
             assertTrue(results.last.strokes().isEmpty());
-            send(Kind.ARM, 0, 0);
-            send(Kind.PRESS, 30, 30);
-            send(Kind.SUBMIT, 0, 0);
-            assertEquals(Result.REARMED, results.last.result());
+            send(Kind.DRAG, 30, 30);
+            send(Kind.RELEASE, 30, 30);
             assertTrue(submissions.isEmpty());
         }
-        send(Kind.ARM, 0, 0);
+        send(Kind.PRESS, 5, 5);
+        send(Kind.INTERRUPT, 0, 0);
+        // The release may have happened in another window.
         send(Kind.PRESS, 30, 30);
-        send(Kind.RELEASE, 30, 30);
-        send(Kind.SUBMIT, 0, 0);
-        assertEquals(1, submissions.get(0).strokes().get(0).points().size());
+        capture.execute(DrawingCaptureInputData.event(Kind.RELEASE, SURFACE, 5, 5, clock - 1));
+        assertTrue(submissions.isEmpty());
+        send(Kind.RELEASE, 40, 40);
+        assertEquals(1, submissions.size());
     }
 
     @Test
-    void resizeAndDisplayScaleInterruptBeforeSubmission() {
-        final List<Viewport> changedSurfaces = List.of(
-                new Viewport(90, 80, 1, 1, 0, 0, 1, 1),
-                new Viewport(100, 80, 2, 2, 0, 0, 1, 1));
-        for (Viewport changed : changedSurfaces) {
-            send(Kind.ARM, 0, 0);
-            send(Kind.PRESS, 10, 10);
-            capture.execute(DrawingCaptureInputData.event(Kind.REFRESH, changed, 0, 0, clock));
-            assertEquals(Result.INTERRUPTED, results.last.result());
-            send(Kind.SUBMIT, 0, 0);
+    void resizeAndDisplayScaleInterruptEvenOnTheReleaseEvent() {
+        final Viewport smaller = new Viewport(90, 80, 1, 1, 0, 0, 1, 1);
+        final Viewport scaled = new Viewport(100, 80, 2, 2, 0, 0, 1, 1);
+        for (Viewport changed : List.of(smaller, scaled)) {
+            for (Kind event : List.of(Kind.REFRESH, Kind.RELEASE)) {
+                send(Kind.PRESS, 10, 10);
+                capture.execute(DrawingCaptureInputData.event(event, changed, 30, 30, ++clock));
+                assertEquals(Result.INTERRUPTED, results.last.result());
+            }
         }
         assertTrue(submissions.isEmpty());
     }
 
     @Test
     void invalidAndOverLimitCapturesFailWithoutPartialDelivery() {
-        send(Kind.ARM, 0, 0);
-        send(Kind.PRESS, Double.NaN, 5);
+        capture.execute(DrawingCaptureInputData.event(Kind.PRESS, null, 0, 0, ++clock));
         assertEquals(Result.INVALID, results.last.result());
-        send(Kind.SUBMIT, 0, 0);
-        send(Kind.ARM, 0, 0);
+        send(Kind.PRESS, 1, 1);
+        send(Kind.DRAG, Double.NaN, 5);
+        assertEquals(Result.INVALID, results.last.result());
         send(Kind.PRESS, 0, 0);
         for (int index = 0; index < 50_000; index++) {
             send(Kind.DRAG, 1, 1);
         }
         assertEquals(Result.POINT_LIMIT, results.last.result());
-        send(Kind.SUBMIT, 0, 0);
+        send(Kind.RELEASE, 20, 20);
         assertTrue(submissions.isEmpty());
     }
 
     @Test
-    void outsidePressIsIgnoredButAnActiveStrokeCannotCrossTheBoundary() {
-        send(Kind.ARM, 0, 0);
+    void ignoresOutsidePressAndCancelsIfDragOrReleaseIsOutside() {
         send(Kind.PRESS, 100, 20);
-        send(Kind.SUBMIT, 0, 0);
-        assertEquals(Result.EMPTY, results.last.result());
-        send(Kind.ARM, 0, 0);
-        send(Kind.PRESS, 20, 20);
-        send(Kind.DRAG, -1, 20);
-        assertEquals(Result.INTERRUPTED, results.last.result());
-        send(Kind.SUBMIT, 0, 0);
+        send(Kind.DRAG, 20, 20);
+        send(Kind.RELEASE, 10, 10);
         assertTrue(submissions.isEmpty());
-    }
-
-    @Test
-    void invalidViewportAndReleaseTimeResizeCancelWithoutSubmitting() {
-        capture.execute(DrawingCaptureInputData.event(Kind.ARM, null, 0, 0, ++clock));
-        assertEquals(Result.INVALID, results.last.result());
-        send(Kind.SUBMIT, 0, 0);
-        send(Kind.ARM, 0, 0);
-        send(Kind.PRESS, 10, 10);
-        send(Kind.DRAG, 14, 16);
-        capture.execute(DrawingCaptureInputData.event(Kind.SUBMIT, SURFACE, 0, 0, clock - 1));
+        for (Kind event : List.of(Kind.DRAG, Kind.RELEASE)) {
+            send(Kind.PRESS, 20, 20);
+            send(event, -1, 20);
+            assertEquals(Result.INTERRUPTED, results.last.result());
+            send(Kind.RELEASE, 30, 30);
+        }
         assertTrue(submissions.isEmpty());
-        final Viewport smaller = new Viewport(40, 40, 1, 1, 0, 0, 1, 1);
-        capture.execute(DrawingCaptureInputData.event(Kind.SUBMIT, smaller, 0, 0, ++clock));
-        assertEquals(Result.INTERRUPTED_ON_RELEASE, results.last.result());
-        assertTrue(submissions.isEmpty());
-        send(Kind.ARM, 0, 0);
-        assertEquals(Result.ARMED, results.last.result());
     }
 
     @Test
     void queueRefusalAndCorrelatedFailureGoThroughFailureBoundary() {
         final DrawingCaptureInteractor refusing =
                 new DrawingCaptureInteractor(results, drawing -> false);
-        refusing.execute(DrawingCaptureInputData.event(Kind.ARM, SURFACE, 0, 0, 1));
-        refusing.execute(DrawingCaptureInputData.event(Kind.PRESS, SURFACE, 5, 5, 2));
-        refusing.execute(DrawingCaptureInputData.event(Kind.SUBMIT, SURFACE, 0, 0, 3));
+        refusing.execute(DrawingCaptureInputData.event(Kind.PRESS, SURFACE, 5, 5, 1));
+        refusing.execute(DrawingCaptureInputData.event(Kind.RELEASE, SURFACE, 15, 5, 2));
         assertEquals(Result.UNAVAILABLE, results.last.result());
         assertTrue(results.failure);
 
-        send(Kind.ARM, 0, 0);
         send(Kind.PRESS, 4, 4);
-        send(Kind.SUBMIT, 0, 0);
+        send(Kind.RELEASE, 14, 4);
         capture.execute(DrawingCaptureInputData.deliveryFailed(submissions.get(0).id()));
         assertEquals(Result.DELIVERY_FAILED, results.last.result());
-        assertTrue(results.failure);
-
-        send(Kind.ARM, 0, 0);
         send(Kind.PRESS, 5, 5);
-        send(Kind.SUBMIT, 0, 0);
-        send(Kind.ARM, 0, 0);
+        send(Kind.RELEASE, 15, 5);
+        send(Kind.PRESS, 6, 6);
         capture.execute(DrawingCaptureInputData.deliveryFailed(submissions.get(1).id()));
-        assertEquals(Result.ARMED, results.last.result());
+        assertEquals(Result.PREVIEW, results.last.result());
         assertFalse(results.failure);
     }
 

@@ -3,21 +3,14 @@ package view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import interface_adapter.drawing.DrawingController;
-import interface_adapter.drawing.DrawingController.Event;
-import interface_adapter.drawing.DrawingController.Surface;
 import interface_adapter.drawing.DrawingImageHandoffAdapter;
-import interface_adapter.drawing.DrawingPresenter;
-import interface_adapter.drawing.DrawingViewModel;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import use_case.prepare_spell.CapturedDrawing.CleanImage;
-import use_case.prepare_spell.DrawingCaptureInteractor;
-import use_case.prepare_spell.DrawingSubmission;
+import use_case.prepare_spell.SourceRasterFixture;
 
 /** Checks the drawing behavior at this layer. */
 class CleanDrawingRasterizerTest {
@@ -58,26 +51,8 @@ class CleanDrawingRasterizerTest {
     }
 
     static CleanImage render(String name) {
-        final List<DrawingSubmission> entries = new ArrayList<>();
-        final DrawingController controller = new DrawingController(new DrawingCaptureInteractor(
-                new DrawingPresenter(new DrawingViewModel(), () -> 0),
-                drawing -> entries.add(drawing)));
-        // A HiDPI device scale deliberately does not alter the raster's logical dimensions.
-        final Surface surface = new Surface(WIDTH, HEIGHT, 2, 2, 15, 25, 1, 1);
-        long when = 1;
-        controller.dispatch(Event.ARM, surface, 0, 0, when++);
-        for (double[][] stroke : paths(name)) {
-            controller.dispatch(Event.PRESS, surface, stroke[0][0], stroke[0][1], when++);
-            for (int index = 1; index < stroke.length; index++) {
-                controller.dispatch(Event.DRAG, surface, stroke[index][0], stroke[index][1],
-                        when++);
-            }
-            final double[] end = stroke[stroke.length - 1];
-            controller.dispatch(Event.RELEASE, surface, end[0], end[1], when++);
-        }
-        controller.dispatch(Event.SUBMIT, surface, 0, 0, when);
         return new DrawingImageHandoffAdapter(new CleanDrawingRasterizer())
-                .prepare(entries.get(0)).cleanImage();
+                .prepare(SourceRasterFixture.drawing(WIDTH, HEIGHT, paths(name))).cleanImage();
     }
 
     private static int sample(CleanImage image, int column, int row) {

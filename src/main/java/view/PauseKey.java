@@ -8,8 +8,8 @@ import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
 /**
- * Makes plain Escape pause the run while the arena has keyboard focus. Escape with Shift held
- * does not match, so Escape while drawing (Left Shift held) only cancels the drawing.
+ * Pauses the focused arena on plain Escape. During a drag the drawing listener consumes
+ * Escape before Swing processes this key binding.
  */
 public final class PauseKey {
     private static final String PAUSE_ACTION = "pause";

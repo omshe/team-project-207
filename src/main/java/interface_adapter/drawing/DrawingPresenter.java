@@ -35,7 +35,6 @@ public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
         visibleId = output.submissionId();
         final long now = clock.getAsLong();
         switch (output.result()) {
-            case ARMED:
             case PREVIEW:
                 model.setState(new State(paths(output.strokes()), List.of(), "", 0, 0,
                         output.penDown()));
@@ -57,19 +56,16 @@ public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
         final String message;
         switch (output.result()) {
             case CANCELLED:
-                message = "Drawing cancelled. Release Left Shift.";
+                message = "Drawing cancelled.";
                 break;
             case INTERRUPTED:
-                message = "Drawing interrupted. Release Left Shift.";
-                break;
-            case INTERRUPTED_ON_RELEASE:
-                message = "Drawing interrupted. Try again.";
+                message = "Drawing interrupted.";
                 break;
             case INVALID:
-                message = "Drawing unavailable. Release Left Shift.";
+                message = "Drawing unavailable.";
                 break;
             case POINT_LIMIT:
-                message = "Drawing too long. Release Left Shift.";
+                message = "Drawing too long.";
                 break;
             case UNAVAILABLE:
                 message = "Drawing queue unavailable. Try again.";
