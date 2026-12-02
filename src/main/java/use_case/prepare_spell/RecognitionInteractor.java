@@ -5,8 +5,6 @@ import java.util.Set;
 
 /** Completes Prepare a Spell after capture on the drawing delivery worker. */
 public final class RecognitionInteractor implements CapturedDrawing.Consumer {
-    // Two clean pen widths in logical pixels distinguish a deliberate trace from mouse jitter.
-    private static final double MIN_TRACE = 6;
     private final Model model;
     private final Set<String> available;
     private final Output output;
@@ -58,7 +56,7 @@ public final class RecognitionInteractor implements CapturedDrawing.Consumer {
     @Override
     public void accept(CapturedDrawing capture) {
         final DrawingSubmission drawing = capture.submission();
-        if (!hasTrace(drawing)) {
+        if (!drawing.hasMinimumTrace()) {
             output.finish(drawing, Outcome.REDRAW, "");
             return;
         }
@@ -76,25 +74,5 @@ public final class RecognitionInteractor implements CapturedDrawing.Consumer {
         } else {
             output.finish(drawing, Outcome.UNAVAILABLE, prediction.get());
         }
-    }
-
-    private static boolean hasTrace(DrawingSubmission drawing) {
-        final DrawingSubmission.Bounds box = drawing.bounds();
-        if (Math.max(box.maxX() - box.minX(), box.maxY() - box.minY()) < MIN_TRACE) {
-            return false;
-        }
-        double length = 0;
-        for (DrawingSubmission.Stroke stroke : drawing.strokes()) {
-            DrawingSubmission.Point previous = stroke.points().get(0);
-            for (DrawingSubmission.Point point : stroke.points()) {
-                length += Math.hypot(point.horizontal() - previous.horizontal(),
-                        point.vertical() - previous.vertical());
-                if (length >= MIN_TRACE) {
-                    return true;
-                }
-                previous = point;
-            }
-        }
-        return false;
     }
 }

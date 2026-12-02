@@ -36,6 +36,14 @@ class RecognitionInteractorTest {
     }
 
     @Test
+    void acceptsExactlyTheMinimumSpanAndRejectsJustBelowIt() {
+        expect(capture(6), ignored -> Optional.of("fireball"), Outcome.CAST, "fireball");
+        expect(capture(5), ignored -> {
+            throw new AssertionError("Subminimum input reached model");
+        }, Outcome.REDRAW, "");
+    }
+
+    @Test
     void distantTapsHaveExtentButNoTracedLength() {
         final List<Stroke> dots = List.of(new Stroke(List.of(new Point(0, 0, 0))),
                 new Stroke(List.of(new Point(12, 12, 1))));
