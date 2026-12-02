@@ -31,6 +31,19 @@ public final class OnnxSpellRecognizer implements RecognitionInteractor.Model, A
     public OnnxSpellRecognizer() {
     }
 
+    /**
+     * Prepares preprocessing, the native session and inference before a player submits a drawing.
+     * The synthetic result is discarded; this never submits a cast or publishes feedback.
+     * Call on the same delivery worker that owns {@link #predict} and {@link #close}.
+     * Lazy initialization remains available when warm-up is skipped or fails.
+     *
+     * @throws IllegalStateException if recognition resources or native inference are unavailable
+     */
+    public void warmUp() {
+        final double[][][] paths = {{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0, 0}}};
+        decide(infer(VectorRaster.render(paths)), paths);
+    }
+
     @Override
     public Optional<String> predict(DrawingSubmission drawing) {
         final double[][][] paths = new double[drawing.strokes().size()][][];
