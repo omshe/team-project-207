@@ -65,11 +65,11 @@ participant OnnxSpellRecognizer as CNN
 participant RecognitionPresenter as Result
 participant CastSpellController as Casts
 
-Player -> Input: Hold Left Shift
-Input -> Controller: Arm
+Player -> Input: Primary press inside arena
+Input -> Controller: Start stroke
 Controller -> Capture: Execute
-loop One or more separate strokes
-  Player -> Input: Primary down, drag, up
+loop While dragging
+  Player -> Input: Move while pressed
   Input -> Controller: Logical samples and timestamps
   Controller -> Capture: Execute each event
   Capture -> Presenter: Coalesced immutable preview
@@ -79,10 +79,14 @@ end
 alt Capture interrupted or cancelled
   Input -> Controller: Interrupt or cancel
   Controller -> Capture: Execute
-  Capture -> Presenter: Clear and prompt rearm
-else Player releases Left Shift
-  Player -> Input: Release Left Shift
-  Input -> Controller: Submit with displayed viewport
+  Capture -> Presenter: Clear ink
+else Click or tiny drag ends
+  Input -> Controller: Release
+  Controller -> Capture: Execute
+  Capture -> Presenter: Clear quietly
+else Deliberate stroke ends
+  Player -> Input: Release primary button
+  Input -> Controller: Final sample and displayed viewport
   Controller -> Capture: Execute
   Capture -> FIFO: Offer frozen paths and world aim
   alt Admitted

@@ -1,21 +1,20 @@
 # Prepare a Spell — drawing capture
 
-The player holds Left Shift and uses the primary mouse button to trace one or more strokes on
-the arena. Each mouse release lifts the pen. Releasing Left Shift submits the whole gesture
-once and fixes the aim where the drawing was made. Gameplay continues while ink stays in
-surface coordinates.
+The player presses and drags the left mouse button inside the arena to draw a spell.
+Releasing the button submits one deliberate stroke and fixes the world aim using the last
+painted viewport. Gameplay continues while the ink stays in surface coordinates.
 
 ## Controls and outcomes
 
 | Step | Event | Capture and visible outcome |
 | --- | --- | --- |
-| 1 | Fresh Left Shift press | Arm an empty capture. Discard any prior fade or message. |
-| 2 | Fresh primary press, drag and release | Start a stroke, append samples and end the stroke. A release at a different coordinate adds its final sample. |
-| 2a | Primary press again while armed | Start a separate stroke. Repeated Shift presses, right Shift, other buttons and a drag without a captured press have no effect. |
-| 2b | Pointer leaves the surface | Interrupt while a stroke is open. Moving outside between strokes keeps the armed drawing intact. |
-| 2c | Escape, focus loss, deactivation, resize, display-scale change or surface removal | Clear live ink and drop the capture. The next observed Left Shift release rearms input. Focus return starts no capture. |
-| 3 | Release Left Shift with an open stroke | Close it at the last captured point and submit all strokes. Later drag and mouse-up events without a new stroke have no effect. |
-| 3a | Release Left Shift with no points | End capture quietly. A single in-bounds tap is a real one-point stroke. |
+| 1 | Primary press inside the arena | Start a fresh stroke at the pointer and clear prior feedback. |
+| 2 | Drag while the primary button is held | Append samples to the current stroke. Shift does not start, finish or modify it. |
+| 2a | Other button, repeated press, or drag without a fresh press | Ignore the event. |
+| 2b | Pointer leaves the surface | Discard the drag. Moving back inside or releasing cannot submit it. |
+| 2c | Escape, focus loss, deactivation, resize, scale change or surface removal | Cancel the drag. A fresh press can start again even if mouse-up happened in another window. Escape while drawing cancels only. A fresh idle Escape pauses. |
+| 3 | Primary release inside the arena | Include the final location if it changed and submit the completed stroke once. |
+| 3a | Click or drag spanning less than six logical pixels | Clear the ink quietly without allocating a submission ID, queuing a drawing or showing redraw feedback. |
 | 3b | Nonfinite coordinates or a point beyond the 50,000-point limit | Clear the whole gesture and report the failure. Raw paths are never truncated. |
 | 4 | Queue accepts the snapshot | Show “Drawing submitted” for about one second. Live ink becomes a frozen 300 ms fade. |
 | 4a | Queue is full or closed | Clear ink and show retry feedback. Requests are neither overwritten nor retried automatically. |
@@ -45,7 +44,7 @@ with Swing input time in milliseconds. Drawing keeps all delivered press and dra
 the release sample when it changes position. Display scale is metadata in device pixels per
 logical pixel. It does not multiply pointer coordinates or the clean image size.
 
-The interactor maintains the extrema of the original points across strokes. At Shift release
+The interactor maintains the extrema of the original points in the stroke. At mouse release
 it takes their bounding-box centre and applies the injected current viewport conversion
 independently on each axis: world = origin + logical coordinate × world units per logical
 pixel. The viewport origin comes from the last painted frame. The world aim stays fixed if
@@ -71,9 +70,10 @@ degenerate and tiny-gesture rejection, Java parity against the exported model's 
 tensor, logit and decision fixtures, and selection of the identified spell. A recognition
 rejection yields no cast.
 
-The pre-fit input policy requires at least 6 logical pixels in the longer dimension and
-6 pixels of traced length across strokes, excluding pen-up travel. This gameplay guard
-is independent of the frozen CNN thresholds.
+Capture applies the existing six-logical-pixel minimum span before queue admission. For a
+single continuous stroke, traced length is at least its longer axis span. Recognition retains
+the same pre-fit span and pen-down length checks for original vector inputs. The CNN thresholds
+and image formats are independent of this control change.
 
 The single drawing worker lazily loads one local CPU session using the bundled model and
 compact recognition-config.json containing the exported labels and frozen thresholds. It verifies resource SHA-256 digests and releases per-inference
@@ -94,8 +94,8 @@ Model attribution accompanies the resources under `recognition/ATTRIBUTION.txt`.
 ## Threads and walkthrough
 
 Input, capture policy, presentation and paint run on Swing's event thread. Capture appends
-individual input samples and previews coalesce on a 16 ms timer when ink has changed. Closed
-strokes are immutable and reused. The existing game loop continues independently.
+individual samples. Press publishes pen-down immediately, and subsequent previews coalesce
+on a 16 ms timer. A finished stroke is immutable. The existing game loop continues independently.
 
 On release the interactor freezes the paths and aim, tries a short admission operation and
 notifies the presenter. A single worker takes admitted entries in FIFO order, constructs
