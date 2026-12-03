@@ -140,10 +140,8 @@ class DrawingWarmUpTest {
 
         void submit(long time) throws Exception {
             SwingUtilities.invokeAndWait(() -> {
-                DrawingCaptureIntegrationTest.shift(panel, true, time);
-                DrawingCaptureIntegrationTest.mouse(panel, true, 20, 16, time + 1);
-                DrawingCaptureIntegrationTest.mouse(panel, false, 40, 16, time + 2);
-                DrawingCaptureIntegrationTest.shift(panel, false, time + 3);
+                DrawingCaptureIntegrationTest.mouse(panel, true, 20, 16, time);
+                DrawingCaptureIntegrationTest.mouse(panel, false, 40, 16, time + 1);
             });
         }
 
