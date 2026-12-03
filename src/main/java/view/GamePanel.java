@@ -26,6 +26,7 @@ public class GamePanel extends JPanel {
     private final PlayerHealthHud healthHud;
     private final HealEffectSprite healEffect;
     private DrawingLayer drawingLayer;
+    private SpellPathLayer spellPathLayer;
     private boolean followPlayer;
     private CameraViewport displayedViewport;
     private final PropertyChangeListener mapListener = event -> repaint();
@@ -70,6 +71,16 @@ public class GamePanel extends JPanel {
      */
     public void setDrawingLayer(DrawingLayer layer) {
         drawingLayer = layer;
+        repaint();
+    }
+
+    /**
+     * Installs the optional spell path playback using the existing world transform.
+     *
+     * @param layer path renderer, or null to remove it
+     */
+    public void setSpellPathLayer(SpellPathLayer layer) {
+        spellPathLayer = layer;
         repaint();
     }
 
@@ -132,6 +143,9 @@ public class GamePanel extends JPanel {
             playerSprite.draw(world, state);
             healEffect.draw(world, state, wave);
             spells = projectileLayer.paintWorld(world);
+            if (spellPathLayer != null) {
+                spellPathLayer.paintWorld(world);
+            }
         } finally {
             world.dispose();
         }

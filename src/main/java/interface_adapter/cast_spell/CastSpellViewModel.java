@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Stores flight snapshots, casting feedback, and unconsumed impact events.
- * The game-loop thread publishes; one rendering consumer drains impacts.
+ * Stores flight snapshots, casting feedback, and unconsumed impact and path events.
+ * The game-loop thread publishes; one rendering consumer per event family drains its queue.
  */
 public final class CastSpellViewModel {
     /** Property name used for snapshot notifications. */
@@ -15,6 +15,7 @@ public final class CastSpellViewModel {
 
     private final PropertyChangeSupport changeSupport = new PropertyChangeSupport(this);
     private final List<ProjectileImpactDisplayData> pendingImpacts = new ArrayList<>();
+    private final List<SpellPathDisplayData> pendingPaths = new ArrayList<>();
     private CastSpellState state = CastSpellState.empty();
 
     /** Returns the latest immutable snapshot without consuming any impacts. */
@@ -30,12 +31,25 @@ public final class CastSpellViewModel {
      * @throws NullPointerException if message is null
      */
     public void setStatusMessage(String message) {
+        presentCast(message, List.of());
+    }
+
+    /**
+     * Atomically appends new paths and publishes feedback without losing projectile state.
+     *
+     * @param message casting feedback
+     * @param paths new path events from this cast only
+     * @throws NullPointerException if a value or list element is null
+     */
+    public void presentCast(String message, List<SpellPathDisplayData> paths) {
+        List<SpellPathDisplayData> newPaths = List.copyOf(paths);
         CastSpellState before;
         CastSpellState after;
         synchronized (this) {
             before = state;
             after = new CastSpellState(
                     before.getAnimationTick(), message, before.getProjectiles());
+            pendingPaths.addAll(newPaths);
             state = after;
         }
         changeSupport.firePropertyChange(STATE_PROPERTY, before, after);
@@ -76,6 +90,18 @@ public final class CastSpellViewModel {
     public synchronized List<ProjectileImpactDisplayData> drainImpacts() {
         List<ProjectileImpactDisplayData> result = List.copyOf(pendingImpacts);
         pendingImpacts.clear();
+        return result;
+    }
+
+    /**
+     * Consumes pending paths once, independently of projectile impact events.
+     * Drain before reading state; retain returned events on the single rendering thread.
+     *
+     * @return an immutable list in cast order, empty after a previous drain
+     */
+    public synchronized List<SpellPathDisplayData> drainPaths() {
+        List<SpellPathDisplayData> result = List.copyOf(pendingPaths);
+        pendingPaths.clear();
         return result;
     }
 

@@ -7,6 +7,7 @@ import use_case.cast_spell.CastSpellOutputBoundary;
 import use_case.cast_spell.CastSpellOutputData;
 import use_case.cast_spell.ProjectileImpactOutputData;
 import use_case.cast_spell.ProjectileOutputData;
+import use_case.cast_spell.SpellPathOutputData;
 import use_case.cast_spell.UpdateProjectilesOutputBoundary;
 import use_case.cast_spell.UpdateProjectilesOutputData;
 
@@ -28,7 +29,15 @@ public final class CastSpellPresenter
     /** {@inheritDoc} */
     @Override
     public void prepareSuccessView(CastSpellOutputData outputData) {
-        viewModel.setStatusMessage("Cast " + outputData.getSpellName() + ".");
+        List<SpellPathDisplayData> paths = new ArrayList<>();
+        for (SpellPathOutputData path : outputData.getPaths()) {
+            List<SpellPathDisplayData.Point> points = new ArrayList<>();
+            for (SpellPathOutputData.Point point : path.getPoints()) {
+                points.add(new SpellPathDisplayData.Point(point.getX(), point.getY()));
+            }
+            paths.add(new SpellPathDisplayData(path.getSpellId(), points));
+        }
+        viewModel.presentCast("Cast " + outputData.getSpellName() + ".", paths);
     }
 
     /** {@inheritDoc} */
