@@ -46,6 +46,7 @@ final class DrawingFeature {
     private final DrawingImageHandoffAdapter image =
             new DrawingImageHandoffAdapter(new CleanDrawingRasterizer());
     private final DrawingPresenter presenter = new DrawingPresenter(model, () -> System.nanoTime());
+    private final Runnable initializeWorker;
     private final Runnable releaseWorker;
     private final DrawingController controller = new DrawingController(
             new DrawingCaptureInteractor(presenter, queue));
@@ -98,12 +99,13 @@ final class DrawingFeature {
     private volatile boolean closed;
 
     DrawingFeature(GamePanel panel, CapturedDrawing.Consumer consumer) {
-        this(panel, ignored -> consumer, () -> {});
+        this(panel, ignored -> consumer, () -> {}, () -> {});
     }
 
-    private DrawingFeature(GamePanel panel,
-            Function<DrawingPresenter, CapturedDrawing.Consumer> factory, Runnable releaseWorker) {
-        this.releaseWorker = releaseWorker;
+    DrawingFeature(GamePanel panel, Function<DrawingPresenter, CapturedDrawing.Consumer> factory,
+                   Runnable initializeWorker, Runnable releaseWorker) {
+        this.initializeWorker = Objects.requireNonNull(initializeWorker);
+        this.releaseWorker = Objects.requireNonNull(releaseWorker);
         this.panel = Objects.requireNonNull(panel);
         this.consumer = Objects.requireNonNull(factory.apply(presenter));
         input = new DrawingInput(controller, () -> displayedSurface(),
@@ -136,7 +138,7 @@ final class DrawingFeature {
         final DrawingFeature feature = new DrawingFeature(panel,
                 display -> new RecognitionInteractor(recognizer, spells,
                         new RecognitionPresenter(display, SwingUtilities::invokeLater, casts)),
-                recognizer::close);
+                recognizer::warmUp, recognizer::close);
         return Optional.of(feature);
     }
 
@@ -197,8 +199,21 @@ final class DrawingFeature {
                 transform.getScaleY(), viewport.getOriginX(), viewport.getOriginY(), 1, 1);
     }
 
+    /** Tries startup work on the owner thread; real submissions retain normal failure handling. */
+    private void warmUp() {
+        if (closed) {
+            return;
+        }
+        try {
+            initializeWorker.run();
+        } catch (RuntimeException unavailable) {
+            // Best effort: a real submission can retry lazy loading and report its own outcome.
+        }
+    }
+
     private void deliver() {
         try {
+            warmUp();
             DrawingSubmission next = queue.take();
             while (next != null) {
                 deliver(next);

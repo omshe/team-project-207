@@ -697,6 +697,10 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 - `view`: Swing input, toned-down wand ink, and the separate grayscale renderer.
 - `data_access` and `app`: bounded in-memory delivery, a single worker, mutually exclusive
   play/development input and a reusable native CPU session.
+- The delivery worker warms preprocessing and native inference during startup while the main
+  menu is open. Warm-up never queues a cast or publishes feedback. Early drawings wait in the
+  existing FIFO until preparation finishes; if preparation fails, real submissions retain lazy
+  initialization and normal failure feedback. Session cleanup runs on that same worker.
 - `RecognitionInteractor` handles accepted, rejected, unavailable and failed results.
   `RecognitionPresenter` delivers feedback or queues one cast at the original aim.
   `data_access/recognition` implements the frozen model, raster and rejection contracts.
