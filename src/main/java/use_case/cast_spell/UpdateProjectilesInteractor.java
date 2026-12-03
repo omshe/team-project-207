@@ -180,9 +180,8 @@ public final class UpdateProjectilesInteractor
         if (blastSize > 0) {
             Hitbox blast = new Hitbox(centerX - blastSize / 2, centerY - blastSize / 2,
                     blastSize, blastSize);
-            for (Enemy enemy : enemies) {
-                if (enemy != hitEnemy && !enemy.isDefeated() && !projectile.ignores(enemy)
-                        && enemy.getHitbox().overlaps(blast)) {
+            for (Enemy enemy : SplashTargetSelector.select(enemies, blast)) {
+                if (enemy != hitEnemy && !projectile.ignores(enemy)) {
                     targets.add(enemy);
                 }
             }
