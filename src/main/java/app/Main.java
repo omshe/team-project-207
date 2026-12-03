@@ -112,6 +112,10 @@ public class Main {
     private static final int MAX_ENEMIES_PER_WAVE = 10;
     // Starting each new wave heals the player 1, never above max health.
     private static final int HEAL_PER_WAVE = 1;
+    // Every wave after the first makes all mobs 3% faster than their base speed, up to 30% faster
+    // from wave 11, so kiting them in circles gets harder as the run goes on.
+    private static final double SPEED_GAIN_PER_WAVE = 0.03;
+    private static final double MAX_SPEED_GAIN = 0.30;
     // Every hitbox matches its art at exactly 2x scale, which keeps the pixel art crisp.
     // Slime: speed 1.8 px per tick (10% under half the player's 4), 1 health, and a touch deals
     // 1 damage at most once a second.
@@ -387,7 +391,7 @@ public class Main {
                                 SPAWN_BAND_DEPTH, SPAWN_MIN_PLAYER_DISTANCE, SPAWN_CANDIDATES)),
                 new MobWaveSettings(ENEMIES_PER_WAVE, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
                         ENEMY_SPACING, defeatTicks, EXTRA_ENEMIES_PER_WAVE, MAX_ENEMIES_PER_WAVE,
-                        HEAL_PER_WAVE),
+                        HEAL_PER_WAVE, SPEED_GAIN_PER_WAVE, MAX_SPEED_GAIN),
                 roster, new Knockback(KNOCKBACK_DISTANCE, KNOCKBACK_TICKS),
                 // Mobs route around walls and water one map tile at a time.
                 new FlowFieldChase(terrain.getTileSize(), terrain.getWidthInPixels(),

@@ -416,12 +416,14 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             return false;
         }
 
+        // Later waves are faster: every mob's base speed is scaled by the wave's multiplier.
+        double speedMultiplier = settings.getSpeedMultiplier(waveNumber);
         List<Enemy> enemies = new ArrayList<>();
         for (int index = 0; index < kinds.size(); index++) {
             EnemyKind kind = kinds.get(index);
             Hitbox spot = spawnSpots.get(index);
             enemies.add(new Enemy(kind.getTypeId(), spot.getX(), spot.getY(), kind.getWidth(),
-                    kind.getHeight(), kind.getSpeed(), kind.getMaxHealth()));
+                    kind.getHeight(), kind.getSpeed() * speedMultiplier, kind.getMaxHealth()));
         }
         wave.startNextWave(enemies);
         return true;
