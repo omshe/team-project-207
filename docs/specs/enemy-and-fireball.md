@@ -61,6 +61,14 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 > spawn 385 to 811 px away and 23 of 30 reach a still player within 60 s (previously about 1 in
 > 3). Mobs trapped behind room walls were left for grid pathfinding (see the pathfinding note).
 
+> **Update (2026-12-02, Aayaan): later waves are faster.** Playtesting showed the player
+> (4 px per tick, at least 2.2x any mob) could kite whole waves in circles. Every wave after the
+> first now multiplies each kind's base speed by `1 + min((n - 1) * 0.03, 0.30)`: +3% per wave,
+> capped at +30% from wave 11 (slime 2.34, archer 1.95, orc 1.56). `MobWaveSettings` holds the
+> gain and cap and the interactor applies them when it builds a wave. Ramping speed was chosen
+> over a flat speed change (5-10% barely closes a 2.2x gap and makes wave 1 harsher) and over
+> slowing the player (feels sluggish, and the player is another teammate's code).
+
 > **Update (2026-11-30, Aayaan): orc, skeleton archer and mixed waves.**
 >
 > - **Slimes** are 10% slower: 1.8 px per tick instead of 2.

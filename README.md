@@ -148,7 +148,7 @@ Main Success Scenario:
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
 7. When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
-8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. As a reward for clearing the wave, the player regains 1 health, never above their maximum, a green "+1 HP" briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
+8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 11), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health, never above their maximum, a green "+1 HP" briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
    - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
@@ -183,7 +183,8 @@ Extensions:
   1. The game stops: the player, the mobs and the wave stay where they are, no new wave appears and spells can no longer be cast.
   2. A temporary "You died" screen covers the game. (The real death screen, with a restart, is planned.)
 
-Current numbers: the player starts with 10 health and moves 4 px per tick.
+Current numbers: the player starts with 10 health and moves 4 px per tick. The speeds below are
+for wave 1; each later wave adds 3% of them, up to +30% from wave 11 (a slime then moves 2.34).
 
 | Mob | Health | Speed (px per tick) | Attack |
 | --- | --- | --- | --- |
@@ -194,8 +195,7 @@ Current numbers: the player starts with 10 health and moves 4 px per tick.
 Press F3 to outline every living mob's hitbox, to check that collisions match what is drawn.
 
 Planned:
-- Later waves get faster, and more kinds of mob appear (waves already grow by one mob each and
-  mix in tougher mobs).
+- More kinds of mob (waves already grow by one mob each, mix in tougher mobs and get faster).
 - The real death screen, from which the player can restart the game.
 
 ### Use Case 3
@@ -636,7 +636,8 @@ random spots just off-screen around you. Wave 2 brings a skeleton archer, which 
 distance and shoots dodgeable arrows (2 damage); wave 3 adds an armored orc, a slow 5-health
 brute whose telegraphed axe swing hits for 3 from one tile away (step back during the wind-up to
 dodge it). From wave 4 on, each mob is an archer 35% of the time and an orc 25% of the time,
-and those chances grow every wave up to 50% and 40%, so the game keeps getting harder.
+and those chances grow every wave up to 50% and 40%, so the game keeps getting harder. Every
+wave is also 3% faster than the one before, up to 30% faster than wave 1 from wave 11 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
 beside your health bar.
 Press F3 to show or hide the mobs' hitboxes.
@@ -887,7 +888,8 @@ Runs every tick right after the player moves, as its own use case.
   the wave) with its input/output boundaries and data,
   the `GenerateMobWavesDataAccessInterface` (player, wave, and whether an area is walkable),
   `MobWaveSettings` (first wave size, growth per wave, size, speed, spacing, defeat duration,
-  health regained per new wave; `Player.heal` caps it at the maximum),
+  health regained per new wave, with `Player.heal` capping it at the maximum, and the per-wave
+  speed gain and its cap, which the interactor applies to each kind's base speed at spawn),
   `MobCombatSettings` (single-kind health, contact damage, cooldown and knockback, used by the
   older constructors), and the mob kinds: `EnemyKind` (type ID, size, speed, health, behaviour),
   the `EnemyBehavior` interface (Strategy) with `ContactBehavior` (slime), `ReachSwingBehavior`
