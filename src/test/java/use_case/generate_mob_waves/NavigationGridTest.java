@@ -152,7 +152,30 @@ class NavigationGridTest {
     }
 
     @Test
-    void reAimingOnlyRedoesTheSearchWhenTheTargetChangesCell() {
+    void cellWhoseWayToTheTargetClipsWallCornerIsNoGoal() {
+        NavigationGrid grid = gridFor(
+                ".#.",
+                "..#",
+                "...");
+        // A small target near the corner shared by the two walls. The top-right cell is
+        // within half a cell of it, but walking straight at it clips the wall above the target.
+        grid.aimAt(new Hitbox(40, 40, 16, 16));
+        assertEquals(NavigationGrid.UNREACHED, grid.distanceAt(2, 0));
+        assertEquals(0, grid.distanceAt(1, 1));
+    }
+
+    @Test
+    void movingWithinOneCellUpdatesTheGoalCells() {
+        NavigationGrid grid = gridFor(".......");
+        grid.aimAt(mobAt(0, 0));
+        assertEquals(1, grid.distanceAt(2, 0));
+        // Still in cell 0, but now only 12 px from cell 2, so cell 2 becomes a goal.
+        grid.aimAt(new Hitbox(20, 0, CELL, CELL));
+        assertEquals(0, grid.distanceAt(2, 0));
+    }
+
+    @Test
+    void reAimingKeepsTheDistancesWhileTheGoalCellsStayTheSame() {
         NavigationGrid grid = gridFor(".......");
         grid.aimAt(mobAt(0, 0));
         int before = grid.distanceAt(6, 0);

@@ -29,9 +29,6 @@ import java.util.Map;
  * only ever be used with one map.
  */
 public final class FlowFieldChase implements ChaseStrategy {
-    /** Straight-line checks look at the mob's box this many times per cell travelled. */
-    private static final int CHECKS_PER_CELL = 4;
-
     private final double cellSize;
     private final int columns;
     private final int rows;
@@ -58,7 +55,7 @@ public final class FlowFieldChase implements ChaseStrategy {
     @Override
     public void chase(Enemy chaser, Hitbox target, MovementSpace space, StandableArea terrain) {
         Hitbox body = chaser.getHitbox();
-        if (hasOpenLine(body, target, terrain)) {
+        if (StraightApproach.isClear(body, target, terrain, cellSize)) {
             chaser.pursue(target, space);
             return;
         }
@@ -89,28 +86,6 @@ public final class FlowFieldChase implements ChaseStrategy {
         // Still stuck. A route step that would end inside the target is refused whole, so
         // close the last gap the way direct chasing does: it stops at first contact.
         chaser.pursue(target, space);
-    }
-
-    /**
-     * Returns whether the mob could slide its box straight toward the target's centre, on
-     * standable ground the whole way, until it touches the target. Positions are checked
-     * often enough that no wall tile can be skipped between two of them.
-     */
-    private boolean hasOpenLine(Hitbox body, Hitbox target, StandableArea terrain) {
-        double deltaX = target.getCenterX() - body.getCenterX();
-        double deltaY = target.getCenterY() - body.getCenterY();
-        double contact = Math.min(1, body.firstContactAlong(deltaX, deltaY, target));
-        double length = Math.hypot(deltaX, deltaY) * contact;
-        int checks = (int) Math.ceil(length * CHECKS_PER_CELL / cellSize);
-        for (int check = 1; check <= checks; check++) {
-            double fraction = contact * check / checks;
-            Hitbox along = new Hitbox(body.getX() + deltaX * fraction,
-                    body.getY() + deltaY * fraction, body.getWidth(), body.getHeight());
-            if (!terrain.isStandable(along)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private NavigationGrid gridFor(Hitbox body, StandableArea terrain) {

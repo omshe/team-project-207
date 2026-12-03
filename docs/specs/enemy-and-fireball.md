@@ -43,8 +43,10 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 > dungeon's rooms and corridors. Chasing is now a `ChaseStrategy`. The game uses
 > `FlowFieldChase`: with a clear line to the player a mob chases exactly as before; otherwise it
 > follows a `NavigationGrid`, a breadth-first distance map from the player over the tile cells
-> where a mob of its size fits (one search per mob size, redone only when the player changes
-> tile), stepping diagonally only past two open cells. A mob blocked by another mob aims one
+> where a mob of its size fits (one search per mob size), stepping diagonally only past two
+> open cells. The search starts from the cells within half a tile of the player from which a mob
+> can walk straight into contact, so a route never ends behind a wall corner (#43). It is redone
+> whenever the player's move changes that set of cells, even within one tile (#44). A mob blocked by another mob aims one
 > cell further along the route to step round it. We chose a flow field over A* because one
 > search serves every mob, however many there are. In a 10-seed probe of wave 6 (8 mobs) and a
 > still player, 71 of 80 mobs got within 3 tiles (melee) or shooting range (archers) in 30 s, up

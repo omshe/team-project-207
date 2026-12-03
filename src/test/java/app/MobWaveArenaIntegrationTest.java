@@ -298,26 +298,53 @@ class MobWaveArenaIntegrationTest {
         assertTrue(cases > 100, "only " + cases + " spawn spots checked");
     }
 
-    /** Chases a lone dungeon slime at a still player; returns whether it ever touches them. */
-    private static boolean dungeonSlimeReaches(double slimeX, double slimeY, double playerX,
-                                               double playerY, int maxTicks) throws Exception {
+    /** The dungeon's map-only standing rule: inside the world and on walkable ground. */
+    private static StandableArea dungeonTerrain() throws Exception {
         TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
                 .load("dungeon1.txt");
         InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt", dungeon);
         double worldWidth = dungeon.getWidthInPixels();
         double worldHeight = dungeon.getHeightInPixels();
-        StandableArea terrain = area -> area.isInsideWorld(worldWidth, worldHeight)
-                && session.isWalkable(area);
-        Hitbox target = new Hitbox(playerX, playerY, 48, 48);
+        return area -> area.isInsideWorld(worldWidth, worldHeight) && session.isWalkable(area);
+    }
+
+    private static FlowFieldChase dungeonChase() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load("dungeon1.txt");
+        return new FlowFieldChase(TILE_SIZE, dungeon.getWidthInPixels(),
+                dungeon.getHeightInPixels());
+    }
+
+    /**
+     * Chases a still player with a lone 56 x 34 dungeon slime, checking every tick that it stays
+     * on walkable ground and out of the player.
+     *
+     * @return the ticks it took to touch the player, or -1 if it never did
+     */
+    private static int dungeonSlimeTicksToReach(FlowFieldChase chase, StandableArea terrain,
+                                                double slimeX, double slimeY, Hitbox target,
+                                                int maxTicks) {
         Enemy slime = new Enemy(slimeX, slimeY, 56, 34, 1.8);
-        FlowFieldChase chase = new FlowFieldChase(TILE_SIZE, worldWidth, worldHeight);
         for (int tick = 0; tick < maxTicks; tick++) {
             if (slime.getHitbox().touches(target)) {
-                return true;
+                return tick;
             }
             chase.chase(slime, target, (current, next) -> terrain.isStandable(next), terrain);
+            assertTrue(terrain.isStandable(slime.getHitbox()), "off the ground at tick " + tick);
+            assertFalse(slime.getHitbox().overlaps(target), "inside the player at tick " + tick);
         }
-        return slime.getHitbox().touches(target);
+        if (slime.getHitbox().touches(target)) {
+            return maxTicks;
+        }
+        return -1;
+    }
+
+    /** Chases a lone dungeon slime at a still player; returns whether it ever touches them. */
+    private static boolean dungeonSlimeReaches(double slimeX, double slimeY, double playerX,
+                                               double playerY, int maxTicks) throws Exception {
+        Hitbox target = new Hitbox(playerX, playerY, 48, 48);
+        return dungeonSlimeTicksToReach(dungeonChase(), dungeonTerrain(), slimeX, slimeY,
+                target, maxTicks) >= 0;
     }
 
     @Test
@@ -332,6 +359,28 @@ class MobWaveArenaIntegrationTest {
         // Regression (Codex review, 2026-11-30): a whole route step would overlap the player,
         // so the slime stood 0.6 px away for ever instead of shortening the step.
         assertTrue(dungeonSlimeReaches(2199.4, 1088, 2256, 1044, 600));
+    }
+
+    @Test
+    void slimeDoesNotAimForTilesWhereWallCornersBlockThePlayer() throws Exception {
+        // Regression (#43): this tile is within half a tile of the player, but a wall corner
+        // blocks the last step, so the slime rocked between two spots for ever.
+        assertTrue(dungeonSlimeReaches(2560, 1536, 2496, 1569, 2000));
+    }
+
+    @Test
+    void reusedRoutesStayRightWhenThePlayerMovesWithinOneTile() throws Exception {
+        // Regression (#44): routes were only redone when the player changed tile, but which
+        // tiles count as next to the player can change within one tile.
+        StandableArea terrain = dungeonTerrain();
+        FlowFieldChase reused = dungeonChase();
+        reused.chase(new Enemy(2560, 1472, 56, 34, 1.8), new Hitbox(2512, 1569, 48, 48),
+                (current, next) -> terrain.isStandable(next), terrain);
+        Hitbox moved = new Hitbox(2496, 1599, 48, 48);
+        int fresh = dungeonSlimeTicksToReach(dungeonChase(), terrain, 2560, 1536, moved, 2000);
+        int afterReuse = dungeonSlimeTicksToReach(reused, terrain, 2560, 1536, moved, 2000);
+        assertTrue(fresh >= 0, "a fresh route never reached the player");
+        assertEquals(fresh, afterReuse);
     }
 
     /**

@@ -873,7 +873,8 @@ Runs every tick right after the player moves, as its own use case.
 - `use_case/generate_mob_waves`: the `ChaseStrategy` interface (Strategy: which way a chasing
   mob goes) with `FlowFieldChase` (used by the game: straight at the player when the line is
   clear, otherwise along a `NavigationGrid`, a breadth-first distance map from the player over
-  tile cells where a mob of that size fits, kept per mob size) and `DirectChase` (straight at
+  tile cells where a mob of that size fits, kept per mob size; `StraightApproach` is the shared
+  "can it walk straight into contact?" check) and `DirectChase` (straight at
   the player, used by the older constructors and tests), and `StandableArea` (the map-only
   "could a mob stand here?" rule the interactor gives it);
   `GenerateMobWavesInteractor` (removes defeated enemies once

@@ -10,9 +10,12 @@ import java.util.Arrays;
  * <p>The world is split into square cells. A cell is <em>open</em> when a mob whose top-left
  * corner sits on the cell's top-left corner would stand entirely on walkable ground. Which
  * cells are open is worked out once, because the map never changes. Distances are found by a
- * breadth-first search that spreads out from the target through open cells, one step per
- * neighbouring cell (up, down, left or right), so one search serves every mob of this size.
- * It is redone only when the target moves into another cell.
+ * breadth-first search that spreads out through open cells, one step per neighbouring cell
+ * (up, down, left or right), so one search serves every mob of this size.
+ *
+ * <p>The search starts from the <em>goal cells</em>: open cells within half a cell of the
+ * target from which a mob could walk straight into contact with it. The search is redone only
+ * when the target moves and that changes which cells are goal cells.
  *
  * <p>A mob follows the map by always heading for a neighbouring cell with a smaller distance.
  * It may also step diagonally, but only past two open cells, so it never clips a corner.
@@ -38,8 +41,10 @@ final class NavigationGrid {
     private final StandableArea terrain;
     private final boolean[] open;
     private final int[] distance;
-    private int targetColumn = Integer.MIN_VALUE;
-    private int targetRow = Integer.MIN_VALUE;
+    /** The target last aimed at, or {@code null} before the first aim. */
+    private Hitbox lastTarget;
+    /** The goal cells (as cell indices) the current distances lead to. */
+    private int[] goalCells;
 
     /**
      * Creates the grid for mobs of one size and works out which cells are open.
@@ -70,20 +75,23 @@ final class NavigationGrid {
     }
 
     /**
-     * Makes the distances lead to the target. The search is redone only when the target's
-     * top-left corner has moved into another cell since the last call.
+     * Makes the distances lead to the target. The goal cells are worked out again whenever the
+     * target has moved at all, because even a move within one cell can change them; the
+     * search is redone only when they did change.
      *
      * @param target the hitbox to reach
      */
     void aimAt(Hitbox target) {
-        int column = cellIndex(target.getX());
-        int row = cellIndex(target.getY());
-        if (column == targetColumn && row == targetRow) {
+        if (lastTarget != null && sameBox(lastTarget, target)) {
             return;
         }
-        targetColumn = column;
-        targetRow = row;
-        spreadFrom(target);
+        lastTarget = target;
+        int[] goals = goalCellsFor(target);
+        if (Arrays.equals(goals, goalCells)) {
+            return;
+        }
+        goalCells = goals;
+        spreadFrom(goals);
     }
 
     /**
@@ -91,8 +99,9 @@ final class NavigationGrid {
      *
      * @param column the cell's column
      * @param row    the cell's row
-     * @return 0 next to the target (within half a cell of it), or {@link #UNREACHED} if the
-     *     cell is closed, outside the grid, or has no open route to the target
+     * @return 0 on a goal cell (within half a cell of the target, with a straight way into
+     *     contact), or {@link #UNREACHED} if the cell is closed, outside the grid, or has no
+     *     open route to the target
      */
     int distanceAt(int column, int row) {
         if (!isInside(column, row)) {
@@ -146,31 +155,48 @@ final class NavigationGrid {
         return steepestNeighbour(cell[0], cell[1]);
     }
 
-    /** Breadth-first search from every open cell next to the target. */
-    private void spreadFrom(Hitbox target) {
-        Arrays.fill(distance, UNREACHED);
-        int[] queue = new int[columns * rows];
-        int head = 0;
-        int tail = 0;
-
-        // Start cells: open cells where the mob would be within half a cell of the target.
-        // Keeping this under a whole cell matters: a cell on the far side of a one-tile wall is
-        // a whole cell away, so it never counts as next to the target. Only cells near the
-        // target can qualify, so only those are checked.
-        double startReach = cellSize / 2;
+    /**
+     * Returns the indices, in ascending order, of the open cells where a mob would be within
+     * half a cell of the target and could walk straight into contact with it.
+     */
+    private int[] goalCellsFor(Hitbox target) {
+        // Keeping the reach under a whole cell means a cell on the far side of a one-tile wall
+        // never qualifies. Being close is not enough, though: a wall corner can still stand
+        // between the cell and the target, so the straight walk into contact must be clear too.
+        // Only cells near the target can qualify, so only those are checked.
+        double goalReach = cellSize / 2;
         int firstColumn = Math.max(0, cellIndex(target.getX() - mobWidth - cellSize));
         int lastColumn = Math.min(columns - 1, cellIndex(target.getRight() + cellSize));
         int firstRow = Math.max(0, cellIndex(target.getY() - mobHeight - cellSize));
         int lastRow = Math.min(rows - 1, cellIndex(target.getBottom() + cellSize));
+        int checkedColumns = Math.max(0, lastColumn - firstColumn + 1);
+        int checkedRows = Math.max(0, lastRow - firstRow + 1);
+        int[] found = new int[checkedColumns * checkedRows];
+        int count = 0;
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
                 int index = indexOf(column, row);
-                if (open[index] && boxAt(column, row).separationFrom(target) <= startReach) {
-                    distance[index] = 0;
-                    queue[tail] = index;
-                    tail = tail + 1;
+                Hitbox box = boxAt(column, row);
+                if (open[index] && box.separationFrom(target) <= goalReach
+                        && StraightApproach.isClear(box, target, terrain, cellSize)) {
+                    found[count] = index;
+                    count = count + 1;
                 }
             }
+        }
+        return Arrays.copyOf(found, count);
+    }
+
+    /** Breadth-first search outward from the goal cells. */
+    private void spreadFrom(int[] goals) {
+        Arrays.fill(distance, UNREACHED);
+        int[] queue = new int[columns * rows];
+        int head = 0;
+        int tail = 0;
+        for (int goal : goals) {
+            distance[goal] = 0;
+            queue[tail] = goal;
+            tail = tail + 1;
         }
 
         while (head < tail) {
@@ -279,6 +305,12 @@ final class NavigationGrid {
             bestDistance = nextDistance;
         }
         return best;
+    }
+
+    private static boolean sameBox(Hitbox first, Hitbox second) {
+        return first.getX() == second.getX() && first.getY() == second.getY()
+                && first.getWidth() == second.getWidth()
+                && first.getHeight() == second.getHeight();
     }
 
     private boolean isOpen(int column, int row) {
