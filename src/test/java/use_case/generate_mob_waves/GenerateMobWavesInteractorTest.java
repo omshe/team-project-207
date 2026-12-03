@@ -503,6 +503,20 @@ class GenerateMobWavesInteractorTest {
         return Math.sqrt(deltaX * deltaX + deltaY * deltaY);
     }
 
+    @Test
+    void hurtEnemyCountsTicksSinceItsHurtAndReportsThem() {
+        Enemy tough = new Enemy("slime", 100, 100, 56, 34, 0, 3);
+        wave.startNextWave(List.of(tough));
+        tough.takeDamage(1);
+
+        tick(0, 0);
+        tick(0, 0);
+
+        EnemyOutputData reported = presenter.lastOutput.getEnemies().get(0);
+        assertTrue(reported.hasBeenHurt());
+        assertEquals(2, reported.getTicksSinceHurt());
+    }
+
     // ----- No stacking: living enemies keep their spacing -----
 
     /** Smallest separation between any two living enemies right now. */

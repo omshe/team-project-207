@@ -44,6 +44,10 @@ As a player, I want to be able have a character that can move, interact and get 
 ### User Story 2
 As a player, I want to be able to fight mobs (monsters) as well as traverse and explore the world so that they can progress in our game
 
+#### Hit feedback — Aayaan Singal
+As a player, I want to see a mob flinch when my spell hurts it, so that I can tell my hits
+landed.
+
 ### User Story 3
 As a player, I want to be able use spells by drawing them so that I can fight enemies conveniently
 
@@ -138,7 +142,7 @@ Preconditions:
 
 Trigger: The player makes their first movement in the game. (Every later wave is triggered by the previous wave being defeated.)
 
-Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
+Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them, flinching when they survive the hit; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
 1. The player presses a movement key for the first time.
@@ -147,7 +151,8 @@ Main Success Scenario:
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
-7. When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
+7. When a spell hurts a mob without defeating it, the mob flinches: it plays its short hurt animation, which flashes red, while it carries on moving (a mob in the middle of an attack keeps showing that attack instead). Its health bar appears above it.
+   When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
 8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 11), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health, never above their maximum, a green "+1 HP" briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
@@ -640,6 +645,7 @@ and those chances grow every wave up to 50% and 40%, so the game keeps getting h
 wave is also 3% faster than the one before, up to 30% faster than wave 1 from wave 11 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
 beside your health bar.
+A mob that survives a spell flinches with a red flash, so you can see the hit landed.
 Press F3 to show or hide the mobs' hitboxes.
 
 ### Tests, coverage and style
@@ -869,7 +875,7 @@ Runs every tick right after the player moves, as its own use case.
 
 - `entity`: `Enemy` (chases a target, stops at first contact, follows an obstacle's edge
   when the straight step is blocked, `moveToward` for stepping along a planned route, has health and an attack cooldown, is defeated at 0
-  health), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
+  health; it also counts ticks since it was last hurt), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
   few ticks while it cannot steer), `MovementSpace` (the interface `Enemy` asks "may I step here?"; the use case
   implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`),
   `Hitbox` (rectangle geometry: touching, overlapping and separation).
@@ -908,11 +914,12 @@ Runs every tick right after the player moves, as its own use case.
 - `data_access`: `InMemoryEnemyWaveDataAccessObject` holds the shared player and the wave, and
   checks walkability against the loaded `TileMap` (every tile under the area must be walkable).
 - `interface_adapter/enemy_wave`: `EnemyWaveController` (keys -> direction),
-  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`), `EnemyWaveViewModel`.
+  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`, with each mob's hurt
+  values), `EnemyWaveViewModel`.
 - `view`: `EnemyWaveLayer` (draws mobs by type ID, their arrows, health bars, the wave heading
   and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
-  outlines), `EnemySprite` (chooses idle, walk, attack or death frames, fits the art to the
-  hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
+  outlines), `EnemySprite` (chooses death, attack, hurt (a one-time, red-flashing flinch
+  after surviving a hit), walk or idle frames, fits the art to the hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
   flight), `HealEffectSprite` (plays the priest heal effect on the wizard for 0.6 s after a
   wave-clear heal, timed from the wave state's ticks since the heal), `SpriteSheet` (loads a
   classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).

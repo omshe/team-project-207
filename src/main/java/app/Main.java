@@ -489,7 +489,8 @@ public class Main {
     /**
      * Loads the artwork for each kind of mob, by type ID.
      *
-     * @return the sprites for the slime, the armored orc and the skeleton archer
+     * @return the sprites for the slime, the armored orc and the skeleton archer; every one
+     *     flinches with its hurt animation when hurt
      * @throws IllegalStateException if a sheet is missing or has an unexpected layout
      */
     static Map<String, EnemySprite> createMobSprites() {
@@ -498,9 +499,10 @@ public class Main {
         return Map.of(
                 SLIME, new SlimeSprite(),
                 ORC, new EnemySprite(orc + "idle.png", orc + "walk.png", orc + "attack.png",
-                        orc + "death.png", ORC_TICKS_PER_FRAME),
+                        orc + "hurt.png", orc + "death.png", ORC_TICKS_PER_FRAME),
                 ARCHER, new EnemySprite(archer + "idle.png", archer + "walk.png",
-                        archer + "attack.png", archer + "death.png", ARCHER_TICKS_PER_FRAME));
+                        archer + "attack.png", archer + "hurt.png", archer + "death.png",
+                        ARCHER_TICKS_PER_FRAME));
     }
 
     /**

@@ -57,7 +57,9 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
                     enemy.getMaxHealth(),
                     enemy.getTypeId(),
                     enemy.isAttacking(),
-                    enemy.getTicksIntoAttack()));
+                    enemy.getTicksIntoAttack(),
+                    new EnemyDisplayData.Status(enemy.hasBeenHurt(),
+                            enemy.getTicksSinceHurt())));
         }
 
         List<EnemyProjectileDisplayData> projectiles = new ArrayList<>();

@@ -47,6 +47,21 @@ class EnemyWavePresenterTest {
     }
 
     @Test
+    void hurtValuesReachTheDisplayData() {
+        presenter.prepareSuccessView(output(1,
+                new EnemyOutputData(10, 20, 50, 42, false, false, false, 0, 3, 5,
+                        "armored_orc", false, 0, new EnemyOutputData.Status(true, 7))));
+
+        EnemyDisplayData enemy = viewModel.getState().getEnemies().get(0);
+        assertTrue(enemy.hasBeenHurt());
+        assertEquals(7, enemy.getTicksSinceHurt());
+        EnemyDisplayData unhurt = new EnemyDisplayData(0, 0, 1, 1, false, false, false, 0, 1, 1,
+                "slime", false, 0);
+        assertFalse(unhurt.hasBeenHurt());
+        assertEquals(0, unhurt.getTicksSinceHurt());
+    }
+
+    @Test
     void turnsMissilesIntoCentresAndFlightAngles() {
         presenter.prepareSuccessView(new GenerateMobWavesOutputData(1, List.of(), List.of(
                 new EnemyProjectileOutputData(100, 200, 10, 10, 0, 5)), 0));

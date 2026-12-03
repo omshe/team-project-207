@@ -21,7 +21,9 @@ import java.util.Map;
  * <p>Otherwise, each tick it does these things, in order:
  * <ol>
  *   <li><b>Clear finished defeats.</b> Each defeated enemy counts one more tick; once it has
- *       been shown for the configured defeat duration, it is removed from the wave.</li>
+ *       been shown for the configured defeat duration, it is removed from the wave. Each living
+ *       enemy that has been hurt counts one more tick since its latest hurt, so the view can
+ *       show it flinch.</li>
  *   <li><b>Start a wave if one is due.</b> The first wave is due on the first tick where the
  *       player asks to move (a non-zero direction). After that, a new wave is due only once
  *       the current wave has been cleared. Each wave's size comes from
@@ -182,7 +184,7 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     public void execute(GenerateMobWavesInputData inputData) {
         EnemyWave wave = dataAccess.getEnemyWave();
         Player player = dataAccess.getPlayer();
-        Hitbox playerHitbox = hitboxOf(player);
+        final Hitbox playerHitbox = hitboxOf(player);
 
         // A defeated player ends the game: freeze the wave and only show where it stands.
         if (!player.isAlive()) {
@@ -190,8 +192,10 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             return;
         }
 
-        // Step 1: remove defeated enemies that have finished fading out.
+        // Step 1: remove defeated enemies that have finished fading out, and count the time
+        // since each living enemy was last hurt.
         clearFinishedDefeats(wave);
+        advanceHurtTimers(wave);
 
         // Step 2: start a wave if one is due. Clearing a wave earns the player some health back.
         int healed = 0;
@@ -330,6 +334,13 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             if (enemy.getTicksSinceDefeat() >= settings.getDefeatDurationTicks()) {
                 wave.removeEnemy(enemy);
             }
+        }
+    }
+
+    /** Counts one more tick since its latest hurt for every living enemy that has been hurt. */
+    private static void advanceHurtTimers(EnemyWave wave) {
+        for (Enemy enemy : wave.getActiveEnemies()) {
+            enemy.advanceHurtTimer();
         }
     }
 
@@ -504,11 +515,13 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     private static GenerateMobWavesOutputData buildOutputData(EnemyWave wave, int healed) {
         List<EnemyOutputData> enemyData = new ArrayList<>();
         for (Enemy enemy : wave.getRemainingEnemies()) {
+            EnemyOutputData.Status status = new EnemyOutputData.Status(enemy.hasBeenHurt(),
+                    enemy.getTicksSinceHurt());
             enemyData.add(new EnemyOutputData(enemy.getX(), enemy.getY(), enemy.getWidth(),
                     enemy.getHeight(), enemy.isMoving(), enemy.isFacingLeft(),
                     enemy.isDefeated(), enemy.getTicksSinceDefeat(), enemy.getHealth(),
                     enemy.getMaxHealth(), enemy.getTypeId(), enemy.isAttacking(),
-                    enemy.getTicksIntoAttack()));
+                    enemy.getTicksIntoAttack(), status));
         }
         List<EnemyProjectileOutputData> missiles = new ArrayList<>();
         for (EnemyProjectile missile : wave.getEnemyProjectiles()) {

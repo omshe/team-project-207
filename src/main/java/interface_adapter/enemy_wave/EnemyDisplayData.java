@@ -2,8 +2,8 @@ package interface_adapter.enemy_wave;
 
 /**
  * Immutable, display-ready values for drawing one enemy: a whole-pixel hitbox plus generic
- * movement, facing, defeat and health values. The view decides which sprite, animation and
- * health bar these mean.
+ * movement, facing, defeat, health and hurt values. The view decides which sprite, animation
+ * and health bar these mean.
  */
 public class EnemyDisplayData {
     private final int left;
@@ -19,9 +19,10 @@ public class EnemyDisplayData {
     private final String typeId;
     private final boolean attacking;
     private final int ticksIntoAttack;
+    private final Status status;
 
     /**
-     * Creates the display values.
+     * Creates the display values of an enemy that has never been hurt.
      *
      * @param left left edge of the hitbox, in screen pixels
      * @param top top edge of the hitbox, in screen pixels
@@ -41,6 +42,33 @@ public class EnemyDisplayData {
                             boolean facingLeft, boolean defeated, int ticksSinceDefeat,
                             int health, int maxHealth, String typeId, boolean attacking,
                             int ticksIntoAttack) {
+        this(left, top, width, height, moving, facingLeft, defeated, ticksSinceDefeat, health,
+                maxHealth, typeId, attacking, ticksIntoAttack, Status.calm());
+    }
+
+    /**
+     * Creates the display values.
+     *
+     * @param left left edge of the hitbox, in screen pixels
+     * @param top top edge of the hitbox, in screen pixels
+     * @param width hitbox width, in pixels
+     * @param height hitbox height, in pixels
+     * @param moving whether the enemy moved this tick
+     * @param facingLeft whether the enemy faces left
+     * @param defeated whether the enemy is defeated and should be drawn fading out
+     * @param ticksSinceDefeat ticks since the defeat, or 0 if not defeated
+     * @param health current health, between 0 and {@code maxHealth}
+     * @param maxHealth starting health, at least 1
+     * @param typeId which kind of mob it is, such as {@code "slime"}
+     * @param attacking whether it is in the middle of a timed attack
+     * @param ticksIntoAttack ticks since that attack started, or 0
+     * @param status when it was last hurt
+     */
+    public EnemyDisplayData(int left, int top, int width, int height, boolean moving,
+                            boolean facingLeft, boolean defeated, int ticksSinceDefeat,
+                            int health, int maxHealth, String typeId, boolean attacking,
+                            int ticksIntoAttack, Status status) {
+        this.status = status;
         this.left = left;
         this.top = top;
         this.width = width;
@@ -171,5 +199,49 @@ public class EnemyDisplayData {
      */
     public int getTicksIntoAttack() {
         return ticksIntoAttack;
+    }
+
+    /**
+     * Returns whether the enemy has ever been hurt without being defeated.
+     *
+     * @return {@code true} once it has been hurt
+     */
+    public boolean hasBeenHurt() {
+        return status.hurt;
+    }
+
+    /**
+     * Returns how long ago the enemy was last hurt, so the view can play its flinch once.
+     *
+     * @return ticks since that hurt; 0 if it has never been hurt
+     */
+    public int getTicksSinceHurt() {
+        return status.ticksSinceHurt;
+    }
+
+    /** The values that change how the enemy is animated: when it was last hurt. */
+    public static final class Status {
+        private final boolean hurt;
+        private final int ticksSinceHurt;
+
+        /**
+         * Creates the values.
+         *
+         * @param hurt           whether it has ever been hurt without being defeated
+         * @param ticksSinceHurt ticks since it was last hurt; 0 if never
+         */
+        public Status(boolean hurt, int ticksSinceHurt) {
+            this.hurt = hurt;
+            this.ticksSinceHurt = ticksSinceHurt;
+        }
+
+        /**
+         * Returns the values of an enemy that has never been hurt.
+         *
+         * @return those values
+         */
+        public static Status calm() {
+            return new Status(false, 0);
+        }
     }
 }
