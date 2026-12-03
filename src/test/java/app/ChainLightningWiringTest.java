@@ -44,7 +44,7 @@ class ChainLightningWiringTest {
         CastSpellConfiguration casting = Main.createCastConfiguration(
                 new Player(20, 20, 10, 4), new EnemyWave(), terrain(),
                 new CastSpellViewModel(), projectiles);
-        assertEquals(Set.of("fireball", "crystal_burst", "chain_lightning"),
+        assertEquals(Set.of("fireball", "crystal_burst", "chain_lightning", "starburst"),
                 casting.getAvailableSpellIds());
         assertEquals(Set.of("fireball", "crystal_burst"),
                 projectiles.getCastDefinitions().keySet());

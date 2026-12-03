@@ -10,6 +10,8 @@ import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Hitbox;
+import entity.MeteorShowerSettings;
+import entity.MeteorShowerSpell;
 import entity.Player;
 import entity.ProjectileDefinition;
 import entity.ShardFan;
@@ -40,12 +42,14 @@ import java.util.Map;
 import java.util.Random;
 import java.util.function.BiConsumer;
 import javax.swing.SwingUtilities;
+import use_case.cast_spell.CastMeteorShowerInteractor;
 import use_case.cast_spell.CastSpellInputBoundary;
 import use_case.cast_spell.CastSpellInteractor;
 import use_case.cast_spell.ChainLightningCastInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
 import use_case.cast_spell.TerminalImpactBehavior;
+import use_case.cast_spell.UpdateMeteorShowersInteractor;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.ArrowShot;
 import use_case.generate_mob_waves.ContactBehavior;
@@ -85,6 +89,8 @@ import view.HitboxOverlayKey;
 import view.KeyboardInput;
 import view.MainMenuPanel;
 import view.MapLayer;
+import view.MeteorShowerLayer;
+import view.MeteorShowerSprite;
 import view.MouseCastInput;
 import view.PauseKey;
 import view.PausePanel;
@@ -208,6 +214,11 @@ public class Main {
     private static final List<Double> SHARD_FAN_DEGREES = List.of(-25.0, 0.0, 25.0);
     // Spell damage. A fireball also hurts every slime in a 3 x 3 tile square around its impact;
     // the crystal core hits hard, and each of its shards hits like a fireball without the blast.
+    private static final int METEOR_DAMAGE = 1;
+    private static final double METEOR_RADIUS = 240;
+    // Independent initial copy of the current Fireball footprint; combat owns later tuning.
+    private static final double METEOR_SPLASH_SIZE = 3 * TILE_SIZE;
+    private static final int METEOR_DURATION_TICKS = 360;
     private static final int FIREBALL_DAMAGE = 1;
     private static final double FIREBALL_BLAST_SIZE = 3 * TILE_SIZE;
     private static final int CRYSTAL_CORE_DAMAGE = 3;
@@ -272,10 +283,12 @@ public class Main {
         FireballSpell fireball = new FireballSpell();
         CrystalBurstSpell crystal = new CrystalBurstSpell();
         ProjectileConfiguration projectiles;
+        MeteorShowerSprite meteorSprite;
         try {
             projectiles = createProjectileConfiguration(fireball, crystal);
+            meteorSprite = new MeteorShowerSprite();
         } catch (IllegalArgumentException | IllegalStateException error) {
-            GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
+            GameWindow.showStartupError("Unable to configure spell visuals: " + error.getMessage());
             return;
         }
         final CastSpellConfiguration casting = createCastConfiguration(
@@ -284,7 +297,7 @@ public class Main {
         ChainLightningSpell lightning = new ChainLightningSpell();
 
         // Frameworks: Swing window, input, loop
-        KeyboardInput keyboard = new KeyboardInput();
+        final KeyboardInput keyboard = new KeyboardInput();
         EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, mobSprites,
                 new EnemyHealthBar(), new ArrowSprite());
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
@@ -294,6 +307,7 @@ public class Main {
                 SCREEN_HEIGHT);
         panel.setSpellPathLayer(new SpellPathLayer(castSpellViewModel,
                 Map.of(lightning.getId(), new GoldSnapRenderer())));
+        panel.setMeteorShowerLayer(new MeteorShowerLayer(castSpellViewModel, meteorSprite));
         if (terrain.getWidthInPixels() > SCREEN_WIDTH
                 || terrain.getHeightInPixels() > SCREEN_HEIGHT) {
             panel.followPlayer();
@@ -440,9 +454,17 @@ public class Main {
         handlers.put(lightning.getId(), new ChainLightningCastInteractor(data, presenter, lightning,
                 new ChainLightningSettings(LIGHTNING_MAX_TARGETS, LIGHTNING_INITIAL_REACH,
                         LIGHTNING_AIM_TOLERANCE, LIGHTNING_JUMP_RANGE, LIGHTNING_DAMAGE)));
+        MeteorShowerSpell meteor = new MeteorShowerSpell();
+        MeteorShowerSettings meteorSettings = new MeteorShowerSettings(METEOR_RADIUS,
+                METEOR_SPLASH_SIZE, METEOR_DAMAGE, METEOR_DURATION_TICKS,
+                MeteorShowerSettings.referenceLandings());
+        handlers.put(meteor.getId(), new CastMeteorShowerInteractor(data, presenter, meteor,
+                meteorSettings));
         return new CastSpellConfiguration(handlers, presenter,
                 new UpdateProjectilesInteractor(data, presenter, terrain.getWidthInPixels(),
-                        terrain.getHeightInPixels(), projectiles.getImpactBehaviors()));
+                        terrain.getHeightInPixels(), projectiles.getImpactBehaviors()),
+                new UpdateMeteorShowersInteractor(data, data, presenter,
+                        terrain.getWidthInPixels(), terrain.getHeightInPixels()));
     }
 
     /** Adds temporary shortcuts only when the caller selected development casting mode. */
