@@ -74,7 +74,7 @@ public final class ReachSwingBehavior implements EnemyBehavior {
             enemy.startAttackCooldown(cooldownTicks);
             return;
         }
-        enemy.pursue(player, context.getMovementSpace());
+        context.chasePlayer(enemy);
     }
 
     private boolean isWithinReach(Hitbox attacker, Hitbox player) {

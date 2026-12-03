@@ -35,7 +35,6 @@ class RecognitionPresenterTest {
         recognition.finish(first, Outcome.CAST, "fireball");
         final DrawingSubmission second = submit();
         recognition.finish(second, Outcome.FAILED, "");
-        input.dispatch(Event.ARM, surface, 0, 0, ++time);
         input.dispatch(Event.PRESS, surface, 5, 5, ++time);
         input.dispatch(Event.REFRESH, surface, 0, 0, ++time);
         drain();
@@ -63,10 +62,8 @@ class RecognitionPresenterTest {
     }
 
     private DrawingSubmission submit() {
-        input.dispatch(Event.ARM, surface, 0, 0, ++time);
         input.dispatch(Event.PRESS, surface, 20, 20, ++time);
         input.dispatch(Event.RELEASE, surface, 40, 40, ++time);
-        input.dispatch(Event.SUBMIT, surface, 0, 0, ++time);
         return submissions.get(submissions.size() - 1);
     }
 

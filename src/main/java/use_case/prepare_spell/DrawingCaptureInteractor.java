@@ -20,10 +20,9 @@ public final class DrawingCaptureInteractor implements DrawingCaptureInputBounda
     private final DrawingSubmissionDataAccessInterface submissions;
     private final long sessionId = SESSION_IDS.incrementAndGet();
     private Active capture;
-    private boolean awaitingRelease;
     private long nextId;
     private long visibleSubmission;
-    private long lastKeyWhen = Long.MIN_VALUE;
+    private long lastInputWhen = Long.MIN_VALUE;
 
     /**
      * Connects capture to presentation and nonblocking delivery.
@@ -41,21 +40,14 @@ public final class DrawingCaptureInteractor implements DrawingCaptureInputBounda
     @Override
     public void execute(DrawingCaptureInputData input) {
         switch (input.kind) {
-            case ARM:
-                arm(input);
-                break;
-            case SUBMIT:
-                submit(input);
-                break;
             case PRESS:
             case DRAG:
             case RELEASE:
             case LEAVE:
-                pointer(input);
-                break;
             case CANCEL:
-                if (capture != null && input.timeMillis >= capture.lastPointerWhen) {
-                    cancel(Result.CANCELLED);
+                if (input.timeMillis >= lastInputWhen) {
+                    lastInputWhen = input.timeMillis;
+                    pointerEvent(input);
                 }
                 break;
             case INTERRUPT:
@@ -78,51 +70,89 @@ public final class DrawingCaptureInteractor implements DrawingCaptureInputBounda
         }
     }
 
-    private void arm(DrawingCaptureInputData input) {
-        if (capture != null || awaitingRelease || input.timeMillis < lastKeyWhen) {
+    private void pointerEvent(DrawingCaptureInputData input) {
+        if (input.kind == DrawingCaptureInputData.Kind.PRESS) {
+            start(input);
+        } else if (input.kind == DrawingCaptureInputData.Kind.CANCEL) {
+            cancel(Result.CANCELLED);
+        } else if (input.kind == DrawingCaptureInputData.Kind.LEAVE) {
+            cancel(Result.INTERRUPTED);
+        } else if (validateSurface(input.viewport)) {
+            appendOrFinish(input);
+        }
+    }
+
+    private void start(DrawingCaptureInputData input) {
+        if (capture != null) {
             return;
         }
-        lastKeyWhen = input.timeMillis;
-        visibleSubmission = NO_SUBMISSION;
-        if (input.viewport == null || !input.viewport.isUsable()) {
-            awaitingRelease = true;
+        if (input.viewport == null || !input.viewport.isUsable() || !finitePosition(input)) {
             fail(Result.INVALID);
             return;
         }
-        capture = new Active(input.viewport, input.timeMillis);
-        show(Result.ARMED, List.of());
+        if (inside(input)) {
+            visibleSubmission = NO_SUBMISSION;
+            capture = new Active(input.viewport);
+            capture.add(input);
+            show(Result.PREVIEW, capture.preview());
+            capture.dirty = false;
+        }
     }
 
-    private void submit(DrawingCaptureInputData input) {
-        if (input.timeMillis < lastKeyWhen) {
-            return;
-        }
-        lastKeyWhen = input.timeMillis;
-        if (awaitingRelease) {
-            awaitingRelease = false;
-            show(Result.REARMED, List.of());
-            return;
-        }
+    private static boolean finitePosition(DrawingCaptureInputData input) {
+        return Double.isFinite(input.horizontal) && Double.isFinite(input.vertical);
+    }
+
+    private static boolean inside(DrawingCaptureInputData input) {
+        return input.horizontal >= 0 && input.vertical >= 0
+                && input.horizontal < input.viewport.width()
+                && input.vertical < input.viewport.height();
+    }
+
+    private boolean validateSurface(Viewport viewport) {
         if (capture == null) {
+            return false;
+        }
+        if (viewport == null || !viewport.isUsable() || !capture.surface.sameSurface(viewport)) {
+            cancel(Result.INTERRUPTED);
+            return false;
+        }
+        return true;
+    }
+
+    private void appendOrFinish(DrawingCaptureInputData input) {
+        if (!finitePosition(input)) {
+            cancel(Result.INVALID);
             return;
         }
-        if (input.timeMillis < capture.lastPointerWhen) {
+        if (!inside(input)) {
+            cancel(Result.INTERRUPTED);
             return;
         }
-        if (!matchesSurface(input.viewport)) {
-            cancel(Result.INTERRUPTED_ON_RELEASE);
-            awaitingRelease = false;
-            return;
+        final boolean release = input.kind == DrawingCaptureInputData.Kind.RELEASE;
+        if (!release || capture.hasNewPosition(input)) {
+            if (capture.points.size() == POINT_LIMIT) {
+                cancel(Result.POINT_LIMIT);
+                return;
+            }
+            capture.add(input);
         }
+        if (release) {
+            finish(input.viewport);
+        }
+    }
+
+    private void finish(Viewport viewport) {
         final Active finished = capture;
         capture = null;
-        if (finished.count == 0) {
+        final Bounds bounds = finished.bounds();
+        // For one continuous stroke the traced length is at least its largest axis span.
+        if (!bounds.hasMinimumSpan()) {
             show(Result.EMPTY, List.of());
             return;
         }
-        finished.endStroke();
         final DrawingSubmission submission = new DrawingSubmission(
-                sessionId, ++nextId, finished.closed, input.viewport, finished.bounds());
+                sessionId, ++nextId, finished.preview(), viewport, bounds);
         if (submissions.offer(submission)) {
             visibleSubmission = submission.id();
             output.present(new DrawingCaptureOutputData(Result.SUBMITTED, submission.strokes(),
@@ -132,69 +162,9 @@ public final class DrawingCaptureInteractor implements DrawingCaptureInputBounda
         }
     }
 
-    private boolean validateSurface(Viewport viewport) {
-        if (capture == null) {
-            return false;
-        }
-        if (!matchesSurface(viewport)) {
-            cancel(Result.INTERRUPTED);
-            return false;
-        }
-        return true;
-    }
-
-    private boolean matchesSurface(Viewport viewport) {
-        return viewport != null && viewport.isUsable() && capture.surface.sameSurface(viewport);
-    }
-
-    private void pointer(DrawingCaptureInputData input) {
-        if (capture == null || input.timeMillis < capture.lastPointerWhen
-                || !validateSurface(input.viewport)) {
-            return;
-        }
-        if (input.kind == DrawingCaptureInputData.Kind.LEAVE) {
-            if (capture.open != null) {
-                cancel(Result.INTERRUPTED);
-            }
-            return;
-        }
-        final boolean press = input.kind == DrawingCaptureInputData.Kind.PRESS;
-        if (press == (capture.open != null)) {
-            return;
-        }
-        if (!Double.isFinite(input.horizontal) || !Double.isFinite(input.vertical)) {
-            cancel(Result.INVALID);
-            return;
-        }
-        if (input.horizontal < 0 || input.vertical < 0
-                || input.horizontal >= capture.surface.width()
-                || input.vertical >= capture.surface.height()) {
-            if (!press) {
-                cancel(Result.INTERRUPTED);
-            }
-            return;
-        }
-        capture.lastPointerWhen = input.timeMillis;
-        if (press) {
-            capture.open = new ArrayList<>();
-        }
-        final boolean release = input.kind == DrawingCaptureInputData.Kind.RELEASE;
-        if (!release || capture.hasNewPosition(input)) {
-            if (capture.count == POINT_LIMIT) {
-                cancel(Result.POINT_LIMIT);
-                return;
-            }
-            capture.add(new Point(input.horizontal, input.vertical, input.timeMillis));
-        }
-        if (release) {
-            capture.endStroke();
-        }
-    }
-
     private void cancel(Result result) {
         if (capture != null) {
             capture = null;
-            awaitingRelease = true;
             visibleSubmission = NO_SUBMISSION;
             fail(result);
         }
@@ -202,60 +172,43 @@ public final class DrawingCaptureInteractor implements DrawingCaptureInputBounda
 
     private void show(Result result, List<Stroke> strokes) {
         output.present(new DrawingCaptureOutputData(result, strokes,
-                capture != null && capture.open != null));
+                capture != null));
     }
 
     private void fail(Result result) {
         output.presentFailure(new DrawingCaptureOutputData(result, List.of(), false));
     }
 
-    /** Owned by capture only. Published strokes are copied once and then shared immutably. */
+    /** Accumulates one screen-space stroke on the capture thread. */
     private static final class Active {
         private final Viewport surface;
-        private final List<Stroke> closed = new ArrayList<>();
-        private List<Point> open;
-        private int count;
-        private long lastPointerWhen;
+        private final List<Point> points = new ArrayList<>();
         private boolean dirty;
         private double minX = Double.POSITIVE_INFINITY;
         private double minY = Double.POSITIVE_INFINITY;
         private double maxX = Double.NEGATIVE_INFINITY;
         private double maxY = Double.NEGATIVE_INFINITY;
 
-        Active(Viewport surface, long startedAt) {
+        Active(Viewport surface) {
             this.surface = surface;
-            lastPointerWhen = startedAt;
         }
 
-        void add(Point point) {
-            open.add(point);
-            count++;
+        void add(DrawingCaptureInputData input) {
+            points.add(new Point(input.horizontal, input.vertical, input.timeMillis));
             dirty = true;
-            minX = Math.min(minX, point.horizontal());
-            minY = Math.min(minY, point.vertical());
-            maxX = Math.max(maxX, point.horizontal());
-            maxY = Math.max(maxY, point.vertical());
+            minX = Math.min(minX, input.horizontal);
+            minY = Math.min(minY, input.vertical);
+            maxX = Math.max(maxX, input.horizontal);
+            maxY = Math.max(maxY, input.vertical);
         }
 
         boolean hasNewPosition(DrawingCaptureInputData input) {
-            Point last = open.get(open.size() - 1);
+            Point last = points.get(points.size() - 1);
             return input.horizontal != last.horizontal() || input.vertical != last.vertical();
         }
 
-        void endStroke() {
-            if (open != null) {
-                closed.add(new Stroke(open));
-                open = null;
-                dirty = true;
-            }
-        }
-
         List<Stroke> preview() {
-            final List<Stroke> strokes = new ArrayList<>(closed);
-            if (open != null) {
-                strokes.add(new Stroke(open));
-            }
-            return strokes;
+            return List.of(new Stroke(points));
         }
 
         Bounds bounds() {

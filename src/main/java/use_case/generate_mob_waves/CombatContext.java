@@ -1,5 +1,6 @@
 package use_case.generate_mob_waves;
 
+import entity.Enemy;
 import entity.EnemyProjectile;
 import entity.Hitbox;
 import entity.MovementSpace;
@@ -24,6 +25,14 @@ public interface CombatContext {
      * @return the space every step of this enemy must be allowed by
      */
     MovementSpace getMovementSpace();
+
+    /**
+     * Moves the enemy one tick toward the player, finding a way around walls, water and other
+     * mobs (see {@link ChaseStrategy#chase}). It stops once it touches the player.
+     *
+     * @param chaser the enemy whose turn it is; never another enemy
+     */
+    void chasePlayer(Enemy chaser);
 
     /**
      * Hurts the player and knocks it straight away from the source of the hit. Does nothing once

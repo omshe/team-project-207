@@ -14,7 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 
-/** Checks that plain Escape pauses and Shift+Escape (cancel a drawing) does not. */
+/** Checks that the arena pause binding accepts plain Escape only. */
 class PauseKeyTest {
     private final List<String> calls = new ArrayList<>();
     private final JPanel arena = new JPanel();
@@ -36,7 +36,7 @@ class PauseKeyTest {
     }
 
     @Test
-    void escapeWhileHoldingShiftToDrawIsNotBound() {
+    void modifiedEscapeIsNotBoundToPause() {
         assertNull(arena.getInputMap(JComponent.WHEN_FOCUSED).get(
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, InputEvent.SHIFT_DOWN_MASK)));
     }

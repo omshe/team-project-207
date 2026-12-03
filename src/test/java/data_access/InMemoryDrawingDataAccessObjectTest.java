@@ -50,8 +50,7 @@ class InMemoryDrawingDataAccessObjectTest {
 
     private static void submit(DrawingCaptureInteractor interactor) {
         final Viewport surface = new Viewport(20, 20, 1, 1, 0, 0, 1, 1);
-        for (Kind event : List.of(Kind.ARM, Kind.PRESS, Kind.SUBMIT)) {
-            interactor.execute(DrawingCaptureInputData.event(event, surface, 2, 2, 1));
-        }
+        interactor.execute(DrawingCaptureInputData.event(Kind.PRESS, surface, 2, 2, 1));
+        interactor.execute(DrawingCaptureInputData.event(Kind.RELEASE, surface, 8, 2, 1));
     }
 }

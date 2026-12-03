@@ -41,6 +41,11 @@ class RangedBehaviorTest {
         }
 
         @Override
+        public void chasePlayer(Enemy chaser) {
+            chaser.pursue(player, getMovementSpace());
+        }
+
+        @Override
         public void hitPlayer(int damage, Hitbox source) {
             throw new AssertionError("archers only hurt with arrows");
         }
@@ -89,6 +94,18 @@ class RangedBehaviorTest {
         assertEquals(startX, archer.getX());
         assertFalse(archer.isMoving());
         assertFalse(archer.isFacingLeft());
+    }
+
+    @Test
+    void archerCentredOnThePlayerReleasesNoArrowBecauseThereIsNoDirection() {
+        // The archer's centre is exactly the player's centre (500, 320).
+        Enemy archer = new Enemy("skeleton_archer", 479, 297, 42, 46, 1.5, 3);
+
+        for (int tick = 0; tick <= RELEASE; tick++) {
+            behavior.act(archer, context);
+        }
+
+        assertTrue(arrows.isEmpty());
     }
 
     @Test

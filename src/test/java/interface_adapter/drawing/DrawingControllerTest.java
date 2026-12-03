@@ -19,15 +19,14 @@ class DrawingControllerTest {
         final DrawingController controller = new DrawingController(new DrawingCaptureInteractor(
                 new DrawingPresenter(model, () -> 100), submission -> submitted.add(submission)));
         final Surface surface = new Surface(50, 50, 2, 3, -10, 100, 4, 5);
-        controller.dispatch(Event.ARM, surface, 0, 0, 10);
         controller.dispatch(Event.PRESS, surface, 3, 6, 12);
-        controller.dispatch(Event.SUBMIT, surface, 0, 0, 14);
+        controller.dispatch(Event.RELEASE, surface, 9, 6, 14);
 
         final DrawingSubmission drawing = submitted.get(0);
         assertEquals(12, drawing.strokes().get(0).points().get(0).timeMillis());
         assertEquals(2, drawing.viewport().displayScaleX());
         assertEquals(3, drawing.viewport().displayScaleY());
-        assertEquals(2, drawing.aim().horizontal());
+        assertEquals(14, drawing.aim().horizontal());
         assertEquals(130, drawing.aim().vertical());
     }
 }

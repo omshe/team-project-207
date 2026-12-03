@@ -32,7 +32,7 @@ public final class ContactBehavior implements EnemyBehavior {
     @Override
     public void act(Enemy enemy, CombatContext context) {
         Hitbox player = context.getPlayerHitbox();
-        enemy.pursue(player, context.getMovementSpace());
+        context.chasePlayer(enemy);
         enemy.advanceAttackCooldown();
         if (damage > 0 && enemy.isReadyToAttack() && enemy.getHitbox().touches(player)) {
             context.hitPlayer(damage, enemy.getHitbox());

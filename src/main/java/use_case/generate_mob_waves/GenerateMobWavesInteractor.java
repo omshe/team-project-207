@@ -38,8 +38,10 @@ import java.util.Map;
  *   <li><b>Move and attack.</b> Every living enemy takes its turn through its kind's
  *       {@link EnemyBehavior}: it moves toward (or away from) the player and attacks when it can.
  *       A step is allowed only if the enemy stays inside the world, on walkable terrain, and does
- *       not come closer than the configured spacing to another living enemy (see
- *       {@link Enemy#pursue(Hitbox, MovementSpace)}). A hit hurts the player and knocks it
+ *       not come closer than the configured spacing to another living enemy. Which way a
+ *       chasing mob goes is up to the {@link ChaseStrategy}: straight at the player
+ *       ({@link DirectChase}) or along a route around walls and water
+ *       ({@link FlowFieldChase}). A hit hurts the player and knocks it
  *       straight away from the blow ({@link Knockback}). Missiles a mob fires (arrows) are added
  *       to the wave.</li>
  *   <li><b>Present.</b> Send an immutable copy of the wave state, including defeated enemies
@@ -56,6 +58,9 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     private final MobWaveSettings settings;
     private final WaveRoster roster;
     private final Knockback knockback;
+    private final ChaseStrategy chaseStrategy;
+    /** The map-only standing rule, kept as one object so route-finders can rely on it. */
+    private final StandableArea terrain = area -> isStandable(area);
     private final Map<String, EnemyKind> kindsByTypeId = new HashMap<>();
     private final double worldWidth;
     private final double worldHeight;
@@ -108,7 +113,8 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     }
 
     /**
-     * Creates the interactor. All collaborators are injected so tests can substitute fakes.
+     * Creates the interactor with mobs that head straight for the player
+     * ({@link DirectChase}), which suits open maps.
      *
      * @param dataAccess            access to the shared player and the wave state
      * @param presenter             where each tick's result is sent
@@ -128,6 +134,34 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
                                       WaveRoster roster,
                                       Knockback knockback,
                                       double worldWidth, double worldHeight) {
+        this(dataAccess, presenter, spawnPositionStrategy, settings, roster, knockback,
+                new DirectChase(), worldWidth, worldHeight);
+    }
+
+    /**
+     * Creates the interactor. All collaborators are injected so tests can substitute fakes.
+     *
+     * @param dataAccess            access to the shared player and the wave state
+     * @param presenter             where each tick's result is sent
+     * @param spawnPositionStrategy where to look for spawn spots
+     * @param settings              wave sizes, spacing and defeat duration (the size and speed
+     *                              in it are not used; each mob kind has its own)
+     * @param roster                which kinds of mob each wave is made of
+     * @param knockback             how far each hit pushes the player
+     * @param chaseStrategy         how mobs find their way to the player
+     * @param worldWidth            world width, in pixels
+     * @param worldHeight           world height, in pixels
+     * @throws IllegalArgumentException if two of the roster's kinds share a type ID
+     */
+    public GenerateMobWavesInteractor(GenerateMobWavesDataAccessInterface dataAccess,
+                                      GenerateMobWavesOutputBoundary presenter,
+                                      SpawnPositionStrategy spawnPositionStrategy,
+                                      MobWaveSettings settings,
+                                      WaveRoster roster,
+                                      Knockback knockback,
+                                      ChaseStrategy chaseStrategy,
+                                      double worldWidth, double worldHeight) {
+        this.chaseStrategy = chaseStrategy;
         this.dataAccess = dataAccess;
         this.presenter = presenter;
         this.spawnPositionStrategy = spawnPositionStrategy;
@@ -268,6 +302,11 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         @Override
         public MovementSpace getMovementSpace() {
             return movementSpace;
+        }
+
+        @Override
+        public void chasePlayer(Enemy chaser) {
+            chaseStrategy.chase(chaser, playerHitbox, movementSpace, terrain);
         }
 
         @Override

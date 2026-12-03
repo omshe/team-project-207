@@ -138,13 +138,13 @@ Preconditions:
 
 Trigger: The player makes their first movement in the game. (Every later wave is triggered by the previous wave being defeated.)
 
-Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, going around water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
+Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
 1. The player presses a movement key for the first time.
 2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
 3. The game shows the current wave number.
-4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
+4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
 7. When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
@@ -161,11 +161,12 @@ Extensions:
   1. No mobs appear (the game never places part of a wave).
   2. The game tells the player the wave could not start.
   3. The game tries again on the next update, and the player can keep moving meanwhile.
-- 4a. Another mob, or unwalkable ground such as water, is in the way.
-  1. The mob walks along the obstacle's edge, turning at its corners, until it can head for the player again without walking back into the same obstacle. It keeps a gap of at least 2 pixels from other living mobs.
-  2. Its route may be a little longer than the shortest one, and it can still get stuck in a dead end, since it does not plan a full path.
-- 4b. The player stands on ground the mobs cannot walk on (the player can currently cross water).
-  1. The mobs get as close as walkable ground allows and wait there or keep walking around the edge.
+- 4a. A wall or unwalkable ground such as water is between the mob and the player.
+  1. The mob follows the shortest route through gaps wide enough for its size, tile by tile, and heads straight for the player again as soon as nothing is in the way.
+- 4b. Another mob is in the way.
+  1. The mob steps around it where there is room, keeping a gap of at least 2 pixels from other living mobs; in a narrow corridor it waits behind it.
+- 4c. The player stands where no route leads, such as on water (the player can currently cross water).
+  1. The mobs head straight for the player, get as close as walkable ground allows and wait there or keep walking along the edge.
 - 5a. The player walks into a mob that is already beside them.
   1. The mob stays where it is; it does not push the player or move through them.
 - 8a. At least one mob in the wave is still alive, or still playing its death animation.
@@ -211,24 +212,22 @@ Success outcome: The game recognizes a registered spell and requests one cast to
 location captured from the drawing while the arena stays responsive.
 
 Main success scenario:
-1. The player holds the drawing key and traces a stroke over the arena.
-2. The game shows the stroke as wand ink. The player can lift the pen and add separate
-   strokes while continuing to move.
-3. The player releases the drawing key.
-4. The game submits all strokes together, fixes the aim at the centre of their bounds,
-   and confirms submission as the visible ink fades.
+1. The player presses the left mouse button inside the arena and traces a spell.
+2. The game shows the stroke as wand ink while the player can continue moving.
+3. The player releases the left mouse button.
+4. The game submits that stroke once, fixes its world aim at the centre of its bounds
+   using the displayed camera, and confirms submission as the visible ink fades.
 5. The game recognizes the spell. If available, it queues one cast toward the fixed aim.
 
 Extensions:
 - 2a. The player cancels, switches away, loses the drawing surface, or leaves it while tracing.
-  The game clears the ink, submits nothing and waits for the drawing key to be released.
+  The game clears the ink. The next press inside the arena starts a fresh drawing.
 - 2b. The drawing input becomes invalid or the drawing exceeds the capture limit.
   The game clears the ink, shows feedback and submits nothing.
-- 3a. There are no strokes. The game quietly ends the empty attempt.
-- 3b. A stroke is still in progress. The game submits through the last drawn point.
+- 3a. A click or tiny drag clears quietly, with no submission or redraw prompt.
 - 4a. The game cannot accept or deliver the drawing. It reports failure and allows a new attempt.
 
-- 5a. The drawing is too small, uncertain or fails the Fireball completeness check.
+- 5a. Recognition is uncertain or the drawing fails the Fireball completeness check.
   The game prompts the player to redraw.
 - 5b. The spell is recognized but unavailable. The game names it and explains its status.
 - 5c. Local recognition fails. The game shows retry feedback and play continues.
@@ -419,7 +418,7 @@ Main success scenario:
 3. The game dims the arena and shows the pause menu with Resume and Quit.
 
 Extensions:
-- 1a. The player is holding Left Shift to draw a spell: Escape cancels the drawing only, as in
+- 1a. The player is drawing a spell when they press Escape. Escape cancels the drawing, as in
   Use Case 3, and the game does not pause.
 - 1b. The player was holding a movement key: the key counts as released, so the wizard does not
   keep walking after resuming.
@@ -604,11 +603,11 @@ Escape again) to carry on, or **Quit** to close the game.
 
 Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
 Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
-when they reach you. They walk around water and around each other instead of stacking.
+when they reach you. They find their way around walls and water, and around each other instead of stacking.
 Player-water collision is deferred, so the player can cross water.
-Hold **Left Shift** and draw with the **left mouse button**. Release the mouse button
-to finish a stroke. While still holding Left Shift, press and drag again to add another
-stroke. Release Left Shift to submit the whole drawing, or press **Escape** to cancel.
+Press and drag the **left mouse button** inside the arena to draw. Release it to submit
+one spell. Each new drag starts a fresh drawing. Clicks and tiny drags clear quietly.
+Press **Escape** during a drag to cancel it. Press Escape while idle to pause.
 
 Draw a circle for Fireball or a diamond for Crystal Burst. When the local model
 recognizes an available spell, the wizard casts it toward the centre of the drawing
@@ -681,8 +680,8 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
   screen such as `PAUSED` is drawn on top of its base screen; it gives the active screen focus and
   closes the window the same way its close button does), `MainMenuPanel` (the SpellBound title,
   the idle wizard at 6x, Play and Exit), `PausePanel` (dims the frozen arena; Paused title, Resume
-  and Quit; Escape resumes), `PauseKey` (binds plain Escape on the arena, so Shift+Escape while
-  drawing only cancels the drawing) and `MenuButton` (the shared menu button style).
+  and Quit; Escape resumes), `PauseKey` (binds plain Escape to pause after the drawing listener has
+  had a chance to consume it) and `MenuButton` (the shared menu button style).
   `PlayerSprite.wizard(scale)` draws the same wizard at any scale. `KeyboardInput.focus()` releases
   held keys when the arena loses focus, so the wizard does not keep walking after a pause.
 - `app`: `GameLoop.pause()` / `resume()` stop and restart ticks without catching up on paused
@@ -691,8 +690,8 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 
 ### Architecture (Prepare a Spell)
 
-- `use_case/prepare_spell`: capture policy, immutable originals and fixed aim, and input,
-  output and admission boundaries.
+- `use_case/prepare_spell`: one stroke per drag, minimum capture span, immutable originals, fixed aim,
+  and input, output and admission boundaries.
 - `interface_adapter/drawing`: translates input, presents drawing state, and adapts original
   geometry to the clean image renderer.
 - `view`: Swing input, toned-down wand ink, and the separate grayscale renderer.
@@ -868,12 +867,19 @@ Dungeon waves grow from three enemies to ten and use the existing walkable-edge 
 Runs every tick right after the player moves, as its own use case.
 
 - `entity`: `Enemy` (chases a target, stops at first contact, follows an obstacle's edge
-  when the straight step is blocked, has health and an attack cooldown, is defeated at 0
+  when the straight step is blocked, `moveToward` for stepping along a planned route, has health and an attack cooldown, is defeated at 0
   health), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
   few ticks while it cannot steer), `MovementSpace` (the interface `Enemy` asks "may I step here?"; the use case
   implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`),
   `Hitbox` (rectangle geometry: touching, overlapping and separation).
-- `use_case/generate_mob_waves`: `GenerateMobWavesInteractor` (removes defeated enemies once
+- `use_case/generate_mob_waves`: the `ChaseStrategy` interface (Strategy: which way a chasing
+  mob goes) with `FlowFieldChase` (used by the game: straight at the player when the line is
+  clear, otherwise along a `NavigationGrid`, a breadth-first distance map from the player over
+  tile cells where a mob of that size fits, kept per mob size; `StraightApproach` is the shared
+  "can it walk straight into contact?" check) and `DirectChase` (straight at
+  the player, used by the older constructors and tests), and `StandableArea` (the map-only
+  "could a mob stand here?" rule the interactor gives it);
+  `GenerateMobWavesInteractor` (removes defeated enemies once
   their death animation has had time to play, starts a wave when due, placing a whole wave or
   none, and moves the living enemies under the movement rules: inside the world, on walkable
   ground, at least the spacing away from each other, then lets each touching mob whose
