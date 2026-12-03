@@ -157,31 +157,24 @@ class GenerateMobWavesInteractorTest {
         }
     }
 
-    // ----- Trigger (main step 1, extension 1a) -----
+    // ----- Trigger (main step 1) -----
 
     @Test
-    void idleTicksBeforeTheEncounterSpawnNothing() {
-        idleTicks(120);
-        assertFalse(wave.hasStarted());
-        assertEquals(120, presenter.successes.size());
-        assertEquals(0, presenter.lastOutput.getWaveNumber());
-        assertTrue(presenter.lastOutput.getEnemies().isEmpty());
+    void firstUpdateStartsWaveOneEvenWhileThePlayerStandsStill() {
+        tick(0, 0);
+        assertTrue(wave.hasStarted());
+        assertEquals(1, presenter.successes.size());
+        assertEquals(1, presenter.lastOutput.getWaveNumber());
         assertTrue(presenter.failures.isEmpty());
     }
 
     @Test
-    void firstMovementStartsWaveOneWithTheConfiguredCount() {
+    void firstUpdateStartsWaveOneWithTheConfiguredCount() {
         tick(1, 0);
         assertEquals(1, wave.getWaveNumber());
         assertEquals(3, wave.getActiveEnemies().size());
         assertEquals(1, presenter.lastOutput.getWaveNumber());
         assertEquals(3, presenter.lastOutput.getEnemies().size());
-    }
-
-    @Test
-    void anyNonZeroDirectionCountsAsMovement() {
-        tick(0, -1);
-        assertTrue(wave.hasStarted());
     }
 
     @Test
@@ -332,9 +325,9 @@ class GenerateMobWavesInteractorTest {
         interactor = interactorWith(strategy, new MobWaveSettings(1, 48, 48, ENEMY_SPEED),
                 WORLD_WIDTH, WORLD_HEIGHT);
 
-        tick(1, 0);
+        tick(0, 0);
         assertFalse(wave.hasStarted());
-        // The player stops moving, but the triggered wave is still due, so it is retried.
+        // The first wave stays due, so it is retried on every update.
         tick(0, 0);
         assertEquals(2, strategy.calls);
         assertFalse(wave.hasStarted());

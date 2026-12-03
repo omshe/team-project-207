@@ -140,12 +140,12 @@ Preconditions:
 - The player is in an active game.
 - No wave of mobs is currently active.
 
-Trigger: The player makes their first movement in the game. (Every later wave is triggered by the previous wave being defeated.)
+Trigger: The player enters the arena at the start of a run. (Every later wave is triggered by the previous wave being defeated.)
 
 Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them, flinching when they survive the hit; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
-1. The player presses a movement key for the first time.
+1. The player enters the arena. The first wave is due straight away, whether or not the player moves.
 2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
 3. The game shows the current wave number.
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
@@ -160,8 +160,6 @@ Main Success Scenario:
    - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds.
 
 Extensions:
-- 1a. The player presses no movement keys, or only opposite keys that cancel out (left and right together).
-  1. Nothing appears and the game keeps waiting for a real movement.
 - 2a. There is not enough free space in the world to place the whole wave.
   1. No mobs appear (the game never places part of a wave).
   2. The game tells the player the wave could not start.
@@ -545,7 +543,7 @@ Instance variables:
 - List<Enemy> activeEnemies — enemies currently on the map.
 - List<Position> spawnLocations — possible enemy spawn locations.
 - int currentWave — current wave number.
-- boolean encounterStarted — whether the player has started the first wave.
+- boolean encounterStarted — whether the first wave has started (it is due as soon as the player enters the arena).
 
 Relevant methods:
 - isWaveComplete() — checks whether the current wave’s completion condition has been met.
@@ -607,7 +605,7 @@ The game opens on the main menu. Click **Play** (or press Space) to enter the ar
 Escape again) to carry on, or **Quit** to close the game.
 
 Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
-Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
+Wave 1 starts as soon as you enter the arena: three slimes appear near the edges and chase you, stopping
 when they reach you. They find their way around walls and water, and around each other instead of stacking.
 Player-water collision is deferred, so the player can cross water.
 Press and drag the **left mouse button** inside the arena to draw. Release it to submit

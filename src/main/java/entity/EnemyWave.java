@@ -14,8 +14,7 @@ import java.util.List;
  *
  * <p>The encounter goes through these states:
  * <ol>
- *   <li><b>Not started</b>: wave number 0 and no enemies. Once the player triggers the
- *       encounter ({@link #triggerEncounter()}), the first wave is due until it starts.</li>
+ *   <li><b>Not started</b>: wave number 0 and no enemies.</li>
  *   <li><b>Active</b>: a wave has started and at least one of its enemies remains, alive
  *       or defeated.</li>
  *   <li><b>Cleared</b>: a wave has started and all of its enemies have been removed. The next
@@ -33,27 +32,6 @@ public class EnemyWave {
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<EnemyProjectile> projectiles = new ArrayList<>();
     private int waveNumber;
-    private boolean encounterTriggered;
-
-    /**
-     * Records that the player has done what starts the encounter (their first movement).
-     *
-     * <p>Once triggered, the encounter stays triggered even if the first wave cannot be placed
-     * yet, so the first wave keeps being due until it actually starts. Calling this again has no
-     * further effect.
-     */
-    public void triggerEncounter() {
-        encounterTriggered = true;
-    }
-
-    /**
-     * Returns whether the encounter has been triggered.
-     *
-     * @return {@code true} once {@link #triggerEncounter()} has been called or a wave has started
-     */
-    public boolean isEncounterTriggered() {
-        return encounterTriggered || hasStarted();
-    }
 
     /**
      * Returns whether the first wave has ever started.

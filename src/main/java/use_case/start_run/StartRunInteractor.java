@@ -15,8 +15,8 @@ public class StartRunInteractor implements StartRunInputBoundary {
 
     @Override
     public void execute() {
-        // The arena, player and waves are built at startup and the first wave waits for the
-        // player's first move, so starting a run only has to show the arena.
+        // The arena, player and waves are built at startup, and the first wave arrives on the
+        // arena's first update, so starting a run only has to show the arena.
         presenter.prepareSuccessView();
     }
 }
