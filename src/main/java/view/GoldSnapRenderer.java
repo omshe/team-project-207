@@ -36,7 +36,12 @@ public final class GoldSnapRenderer implements SpellPathRenderer {
         return FADE.length;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if frame is negative or is at least
+     *     {@link #getFrameCount()}
+     */
     @Override
     public void draw(Graphics2D graphics, SpellPathDisplayData path, int frame) {
         if (frame < 0 || frame >= FADE.length) {

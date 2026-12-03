@@ -17,7 +17,9 @@ public interface SpellPathRenderer {
      *
      * @param graphics world-space drawing surface
      * @param path immutable captured points, without entity references
-     * @param frame zero-based pose below the frame count
+     * @param frame zero-based pose satisfying {@code 0 <= frame < getFrameCount()}
+     * @throws IllegalArgumentException if frame is negative or is at least
+     *     {@link #getFrameCount()}
      */
     void draw(Graphics2D graphics, SpellPathDisplayData path, int frame);
 }
