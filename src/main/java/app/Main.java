@@ -4,6 +4,8 @@ import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import entity.ChainLightningSettings;
+import entity.ChainLightningSpell;
 import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
@@ -32,12 +34,15 @@ import interface_adapter.pause.PauseMenuController;
 import interface_adapter.pause.ResumeGamePresenter;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.BiConsumer;
 import javax.swing.SwingUtilities;
+import use_case.cast_spell.CastSpellInputBoundary;
 import use_case.cast_spell.CastSpellInteractor;
+import use_case.cast_spell.ChainLightningCastInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
 import use_case.cast_spell.TerminalImpactBehavior;
@@ -65,6 +70,7 @@ import use_case.resume_game.ResumeGameInteractor;
 import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
 import view.ArrowSprite;
+import view.ChainLightningCastInput;
 import view.CrystalCastInput;
 import view.CrystalSprite;
 import view.EnemyHealthBar;
@@ -73,6 +79,7 @@ import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
 import view.GameWindow;
+import view.GoldSnapRenderer;
 import view.HealEffectSprite;
 import view.HitboxOverlayKey;
 import view.KeyboardInput;
@@ -87,6 +94,7 @@ import view.ProjectileLayer;
 import view.ProjectileSprite;
 import view.ScreenDeck;
 import view.SlimeSprite;
+import view.SpellPathLayer;
 
 /** Assembles the game, prepares its map, and starts it on Swing's event thread. */
 public class Main {
@@ -103,6 +111,13 @@ public class Main {
     private static final int MENU_WIZARD_SCALE = 6;
     // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
+
+    // Provisional targeting defaults; damage starts at 1 for the combat teammate to tune.
+    private static final int LIGHTNING_MAX_TARGETS = 4;
+    private static final double LIGHTNING_INITIAL_REACH = 320;
+    private static final double LIGHTNING_AIM_TOLERANCE = 64;
+    private static final double LIGHTNING_JUMP_RANGE = 192;
+    private static final int LIGHTNING_DAMAGE = 1;
 
     // Mob waves (tunable MVP defaults).
     private static final int ENEMIES_PER_WAVE = 3;
@@ -263,8 +278,10 @@ public class Main {
             GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
             return;
         }
-        final CastSpellController castSpellController = createCastController(
+        final CastSpellConfiguration casting = createCastConfiguration(
                 player, session.getEnemyWave(), terrain, castSpellViewModel, projectiles);
+        final CastSpellController castSpellController = casting.getController();
+        ChainLightningSpell lightning = new ChainLightningSpell();
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
@@ -275,6 +292,8 @@ public class Main {
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
                 projectileLayer, new PlayerHealthHud(), new HealEffectSprite(), SCREEN_WIDTH,
                 SCREEN_HEIGHT);
+        panel.setSpellPathLayer(new SpellPathLayer(castSpellViewModel,
+                Map.of(lightning.getId(), new GoldSnapRenderer())));
         if (terrain.getWidthInPixels() > SCREEN_WIDTH
                 || terrain.getHeightInPixels() > SCREEN_HEIGHT) {
             panel.followPlayer();
@@ -290,12 +309,10 @@ public class Main {
         DrawingFeature.installRecognition(panel,
                         new MouseCastInput(pointerCast(panel, castSpellController,
                                 fireball.getId())),
-                        projectiles.getCastDefinitions().keySet(), castSpellController::queueCast)
+                        casting.getAvailableSpellIds(), castSpellController::queueCast)
                 .ifPresentOrElse(drawing -> drawing.watchWindow(window), () -> {
-                    CrystalCastInput crystalInput = new CrystalCastInput(panel,
-                            pointerCast(panel, castSpellController, crystal.getId()));
-                    panel.addKeyListener(crystalInput);
-                    panel.addFocusListener(crystalInput);
+                    installDevelopmentSpellInputs(panel, castSpellController,
+                            crystal.getId(), lightning.getId());
                 });
         window.setVisible(true);
         deck.showActiveScreen();
@@ -403,13 +420,42 @@ public class Main {
     static CastSpellController createCastController(Player player, EnemyWave wave, TileMap terrain,
                                                    CastSpellViewModel viewModel,
                                                    ProjectileConfiguration projectiles) {
+        return createCastConfiguration(player, wave, terrain, viewModel, projectiles)
+                .getController();
+    }
+
+    /** Builds the common registry without adding instant spells to projectile definitions. */
+    static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
+            TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles) {
         CastSpellPresenter presenter = new CastSpellPresenter(viewModel);
         InMemoryCastSpellDataAccessObject data =
                 new InMemoryCastSpellDataAccessObject(player, wave);
-        return new CastSpellController(
-                new CastSpellInteractor(data, presenter, projectiles.getCastDefinitions()),
+        CastSpellInputBoundary projectileCaster =
+                new CastSpellInteractor(data, presenter, projectiles.getCastDefinitions());
+        Map<String, CastSpellInputBoundary> handlers = new HashMap<>();
+        for (String id : projectiles.getCastDefinitions().keySet()) {
+            handlers.put(id, projectileCaster);
+        }
+        ChainLightningSpell lightning = new ChainLightningSpell();
+        handlers.put(lightning.getId(), new ChainLightningCastInteractor(data, presenter, lightning,
+                new ChainLightningSettings(LIGHTNING_MAX_TARGETS, LIGHTNING_INITIAL_REACH,
+                        LIGHTNING_AIM_TOLERANCE, LIGHTNING_JUMP_RANGE, LIGHTNING_DAMAGE)));
+        return new CastSpellConfiguration(handlers, presenter,
                 new UpdateProjectilesInteractor(data, presenter, terrain.getWidthInPixels(),
                         terrain.getHeightInPixels(), projectiles.getImpactBehaviors()));
+    }
+
+    /** Adds temporary shortcuts only when the caller selected development casting mode. */
+    static void installDevelopmentSpellInputs(GamePanel panel, CastSpellController controller,
+                                              String crystalId, String lightningId) {
+        CrystalCastInput crystal = new CrystalCastInput(panel,
+                pointerCast(panel, controller, crystalId));
+        panel.addKeyListener(crystal);
+        panel.addFocusListener(crystal);
+        ChainLightningCastInput lightning = new ChainLightningCastInput(panel,
+                pointerCast(panel, controller, lightningId));
+        panel.addKeyListener(lightning);
+        panel.addFocusListener(lightning);
     }
 
     static BiConsumer<Integer, Integer> pointerCast(GamePanel panel, CastSpellController controller,
