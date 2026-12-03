@@ -4,7 +4,7 @@ package use_case.prepare_spell;
 public final class DrawingCaptureInputData {
     /** Distinguishes input roles without leaking framework key or button codes. */
     public enum Kind {
-        ARM, SUBMIT, PRESS, DRAG, RELEASE, LEAVE, CANCEL, INTERRUPT, REFRESH, DELIVERY_FAILED
+        PRESS, DRAG, RELEASE, LEAVE, CANCEL, INTERRUPT, REFRESH, DELIVERY_FAILED
     }
 
     final Kind kind;
@@ -28,10 +28,10 @@ public final class DrawingCaptureInputData {
      * Builds an input notification.
      *
      * @param kind semantic role
-     * @param viewport current mapping for arm, submit, pointer and refresh events
+     * @param viewport current mapping for pointer and refresh events
      * @param x surface x for pointer samples
      * @param y surface y for pointer samples
-     * @param timeMillis input time for arm, submit and pointer events
+     * @param timeMillis input time for keyboard and pointer events
      * @return immutable notification
      */
     public static DrawingCaptureInputData event(Kind kind, DrawingSubmission.Viewport viewport,

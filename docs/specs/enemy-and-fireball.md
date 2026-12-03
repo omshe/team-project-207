@@ -209,8 +209,8 @@ The default drawing session reserves primary mouse input for strokes.
 
 ### Drawing and recognition integration
 
-[Prepare a Spell capture](drawing-capture.md) collects strokes while Left Shift is held.
-Release submits the whole gesture and freezes its bounding-box centre in world coordinates.
+[Prepare a Spell capture](drawing-capture.md) collects one stroke per left-button drag.
+Releasing the button submits a deliberate stroke and fixes its bounding-box centre in the world.
 Local recognition supplies an accepted, registered spell ID and its fixed aim to Cast a
 Spell. A rejection produces zero cast requests.
 

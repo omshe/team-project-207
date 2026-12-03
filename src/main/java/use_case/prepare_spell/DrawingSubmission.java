@@ -4,6 +4,8 @@ import java.util.List;
 
 /** Immutable original paths, capture geometry and world aim for one submission. */
 public final class DrawingSubmission {
+    // Minimum deliberate movement in logical surface pixels.
+    private static final double MIN_TRACE = 6;
     private final long sessionId;
     private final long id;
     private final List<Stroke> strokes;
@@ -74,6 +76,25 @@ public final class DrawingSubmission {
      */
     public Aim aim() {
         return aim;
+    }
+
+    boolean hasMinimumTrace() {
+        if (!bounds.hasMinimumSpan()) {
+            return false;
+        }
+        double length = 0;
+        for (Stroke stroke : strokes) {
+            Point previous = stroke.points().get(0);
+            for (Point point : stroke.points()) {
+                length += Math.hypot(point.horizontal() - previous.horizontal(),
+                        point.vertical() - previous.vertical());
+                if (length >= MIN_TRACE) {
+                    return true;
+                }
+                previous = point;
+            }
+        }
+        return false;
     }
 
     /** Records a point in logical surface pixels and its input time in milliseconds. */
@@ -306,6 +327,10 @@ public final class DrawingSubmission {
          */
         public double maxY() {
             return maxY;
+        }
+
+        boolean hasMinimumSpan() {
+            return Math.max(maxX - minX, maxY - minY) >= MIN_TRACE;
         }
 
         double centerX() {

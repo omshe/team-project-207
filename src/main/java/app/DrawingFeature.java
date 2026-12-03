@@ -106,7 +106,8 @@ final class DrawingFeature {
         this.releaseWorker = releaseWorker;
         this.panel = Objects.requireNonNull(panel);
         this.consumer = Objects.requireNonNull(factory.apply(presenter));
-        input = new DrawingInput(controller, () -> displayedSurface());
+        input = new DrawingInput(controller, () -> displayedSurface(),
+                () -> model.state().penDown());
         preview = new Timer(PREVIEW_INTERVAL_MILLIS, event -> refresh());
         worker = new Thread(() -> deliver(), "drawing-delivery");
         worker.setDaemon(true);

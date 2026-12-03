@@ -12,8 +12,6 @@ import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
 import interface_adapter.map.MapViewModel;
 import java.awt.Graphics2D;
-import java.awt.event.KeyEvent;
-import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.image.BufferedImage;
@@ -52,17 +50,11 @@ class DrawingCaptureIntegrationTest {
                     onEventThread.set(SwingUtilities.isEventDispatchThread());
                     completed.add(result);
                 });
-                shift(panel, true, 10);
                 mouse(panel, true, 20, 16, 11);
+                assertEquals(0, completed.size());
                 mouse(panel, false, 40, 16, 12);
                 mouse(panel, true, 54, 48, 13);
                 mouse(panel, false, 62, 48, 14);
-                assertEquals(0, completed.size());
-                shift(panel, false, 15);
-                shift(panel, false, 16);
-                shift(panel, true, 20);
-                mouse(panel, true, 30, 32, 21);
-                shift(panel, false, 22);
             });
             final CapturedDrawing first = completed.poll(5, TimeUnit.SECONDS);
             final CapturedDrawing second = completed.poll(5, TimeUnit.SECONDS);
@@ -72,9 +64,11 @@ class DrawingCaptureIntegrationTest {
             assertEquals(first.submission().sessionId(), second.submission().sessionId());
             assertEquals(1, first.submission().id());
             assertEquals(2, second.submission().id());
-            assertEquals(2, first.submission().strokes().size());
-            assertEquals(41, first.submission().aim().horizontal());
-            assertEquals(32, first.submission().aim().vertical());
+            assertEquals(1, first.submission().strokes().size());
+            assertEquals(1, second.submission().strokes().size());
+            assertEquals(58, second.submission().aim().horizontal());
+            assertEquals(30, first.submission().aim().horizontal());
+            assertEquals(16, first.submission().aim().vertical());
             assertEquals(96, first.cleanImage().width());
             assertEquals(72, first.cleanImage().height());
             final byte[] gray = first.cleanImage().grayscale();
@@ -117,19 +111,6 @@ class DrawingCaptureIntegrationTest {
             panel.paint(graphics);
         } finally {
             graphics.dispose();
-        }
-    }
-
-    static void shift(GamePanel panel, boolean held, long time) {
-        final int id = held ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED;
-        final KeyEvent event = new KeyEvent(panel, id, time, 0, KeyEvent.VK_SHIFT,
-                KeyEvent.CHAR_UNDEFINED, KeyEvent.KEY_LOCATION_LEFT);
-        for (KeyListener keys : panel.getKeyListeners()) {
-            if (held) {
-                keys.keyPressed(event);
-            } else {
-                keys.keyReleased(event);
-            }
         }
     }
 

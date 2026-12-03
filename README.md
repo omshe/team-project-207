@@ -212,24 +212,22 @@ Success outcome: The game recognizes a registered spell and requests one cast to
 location captured from the drawing while the arena stays responsive.
 
 Main success scenario:
-1. The player holds the drawing key and traces a stroke over the arena.
-2. The game shows the stroke as wand ink. The player can lift the pen and add separate
-   strokes while continuing to move.
-3. The player releases the drawing key.
-4. The game submits all strokes together, fixes the aim at the centre of their bounds,
-   and confirms submission as the visible ink fades.
+1. The player presses the left mouse button inside the arena and traces a spell.
+2. The game shows the stroke as wand ink while the player can continue moving.
+3. The player releases the left mouse button.
+4. The game submits that stroke once, fixes its world aim at the centre of its bounds
+   using the displayed camera, and confirms submission as the visible ink fades.
 5. The game recognizes the spell. If available, it queues one cast toward the fixed aim.
 
 Extensions:
 - 2a. The player cancels, switches away, loses the drawing surface, or leaves it while tracing.
-  The game clears the ink, submits nothing and waits for the drawing key to be released.
+  The game clears the ink. The next press inside the arena starts a fresh drawing.
 - 2b. The drawing input becomes invalid or the drawing exceeds the capture limit.
   The game clears the ink, shows feedback and submits nothing.
-- 3a. There are no strokes. The game quietly ends the empty attempt.
-- 3b. A stroke is still in progress. The game submits through the last drawn point.
+- 3a. A click or tiny drag clears quietly, with no submission or redraw prompt.
 - 4a. The game cannot accept or deliver the drawing. It reports failure and allows a new attempt.
 
-- 5a. The drawing is too small, uncertain or fails the Fireball completeness check.
+- 5a. Recognition is uncertain or the drawing fails the Fireball completeness check.
   The game prompts the player to redraw.
 - 5b. The spell is recognized but unavailable. The game names it and explains its status.
 - 5c. Local recognition fails. The game shows retry feedback and play continues.
@@ -420,7 +418,7 @@ Main success scenario:
 3. The game dims the arena and shows the pause menu with Resume and Quit.
 
 Extensions:
-- 1a. The player is holding Left Shift to draw a spell: Escape cancels the drawing only, as in
+- 1a. The player is drawing a spell when they press Escape. Escape cancels the drawing, as in
   Use Case 3, and the game does not pause.
 - 1b. The player was holding a movement key: the key counts as released, so the wizard does not
   keep walking after resuming.
@@ -607,9 +605,9 @@ Move the wizard with WASD or the arrow keys over the green dirt and blue water m
 Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
 when they reach you. They find their way around walls and water, and around each other instead of stacking.
 Player-water collision is deferred, so the player can cross water.
-Hold **Left Shift** and draw with the **left mouse button**. Release the mouse button
-to finish a stroke. While still holding Left Shift, press and drag again to add another
-stroke. Release Left Shift to submit the whole drawing, or press **Escape** to cancel.
+Press and drag the **left mouse button** inside the arena to draw. Release it to submit
+one spell. Each new drag starts a fresh drawing. Clicks and tiny drags clear quietly.
+Press **Escape** during a drag to cancel it. Press Escape while idle to pause.
 
 Draw a circle for Fireball or a diamond for Crystal Burst. When the local model
 recognizes an available spell, the wizard casts it toward the centre of the drawing
@@ -682,8 +680,8 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
   screen such as `PAUSED` is drawn on top of its base screen; it gives the active screen focus and
   closes the window the same way its close button does), `MainMenuPanel` (the SpellBound title,
   the idle wizard at 6x, Play and Exit), `PausePanel` (dims the frozen arena; Paused title, Resume
-  and Quit; Escape resumes), `PauseKey` (binds plain Escape on the arena, so Shift+Escape while
-  drawing only cancels the drawing) and `MenuButton` (the shared menu button style).
+  and Quit; Escape resumes), `PauseKey` (binds plain Escape to pause after the drawing listener has
+  had a chance to consume it) and `MenuButton` (the shared menu button style).
   `PlayerSprite.wizard(scale)` draws the same wizard at any scale. `KeyboardInput.focus()` releases
   held keys when the arena loses focus, so the wizard does not keep walking after a pause.
 - `app`: `GameLoop.pause()` / `resume()` stop and restart ticks without catching up on paused
@@ -692,8 +690,8 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 
 ### Architecture (Prepare a Spell)
 
-- `use_case/prepare_spell`: capture policy, immutable originals and fixed aim, and input,
-  output and admission boundaries.
+- `use_case/prepare_spell`: one stroke per drag, minimum capture span, immutable originals, fixed aim,
+  and input, output and admission boundaries.
 - `interface_adapter/drawing`: translates input, presents drawing state, and adapts original
   geometry to the clean image renderer.
 - `view`: Swing input, toned-down wand ink, and the separate grayscale renderer.

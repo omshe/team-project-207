@@ -12,26 +12,34 @@ import java.awt.event.KeyListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /** Translates Swing keyboard, mouse and interruption signals into drawing input. */
 public final class DrawingInput extends MouseAdapter {
     private final DrawingController controller;
     private final Supplier<Surface> surface;
+    private final BooleanSupplier penDown;
+    private boolean cancellingWithEscape;
     private final KeyListener keys = new KeyAdapter() {
         @Override
         public void keyPressed(KeyEvent event) {
-            if (isLeftShift(event)) {
-                dispatchKey(Event.ARM, event);
-            } else if (event.getKeyCode() == KeyEvent.VK_ESCAPE) {
-                controller.dispatch(Event.CANCEL, null, 0, 0, event.getWhen());
+            if (event.getKeyCode() == KeyEvent.VK_ESCAPE
+                    && (cancellingWithEscape || penDown.getAsBoolean())) {
+                // Consume repeats until key-up so Swing's pause binding cannot also fire.
+                event.consume();
+                if (!cancellingWithEscape) {
+                    cancellingWithEscape = true;
+                    controller.dispatch(Event.CANCEL, null, 0, 0, event.getWhen());
+                }
             }
         }
 
         @Override
         public void keyReleased(KeyEvent event) {
-            if (isLeftShift(event)) {
-                dispatchKey(Event.SUBMIT, event);
+            if (event.getKeyCode() == KeyEvent.VK_ESCAPE && cancellingWithEscape) {
+                cancellingWithEscape = false;
+                event.consume();
             }
         }
     };
@@ -47,9 +55,12 @@ public final class DrawingInput extends MouseAdapter {
      *
      * @param controller drawing input adapter
      * @param surface current logical viewport and displayed world conversion
+     * @param penDown whether capture currently owns a pressed pen
      * @throws NullPointerException if a collaborator is null
      */
-    public DrawingInput(DrawingController controller, Supplier<Surface> surface) {
+    public DrawingInput(DrawingController controller, Supplier<Surface> surface,
+                        BooleanSupplier penDown) {
+        this.penDown = Objects.requireNonNull(penDown);
         this.controller = Objects.requireNonNull(controller);
         this.surface = Objects.requireNonNull(surface);
     }
@@ -74,6 +85,7 @@ public final class DrawingInput extends MouseAdapter {
 
     /** Reports loss of the drawing surface or game window. */
     public void interruptCapture() {
+        cancellingWithEscape = false;
         controller.dispatch(Event.INTERRUPT, null, 0, 0, 0);
     }
 
@@ -110,14 +122,5 @@ public final class DrawingInput extends MouseAdapter {
 
     private void dispatchPointer(Event role, MouseEvent event) {
         controller.dispatch(role, surface.get(), event.getX(), event.getY(), event.getWhen());
-    }
-
-    private void dispatchKey(Event role, KeyEvent event) {
-        controller.dispatch(role, surface.get(), 0, 0, event.getWhen());
-    }
-
-    private static boolean isLeftShift(KeyEvent event) {
-        return event.getKeyCode() == KeyEvent.VK_SHIFT
-                && event.getKeyLocation() == KeyEvent.KEY_LOCATION_LEFT;
     }
 }

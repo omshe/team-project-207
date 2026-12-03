@@ -6,8 +6,8 @@ import java.util.List;
 public final class DrawingCaptureOutputData {
     /** Codes shared by the interactor and its presenter. */
     public enum Result {
-        ARMED, PREVIEW, EMPTY, SUBMITTED, REARMED, CANCELLED, INTERRUPTED,
-        INTERRUPTED_ON_RELEASE, INVALID, POINT_LIMIT, UNAVAILABLE, DELIVERY_FAILED
+        PREVIEW, EMPTY, SUBMITTED, CANCELLED, INTERRUPTED, INVALID, POINT_LIMIT,
+        UNAVAILABLE, DELIVERY_FAILED
     }
 
     private final long sessionId;

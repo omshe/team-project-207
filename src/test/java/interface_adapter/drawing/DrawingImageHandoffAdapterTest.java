@@ -23,9 +23,8 @@ class DrawingImageHandoffAdapterTest {
                 new DrawingPresenter(new DrawingViewModel(), () -> 0),
                 submission -> entries.add(submission)));
         final Surface surface = new Surface(10, 8, 2, 2, 0, 0, 1, 1);
-        controller.dispatch(Event.ARM, surface, 0, 0, 1);
         controller.dispatch(Event.PRESS, surface, 2, 4, 2);
-        controller.dispatch(Event.SUBMIT, surface, 0, 0, 3);
+        controller.dispatch(Event.RELEASE, surface, 8, 4, 3);
 
         final byte[] samples = new byte[80];
         samples[42] = (byte) 255;

@@ -1,97 +1,119 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import interface_adapter.drawing.DrawingController;
 import interface_adapter.drawing.DrawingController.Surface;
 import interface_adapter.drawing.DrawingPresenter;
 import interface_adapter.drawing.DrawingViewModel;
+import interface_adapter.pause.PauseMenuController;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import use_case.prepare_spell.DrawingCaptureInteractor;
 import use_case.prepare_spell.DrawingSubmission;
 
-/** Checks the drawing behavior at this layer. */
+/** Exercises Swing input translation, interruption and Escape routing. */
 class DrawingInputTest {
-    private final JPanel panel = new JPanel();
+    private final TestPanel panel = new TestPanel();
     private final List<DrawingSubmission> submissions = new ArrayList<>();
     private final DrawingViewModel model = new DrawingViewModel();
     private final DrawingInput input = new DrawingInput(new DrawingController(
             new DrawingCaptureInteractor(new DrawingPresenter(model, () -> 100),
                     drawing -> submissions.add(drawing))),
-            () -> new Surface(100, 80, 1, 1, 0, 0, 1, 1));
+            () -> new Surface(100, 80, 1, 1, 0, 0, 1, 1), () -> model.state().penDown());
     private long clock;
 
     @Test
-    void onlyLeftShiftAndPrimaryInputCanSubmitSeparatedStrokes() {
-        pressShift(KeyEvent.KEY_LOCATION_RIGHT);
-        pressMouse(MouseEvent.BUTTON1);
-        releaseMouse(MouseEvent.BUTTON1);
-        releaseShift(KeyEvent.KEY_LOCATION_RIGHT);
-        pressShift(KeyEvent.KEY_LOCATION_LEFT);
-        pressMouse(MouseEvent.BUTTON3);
-        releaseMouse(MouseEvent.BUTTON3);
-        pressMouse(MouseEvent.BUTTON1);
-        input.mouseDragged(mouse(MouseEvent.MOUSE_DRAGGED, MouseEvent.NOBUTTON,
-                MouseEvent.BUTTON1_DOWN_MASK));
-        releaseMouse(MouseEvent.BUTTON1);
-        releaseShift(KeyEvent.KEY_LOCATION_RIGHT);
-        pressMouse(MouseEvent.BUTTON1);
-        releaseMouse(MouseEvent.BUTTON1);
+    void onlyPrimaryReleaseSubmitsAndShiftHasNoEffect() {
+        input.mousePressed(mouse(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON3, 0, 1));
+        input.mouseReleased(mouse(MouseEvent.MOUSE_RELEASED, MouseEvent.BUTTON3, 0, 20));
         assertTrue(submissions.isEmpty());
-        releaseShift(KeyEvent.KEY_LOCATION_LEFT);
-        assertEquals(2, submissions.get(0).strokes().size());
-        assertEquals(2, submissions.get(0).strokes().get(0).points().size());
-        assertEquals(1, submissions.get(0).strokes().get(1).points().size());
+        press();
+        drag();
+        input.keys().keyPressed(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_SHIFT));
+        input.keys().keyReleased(key(KeyEvent.KEY_RELEASED, KeyEvent.VK_SHIFT));
+        input.mouseReleased(mouse(MouseEvent.MOUSE_RELEASED, MouseEvent.BUTTON3, 0, 20));
+        assertTrue(submissions.isEmpty());
+        release();
+        release();
+        assertEquals(1, submissions.size());
+        press();
+        drag();
+        release();
+        assertEquals(2, submissions.size());
     }
 
     @Test
-    void focusReturnDoesNotRestoreOldInkOrAllowHeldShiftRepeatToSubmit() {
-        pressShift(KeyEvent.KEY_LOCATION_LEFT);
-        pressMouse(MouseEvent.BUTTON1);
+    void focusLossAndLeavingSurfaceDiscardHeldDrags() {
+        press();
+        drag();
         input.refresh();
-        assertEquals(1, model.state().live().size());
+        assertFalse(model.state().live().isEmpty());
         input.focus().focusLost(new FocusEvent(panel, FocusEvent.FOCUS_LOST));
         input.focus().focusGained(new FocusEvent(panel, FocusEvent.FOCUS_GAINED));
-        pressShift(KeyEvent.KEY_LOCATION_LEFT);
-        pressMouse(MouseEvent.BUTTON1);
-        input.refresh();
+        drag();
+        release();
         assertTrue(model.state().live().isEmpty());
-        releaseShift(KeyEvent.KEY_LOCATION_LEFT);
+        press();
+        input.mouseExited(mouse(MouseEvent.MOUSE_EXITED, MouseEvent.NOBUTTON, 0, 101));
+        drag();
+        release();
         assertTrue(submissions.isEmpty());
-        pressShift(KeyEvent.KEY_LOCATION_LEFT);
-        pressMouse(MouseEvent.BUTTON1);
-        releaseShift(KeyEvent.KEY_LOCATION_LEFT);
+        press();
+        drag();
+        release();
         assertEquals(1, submissions.size());
     }
 
-    private MouseEvent mouse(int eventId, int button, int modifiers) {
-        ++clock;
-        return new MouseEvent(panel, eventId, clock, modifiers, 20, 20, 1, false,
-                button);
+    @Test
+    void escapeCancelsBeforeThePauseBindingAndIdleEscapeStillPauses() {
+        AtomicInteger pauses = new AtomicInteger();
+        panel.addKeyListener(input.keys());
+        PauseKey.bind(panel, new PauseMenuController(pauses::incrementAndGet, () -> {}, () -> {}));
+        press();
+        panel.deliver(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_ESCAPE));
+        panel.deliver(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_ESCAPE));
+        panel.deliver(key(KeyEvent.KEY_RELEASED, KeyEvent.VK_ESCAPE));
+        release();
+        assertTrue(submissions.isEmpty());
+        assertFalse(model.state().penDown());
+        assertEquals(0, pauses.get());
+        panel.deliver(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_ESCAPE));
+        assertEquals(1, pauses.get());
     }
 
-    private void pressMouse(int button) {
-        input.mousePressed(mouse(MouseEvent.MOUSE_PRESSED, button, 0));
+    private void press() {
+        input.mousePressed(mouse(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, 0, 10));
     }
 
-    private void releaseMouse(int button) {
-        input.mouseReleased(mouse(MouseEvent.MOUSE_RELEASED, button, 0));
+    private void drag() {
+        input.mouseDragged(mouse(MouseEvent.MOUSE_DRAGGED, MouseEvent.NOBUTTON,
+                MouseEvent.BUTTON1_DOWN_MASK, 20));
     }
 
-    private void pressShift(int location) {
-        input.keys().keyPressed(new KeyEvent(panel, KeyEvent.KEY_PRESSED, ++clock, 0,
-                KeyEvent.VK_SHIFT, KeyEvent.CHAR_UNDEFINED, location));
+    private void release() {
+        input.mouseReleased(mouse(MouseEvent.MOUSE_RELEASED, MouseEvent.BUTTON1, 0, 22));
     }
 
-    private void releaseShift(int location) {
-        input.keys().keyReleased(new KeyEvent(panel, KeyEvent.KEY_RELEASED, ++clock, 0,
-                KeyEvent.VK_SHIFT, KeyEvent.CHAR_UNDEFINED, location));
+    private MouseEvent mouse(int eventId, int button, int modifiers, int x) {
+        return new MouseEvent(panel, eventId, ++clock, modifiers, x, 20, 1, false, button);
+    }
+
+    private KeyEvent key(int id, int code) {
+        return new KeyEvent(panel, id, ++clock, 0, code, KeyEvent.CHAR_UNDEFINED);
+    }
+
+    private static final class TestPanel extends JPanel {
+        void deliver(KeyEvent event) {
+            processKeyEvent(event);
+        }
     }
 }
