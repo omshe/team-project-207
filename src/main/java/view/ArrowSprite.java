@@ -13,7 +13,7 @@ import java.awt.image.BufferedImage;
  * {@value #SCALE}x and rotated about the frame's centre, with nearest-neighbour scaling to keep
  * the pixels sharp.
  */
-public class ArrowSprite {
+public class ArrowSprite implements MissileSprite {
     private static final String SHEET = "/sprites/enemy/skeleton-archer/arrow.png";
     private static final double SCALE = 1.5;
 
@@ -28,12 +28,7 @@ public class ArrowSprite {
         this.image = new SpriteSheet(SHEET, 32, 32).getFrame(0);
     }
 
-    /**
-     * Draws one arrow.
-     *
-     * @param graphics where to draw
-     * @param arrow    the arrow's centre and direction
-     */
+    @Override
     public void draw(Graphics2D graphics, EnemyProjectileDisplayData arrow) {
         AffineTransform previous = graphics.getTransform();
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,

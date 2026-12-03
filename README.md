@@ -48,6 +48,10 @@ As a player, I want to be able to fight mobs (monsters) as well as traverse and 
 As a player, I want to see a mob flinch when my spell hurts it, so that I can tell my hits
 landed.
 
+#### Boss fights — Aayaan Singal
+As a player, I want a tougher boss to join the waves every so often, so that the run has
+milestone fights that test what I have learned.
+
 ### User Story 3
 As a player, I want to be able use spells by drawing them so that I can fight enemies conveniently
 
@@ -142,22 +146,28 @@ Preconditions:
 
 Trigger: The player enters the arena at the start of a run. (Every later wave is triggered by the previous wave being defeated.)
 
-Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them, flinching when they survive the hit; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
+Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every fifth wave also brings a werebear boss with a move for every distance, each one marked or wound up so it can be dodged, and an enraged second phase. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them, flinching when they survive the hit; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
 1. The player enters the arena. The first wave is due straight away, whether or not the player moves.
-2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
-3. The game shows the current wave number.
+2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime. Every fifth wave (5, 10, 15, ...) is a boss wave: it is made exactly like any other wave, except that one of its slimes is replaced by a werebear boss (if the wave rolled no slimes, one other mob is replaced instead). The boss has 20 health in wave 5 and 5 more in each later boss wave.
+3. The game shows the current wave number. During a boss wave, the boss's health also appears in the top-right corner until the boss is defeated: a mirror image of the player's health panel, with the boss's portrait, its health on the bar and its name underneath. The bar is marked in quarters, and each hit's lost health shows pale for a moment before it drains away. The boss gets no small health bar over its head.
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
 7. When a spell hurts a mob without defeating it, the mob flinches: it plays its short hurt animation, which flashes red, while it carries on moving (a mob in the middle of an attack keeps showing that attack instead). Its health bar appears above it.
    When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
-8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 11), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health, never above their maximum, a green "+1 HP" briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
+8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 11), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health (3 after a boss wave), never above their maximum, a green "+1 HP" (or "+3 HP") briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
    - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
    - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds.
+   - The werebear boss chases like an orc and picks a move to suit the player's distance. Every claw blow is aimed at where the player is when it starts and hits a narrow strip (about the width of the player) running 1.25 tiles out from the boss toward that spot; the strip is shaded red on the ground until the blow lands, so the player can step sideways out of it or get behind the boss.
+     - **Swipe**, with the player within about 1.25 tiles and lined up with it: it raises a paw (0.5 s) and the claw hits for 3 if the player is still in the shaded strip. A player that close but off to one side is not swiped; the boss sidesteps to line up first.
+     - **Lunge combo**, with the player 1.25 to 4 tiles away: a first claw in place (2 damage), then it fixes on where the player is and dashes in a straight line toward that spot at three times its speed (about 3 tiles, stopping if it touches the player), then claws again (2 damage). The dash does not turn to follow, so stepping sideways makes it charge past. It barges straight through the boss's own mobs, which crowd the player and would otherwise block almost every dash, and slides along any wall or water in its way.
+     - **Ground slam**, on its own cooldown, with the player beyond swipe reach: it raises both fists (0.5 s), then sends a shockwave of bursting spikes along the ground straight at where the player is. The wave travels 5 px per tick (a little faster than the player), up to 10 tiles, and hits for 4 if it reaches the player. It is only used when the wave would get there (the player within 10 tiles along clear ground), never into a wall. It first slams 5 seconds after appearing, then at most every 5 seconds.
+     - **Leap**, on its own cooldown, with the player 5 to 10 tiles away: it picks a landing spot just beside where the player is (or the nearest free spot short of it) and shades it red, crouches (0.2 s), jumps over anything in between (0.6 s, drawn rising and falling over its shadow) and lands, hitting for 2 if the player is still in the shaded area. It may leap as soon as it appears, then at most every 6 seconds.
+     The swipe and the combo share one wait of 2 seconds. After any move ends, the boss pauses for 0.5 seconds before it can start another, so it never chains one move straight into the next.
 
 Extensions:
 - 2a. There is not enough free space in the world to place the whole wave.
@@ -172,6 +182,8 @@ Extensions:
   1. The mobs head straight for the player, get as close as walkable ground allows and wait there or keep walking along the edge.
 - 5a. The player walks into a mob that is already beside them.
   1. The mob stays where it is; it does not push the player or move through them.
+- 5b. The player touches the werebear boss (walks into it, or it walks or lands into them).
+  1. The boss's bulk shoves the player straight away from it, the same distance as a hit's knockback, without any damage. While it is in the air mid-leap it shoves no one.
 - 8a. At least one mob in the wave is still alive, or still playing its death animation.
   1. No new wave appears.
 - 8b. The player is already at full health when the next wave starts.
@@ -182,6 +194,12 @@ Extensions:
   1. The blow misses, or the arrow flies past and disappears at the edge of the world; the player loses no health.
 - 9d. The archer is cornered (water or the world's edge behind it) while the player is too close.
   1. It backs away along whichever direction is open, or stays put and keeps shooting.
+- 9e. The boss's health drops to half or below while it is not attacking.
+  1. It stops and roars (its hurt animation) once, then stays tinted red for the rest of the fight: it moves 30% faster, its swipe and combo wait drops to 1.2 seconds, its slam comes at most every 3.5 seconds, its leap every 4 seconds, and its pause after each move drops to 0.3 seconds.
+- 9f. The player steps out of a shaded strip or landing spot before the blow lands, gets behind the boss, or steps out of a shockwave's path.
+  1. The blow misses or the wave passes by; the player loses no health.
+- 9g. A wall or water lies between the boss and the player, or the player is more than 10 tiles away, when the slam is ready.
+  1. It does not slam; it keeps chasing (or leaps) and slams once the wave would reach the player. A wave already travelling stops when it reaches a wall or water, or after 10 tiles.
 - 9b. The attack brings the player's health to 0 (the player is defeated).
   1. The game stops: the player, the mobs and the wave stay where they are, no new wave appears and spells can no longer be cast.
   2. A temporary "You died" screen covers the game. (The real death screen, with a restart, is planned.)
@@ -194,6 +212,7 @@ for wave 1; each later wave adds 3% of them, up to +30% from wave 11 (a slime th
 | Slime | 1 | 1.8 | touch, 1 damage, once a second |
 | Armored orc (brute) | 5 | 1.2 | axe swing from up to one tile away, 3 damage, every 2 s |
 | Skeleton archer (ranger) | 3 | 1.5 | arrow from up to 5 tiles away, 2 damage, every 2.5 s |
+| Werebear (boss, every 5th wave) | 20, +5 per later boss | 1.3 (1.69 enraged) | aimed swipe 3; straight-dash combo 2 + 2 (up to 4 tiles); shockwave slam 4 (up to 10 tiles, every 5 s); leap 2 (5 to 10 tiles, every 6 s); 0.5 s pause after each move; touching it shoves you |
 
 Press F3 to outline every living mob's hitbox, to check that collisions match what is drawn.
 
@@ -512,7 +531,7 @@ Represents an enemy spawned during a wave.
 a chase that stops at first contact and sidesteps around anything its `MovementSpace` forbids,
 health with `takeDamage` (defeated at 0), a type ID such as `slime`, an attack cooldown, a timed
 attack swing (`startAttack`/`advanceAttack`), `retreatFrom` for keeping distance, and a one-way
-`defeat()` with a timer), `entity/EnemyProjectile` (a mob's arrow), `entity/EnemyWave` (wave
+`defeat()` with a timer), `entity/EnemyProjectile` (a mob's arrow or shockwave), `entity/EnemyWave` (wave
 number, living and defeated enemies, arrows in flight) and `entity/Hitbox` (pure rectangle
 geometry with the contact, overlap and separation rules). Each enemy type's damage, range and
 movement come from its `EnemyKind` and `EnemyBehavior` in the Generate Mob Waves use case
@@ -643,6 +662,13 @@ and those chances grow every wave up to 50% and 40%, so the game keeps getting h
 wave is also 3% faster than the one before, up to 30% faster than wave 1 from wave 11 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
 beside your health bar.
+Every fifth wave, one slime is replaced by a werebear boss (63 x 57, 20 health, 5 more each
+time it returns), with its own health panel in the top-right corner. Up close it swipes for 3;
+a little further out it claws and dashes straight at you for a second claw (2 + 2). The red
+strip on the ground shows where a claw will land: step sideways out of it. From range it
+slams a shockwave along the ground at you (4; sidestep it or put a wall between you) and leaps
+to beside you (2; leave the red landing spot). Walking into it shoves you back. At half health
+it roars, turns red and gets faster and more aggressive. Clearing its wave heals 3.
 A mob that survives a spell flinches with a red flash, so you can see the hit landed.
 Press F3 to show or hide the mobs' hitboxes.
 
@@ -873,9 +899,14 @@ Runs every tick right after the player moves, as its own use case.
 
 - `entity`: `Enemy` (chases a target, stops at first contact, follows an obstacle's edge
   when the straight step is blocked, `moveToward` for stepping along a planned route, has health and an attack cooldown, is defeated at 0
-  health; it also counts ticks since it was last hurt), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
+  health; it also counts ticks since it was last hurt, carries the name of the attack it is
+  playing, keeps named cooldowns such as the boss's slam, can be enraged once, which speeds
+  it up for good, and for aimed moves locks an aim point, marks a danger zone, and flies through
+  the air with a lift height for jumps, claiming its landing spot so other mobs keep off it), `EnemyProjectile` (a mob's missile: type ID, damage,
+  range, and whether it is ground-bound so walls stop it, as a shockwave is), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
   few ticks while it cannot steer), `MovementSpace` (the interface `Enemy` asks "may I step here?"; the use case
-  implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`),
+  implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`, and the
+  heal clearing the current wave earns),
   `Hitbox` (rectangle geometry: touching, overlapping and separation).
 - `use_case/generate_mob_waves`: the `ChaseStrategy` interface (Strategy: which way a chasing
   mob goes) with `FlowFieldChase` (used by the game: straight at the player when the line is
@@ -895,13 +926,27 @@ Runs every tick right after the player moves, as its own use case.
   health regained per new wave, with `Player.heal` capping it at the maximum, and the per-wave
   speed gain and its cap, which the interactor applies to each kind's base speed at spawn),
   `MobCombatSettings` (single-kind health, contact damage, cooldown and knockback, used by the
-  older constructors), and the mob kinds: `EnemyKind` (type ID, size, speed, health, behaviour),
+  older constructors), and the mob kinds: `EnemyKind` (type ID, size, speed, health, behaviour,
+  whether it is a boss, the heal clearing its wave earns; `withMaxHealth` for a tougher copy),
   the `EnemyBehavior` interface (Strategy) with `ContactBehavior` (slime), `ReachSwingBehavior`
-  (orc: telegraphed, dodgeable swing) and `RangedBehavior` (archer: keep distance, shoot
-  `ArrowShot` arrows), `CombatContext` (what a behaviour may see and do on its turn), the
+  (orc: telegraphed, dodgeable swing), `RangedBehavior` (archer: keep distance, shoot
+  `ArrowShot` arrows), `BossBehavior` (werebear: picks a shockwave slam or a leap at range, a
+  swipe up close or a lunge combo in between, by the gaps in `BossRanges`; pauses after every
+  move; squares up to a close player off to one side; enrages once under its `EnrageRule`,
+  switching from the calm to the enraged `BossPace`) and `ShovingBehavior` (Decorator: makes a
+  mob's body solid, shoving a touching player without damage), the `TimedMove` interface
+  (Strategy: one named, timed boss move) with `StrikeMove` (one aimed blow: swipe),
+  `LungeComboMove` (two aimed blows with a straight dash between), `SlamWaveMove` (sends a
+  `GroundWave` shockwave), `LeapMove` (jumps to a marked landing spot) and `RoarMove` (stands
+  still, hits nothing), `StrikeZone` (the narrow strip an aimed blow hits), `CombatContext`
+  (what a behaviour may see and do on its turn: the player, movement rules (with and without
+  the other mobs), chase, hit, shove, fire a missile, and whether a straight path along the
+  ground is clear), the
   `WaveRoster` interface (Strategy) with `ScriptedWaveRoster` (the wave 1-3 script, then random
   rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2 points per wave up
-  to 50% and 40%, with an injected `Random`) and `SingleKindRoster`, `Knockback`, and
+  to 50% and 40%, with an injected `Random`), `BossWaveRoster` (Decorator: every fifth wave of
+  another roster, one slime, or the last mob if there are none, becomes the boss, with 5 more
+  health each time it returns) and `SingleKindRoster`, `Knockback`, and
   `EnemyProjectileOutputData` and the `SpawnPositionStrategy` interface with these
   implementations: `NearPlayerSpawnPositionStrategy` (used by the game: random spots 1 to 5 tiles
   outside the 960 x 640 view centred on the player), `RandomEdgeSpawnPositionStrategy` (random
@@ -912,12 +957,21 @@ Runs every tick right after the player moves, as its own use case.
 - `data_access`: `InMemoryEnemyWaveDataAccessObject` holds the shared player and the wave, and
   checks walkability against the loaded `TileMap` (every tile under the area must be walkable).
 - `interface_adapter/enemy_wave`: `EnemyWaveController` (keys -> direction),
-  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`, with each mob's hurt
-  values), `EnemyWaveViewModel`.
-- `view`: `EnemyWaveLayer` (draws mobs by type ID, their arrows, health bars, the wave heading
-  and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
-  outlines), `EnemySprite` (chooses death, attack, hurt (a one-time, red-flashing flinch
-  after surviving a hit), walk or idle frames, fits the art to the hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
+  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`, with each mob's attack,
+  hurt and rage values, its lift and danger zone, each missile's type, and a
+  `BossBarDisplayData` for the first living boss), `EnemyWaveViewModel`.
+- `view`: `EnemyWaveLayer` (draws danger zones as red patches on the ground, mobs by type ID,
+  their missiles by type through the `MissileSprite` interface (`ArrowSprite`,
+  `ShockwaveSprite`: bursting spikes cut from the werebear's slam), health bars, the wave
+  heading and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
+  outlines), `EnemySprite` (chooses death, attack (one sheet per named move where a mob has
+  several), hurt (a one-time, red-flashing flinch after surviving a hit), walk or idle frames,
+  tints an enraged mob red, raises a jumping mob over its shadow, fits the art to the hitbox,
+  mirrors it; `SlimeSprite` is the
+  slime's), `BossHealthBar` (the boss's health in the top-right corner, mirroring the player's wooden HUD:
+  portrait panel, bar draining away from it, health on the bar, name underneath, quarter
+  notches instead of one segment per point of health, and a pale stretch showing each hit's
+  lost health before it drains; orange fill and a red-tinted portrait once enraged), `ArrowSprite` (draws an arrow turned to its
   flight), `HealEffectSprite` (plays the priest heal effect on the wizard for 0.6 s after a
   wave-clear heal, timed from the wave state's ticks since the heal), `SpriteSheet` (loads a
   classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).

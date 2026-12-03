@@ -27,6 +27,15 @@ public interface CombatContext {
     MovementSpace getMovementSpace();
 
     /**
+     * Returns the movement rules for this enemy this tick if it ignores the other enemies:
+     * inside the world and on walkable ground only. For a boss barging through its own wave,
+     * which would otherwise be stopped dead by the mobs crowding the player.
+     *
+     * @return the space that allows any step onto standable ground
+     */
+    MovementSpace getGroundSpace();
+
+    /**
      * Moves the enemy one tick toward the player, finding a way around walls, water and other
      * mobs (see {@link ChaseStrategy#chase}). It stops once it touches the player.
      *
@@ -42,6 +51,25 @@ public interface CombatContext {
      * @param source the hitbox the blow comes from (the attacker, or its arrow)
      */
     void hitPlayer(int damage, Hitbox source);
+
+    /**
+     * Pushes the player straight away from the source without hurting it, as when it walks
+     * into a heavy mob. Does nothing once the player is defeated.
+     *
+     * @param source the hitbox doing the pushing
+     */
+    void shovePlayer(Hitbox source);
+
+    /**
+     * Returns whether something shaped like {@code from} could slide along the ground in a
+     * straight line until it touches {@code to}, staying inside the world and off walls and
+     * water the whole way. Other mobs and the player do not block it.
+     *
+     * @param from where the sliding thing starts
+     * @param to   what it slides toward
+     * @return {@code true} if the straight path is clear ground
+     */
+    boolean hasGroundPath(Hitbox from, Hitbox to);
 
     /**
      * Launches a missile at the player. It starts moving on the next tick and hurts the player

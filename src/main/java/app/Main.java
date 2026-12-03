@@ -7,6 +7,7 @@ import data_access.InMemoryEnemyWaveDataAccessObject;
 import entity.ChainLightningSettings;
 import entity.ChainLightningSpell;
 import entity.CrystalBurstSpell;
+import entity.EnemyProjectile;
 import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Hitbox;
@@ -48,19 +49,32 @@ import use_case.cast_spell.ShatterIntoFanBehavior;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.ArrowShot;
+import use_case.generate_mob_waves.BossBehavior;
+import use_case.generate_mob_waves.BossPace;
+import use_case.generate_mob_waves.BossRanges;
+import use_case.generate_mob_waves.BossWaveRoster;
 import use_case.generate_mob_waves.ContactBehavior;
 import use_case.generate_mob_waves.EnemyKind;
+import use_case.generate_mob_waves.EnrageRule;
 import use_case.generate_mob_waves.FirstAvailableSpawnPositionStrategy;
 import use_case.generate_mob_waves.FlowFieldChase;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
+import use_case.generate_mob_waves.GroundWave;
 import use_case.generate_mob_waves.Knockback;
+import use_case.generate_mob_waves.LeapMove;
+import use_case.generate_mob_waves.LungeComboMove;
 import use_case.generate_mob_waves.MobOdds;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.generate_mob_waves.NearPlayerSpawnPositionStrategy;
 import use_case.generate_mob_waves.RandomEdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.RangedBehavior;
 import use_case.generate_mob_waves.ReachSwingBehavior;
+import use_case.generate_mob_waves.RoarMove;
 import use_case.generate_mob_waves.ScriptedWaveRoster;
+import use_case.generate_mob_waves.ShovingBehavior;
+import use_case.generate_mob_waves.SlamWaveMove;
+import use_case.generate_mob_waves.StrikeMove;
+import use_case.generate_mob_waves.StrikeZone;
 import use_case.generate_mob_waves.WaveRoster;
 import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
@@ -70,6 +84,7 @@ import use_case.resume_game.ResumeGameInteractor;
 import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
 import view.ArrowSprite;
+import view.BossHealthBar;
 import view.ChainLightningCastInput;
 import view.CrystalCastInput;
 import view.CrystalSprite;
@@ -85,6 +100,7 @@ import view.HitboxOverlayKey;
 import view.KeyboardInput;
 import view.MainMenuPanel;
 import view.MapLayer;
+import view.MissileSprite;
 import view.MouseCastInput;
 import view.PauseKey;
 import view.PausePanel;
@@ -93,6 +109,7 @@ import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.ProjectileSprite;
 import view.ScreenDeck;
+import view.ShockwaveSprite;
 import view.SlimeSprite;
 import view.SpellPathLayer;
 
@@ -172,6 +189,77 @@ public class Main {
     private static final int ARROW_DAMAGE = 2;
     private static final double ARROW_SPEED = 5;
     private static final double ARROW_SIZE = 10;
+    // Werebear (boss): every 5th wave replaces one slime with it. Its art is drawn at exactly 3x
+    // (the other mobs use 2x), so it is bigger than the orc yet, at 63 x 57, still fits the
+    // dungeon's 2-tile (64 px) corridors. 20 health in wave 5 and 5 more each later boss wave;
+    // clearing a boss wave heals 3 instead of 1. All timings are 6 ticks per animation frame.
+    static final String WEREBEAR = "werebear";
+    private static final double WEREBEAR_WIDTH = 63;
+    private static final double WEREBEAR_HEIGHT = 57;
+    private static final double WEREBEAR_SPEED = 1.3;
+    private static final int WEREBEAR_HEALTH = 20;
+    private static final int WEREBEAR_HEALTH_PER_RETURN = 5;
+    private static final int BOSS_WAVE_INTERVAL = 5;
+    private static final int BOSS_CLEAR_HEAL = 3;
+    static final int WEREBEAR_TICKS_PER_FRAME = 6;
+    // Move names: the boss's behaviour and its sprite sheets are matched up by these.
+    static final String WEREBEAR_SWIPE = "swipe";
+    static final String WEREBEAR_COMBO = "combo";
+    static final String WEREBEAR_SLAM = "slam";
+    static final String WEREBEAR_LEAP = "leap";
+    static final String WEREBEAR_ROAR = "roar";
+    static final String SHOCKWAVE = "shockwave";
+    // Every claw blow hits a strip 28 px across that runs 40 px (1.25 tiles) past the boss's
+    // edge toward where the player was when it aimed, so stepping sideways dodges it.
+    private static final double CLAW_REACH = 40;
+    private static final double CLAW_STRIP_WIDTH = 28;
+    // Swipe (9 frames): the claw lands on frame 5 for 3.
+    private static final int SWIPE_DAMAGE = 3;
+    static final int SWIPE_STRIKE_TICKS = 30;
+    static final int SWIPE_TICKS = 54;
+    // Lunge combo (13 frames), for a player up to 4 tiles away: a claw on frame 4, then a
+    // straight dash at three times its speed from frame 5 at where the player was after that
+    // claw (about 3.3 tiles at wave 5), and a second claw on frame 9; each hits for 2.
+    private static final int COMBO_DAMAGE = 2;
+    private static final double COMBO_RANGE = 4 * TILE_SIZE;
+    static final int COMBO_FIRST_STRIKE_TICKS = 24;
+    private static final int COMBO_LUNGE_START_TICKS = 30;
+    static final int COMBO_SECOND_STRIKE_TICKS = 54;
+    static final int COMBO_TICKS = 78;
+    private static final int COMBO_LUNGE_STEPS_PER_TICK = 3;
+    // Ground slam (9 frames): on frame 5 it sends a 40 px shockwave along the ground at 5 px a
+    // tick, up to 10 tiles, toward where the player is; it hits for 4. Walls stop it.
+    static final int SLAM_STRIKE_TICKS = 30;
+    static final int SLAM_TICKS = 54;
+    private static final double SHOCKWAVE_SIZE = 40;
+    private static final double SHOCKWAVE_SPEED = 5;
+    private static final double SHOCKWAVE_RANGE = 10 * TILE_SIZE;
+    private static final int SHOCKWAVE_DAMAGE = 4;
+    // Leap, for a player 5 to 10 tiles away: a 0.2 s crouch, a 0.6 s jump (48 px high at its
+    // peak) to just beside where the player was, and a 0.3 s recovery. Its landing spot, 16 px
+    // wider on every side, is shown from the crouch on; still standing there on landing costs 2.
+    private static final int LEAP_DAMAGE = 2;
+    private static final double LEAP_LANDING_PADDING = 16;
+    private static final int LEAP_CROUCH_TICKS = 12;
+    private static final int LEAP_FLIGHT_TICKS = 36;
+    private static final int LEAP_RECOVERY_TICKS = 18;
+    private static final double LEAP_PEAK_HEIGHT = 48;
+    private static final double LEAP_MIN_GAP = 5 * TILE_SIZE;
+    private static final double LEAP_MAX_GAP = 10 * TILE_SIZE;
+    // Calm: swipe or combo every 2 s, slam every 5 s, leap every 6 s, and a 0.5 s pause after
+    // every move. At half health it roars (its 4-frame hurt animation) and enrages: 30% faster,
+    // swipe or combo every 1.2 s, slam every 3.5 s, leap every 4 s, and a 0.3 s pause.
+    private static final int WEREBEAR_ATTACK_COOLDOWN_TICKS = 120;
+    private static final int WEREBEAR_SLAM_COOLDOWN_TICKS = 300;
+    private static final int WEREBEAR_LEAP_COOLDOWN_TICKS = 360;
+    private static final int WEREBEAR_LOCKOUT_TICKS = 30;
+    private static final int ENRAGED_ATTACK_COOLDOWN_TICKS = 72;
+    private static final int ENRAGED_SLAM_COOLDOWN_TICKS = 210;
+    private static final int ENRAGED_LEAP_COOLDOWN_TICKS = 240;
+    private static final int ENRAGED_LOCKOUT_TICKS = 18;
+    private static final double ENRAGE_HEALTH_SHARE = 0.5;
+    private static final double ENRAGED_SPEED_MULTIPLIER = 1.3;
+    static final int ROAR_TICKS = 24;
     // From wave 4 on, each mob is an archer 35% of the time, an orc 25%, and otherwise a slime.
     // Both chances then grow 2 points every wave until archers reach 50% and orcs 40% (from
     // wave 12), so the game keeps getting harder while at least 10% of mobs stay slimes.
@@ -285,8 +373,13 @@ public class Main {
 
         // Frameworks: Swing window, input, loop
         KeyboardInput keyboard = new KeyboardInput();
+        BossHealthBar bossBar = new BossHealthBar(SCREEN_WIDTH,
+                Map.of(WEREBEAR, "werebear-face.png"));
+        Map<String, MissileSprite> mobMissileSprites = Map.of(
+                EnemyProjectile.DEFAULT_TYPE_ID, new ArrowSprite(),
+                SHOCKWAVE, new ShockwaveSprite());
         EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, mobSprites,
-                new EnemyHealthBar(), new ArrowSprite());
+                new EnemyHealthBar(), mobMissileSprites, bossBar);
         ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
                 projectiles.getSprites());
         GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
@@ -466,10 +559,11 @@ public class Main {
     /**
      * Builds the game's wave line-up: slimes, then an archer in wave 2, an orc and an archer in
      * wave 3, then random mixes whose archer and orc odds grow every wave (see
-     * {@link ScriptedWaveRoster}).
+     * {@link ScriptedWaveRoster}). Every fifth wave, one slime is replaced by the werebear boss
+     * (see {@link BossWaveRoster}).
      *
      * @param random where the randomness for wave 4 on comes from
-     * @return the roster with the game's three kinds of mob
+     * @return the roster with the game's three kinds of mob and its boss
      */
     static WaveRoster createWaveRoster(Random random) {
         EnemyKind slime = new EnemyKind(SLIME, SLIME_WIDTH, SLIME_HEIGHT, SLIME_SPEED,
@@ -481,28 +575,73 @@ public class Main {
                 ARCHER_HEALTH, new RangedBehavior(ARCHER_SHOOT_RANGE, ARCHER_RETREAT_RANGE,
                         ARCHER_RELEASE_TICKS, ARCHER_SHOT_TICKS, ARCHER_COOLDOWN_TICKS,
                         new ArrowShot(ARROW_DAMAGE, ARROW_SPEED, ARROW_SIZE)));
-        return new ScriptedWaveRoster(slime, archer, orc, random,
+        WaveRoster ordinaryWaves = new ScriptedWaveRoster(slime, archer, orc, random,
                 new MobOdds(ARCHER_START_CHANCE, CHANCE_GROWTH_PER_WAVE, ARCHER_CAP_CHANCE),
                 new MobOdds(ORC_START_CHANCE, CHANCE_GROWTH_PER_WAVE, ORC_CAP_CHANCE));
+        return new BossWaveRoster(ordinaryWaves, createWerebear(), slime, BOSS_WAVE_INTERVAL,
+                WEREBEAR_HEALTH_PER_RETURN);
+    }
+
+    /**
+     * Builds the werebear boss: its four moves, its enraged phase, its solid body (touching it
+     * shoves the player), and the extra heal for clearing its wave.
+     *
+     * @return the boss kind, with its health for its first appearance
+     */
+    static EnemyKind createWerebear() {
+        StrikeZone claw = new StrikeZone(CLAW_REACH, CLAW_STRIP_WIDTH);
+        StrikeMove swipe = new StrikeMove(WEREBEAR_SWIPE, SWIPE_DAMAGE, claw,
+                SWIPE_STRIKE_TICKS, SWIPE_TICKS);
+        LungeComboMove combo = new LungeComboMove(WEREBEAR_COMBO, COMBO_DAMAGE, claw,
+                COMBO_FIRST_STRIKE_TICKS, COMBO_LUNGE_START_TICKS, COMBO_SECOND_STRIKE_TICKS,
+                COMBO_TICKS, COMBO_LUNGE_STEPS_PER_TICK);
+        SlamWaveMove slam = new SlamWaveMove(WEREBEAR_SLAM, SLAM_STRIKE_TICKS, SLAM_TICKS,
+                new GroundWave(SHOCKWAVE, SHOCKWAVE_SIZE, SHOCKWAVE_SPEED, SHOCKWAVE_RANGE,
+                        SHOCKWAVE_DAMAGE));
+        LeapMove leap = new LeapMove(WEREBEAR_LEAP, LEAP_DAMAGE, LEAP_LANDING_PADDING,
+                LEAP_CROUCH_TICKS, LEAP_FLIGHT_TICKS, LEAP_RECOVERY_TICKS, LEAP_PEAK_HEIGHT);
+        EnrageRule enrage = new EnrageRule(ENRAGE_HEALTH_SHARE, ENRAGED_SPEED_MULTIPLIER,
+                new BossPace(ENRAGED_ATTACK_COOLDOWN_TICKS, ENRAGED_SLAM_COOLDOWN_TICKS,
+                        ENRAGED_LEAP_COOLDOWN_TICKS, ENRAGED_LOCKOUT_TICKS),
+                new RoarMove(WEREBEAR_ROAR, ROAR_TICKS));
+        BossBehavior moves = new BossBehavior(swipe, combo, slam, leap,
+                new BossRanges(COMBO_RANGE, LEAP_MIN_GAP, LEAP_MAX_GAP),
+                new BossPace(WEREBEAR_ATTACK_COOLDOWN_TICKS, WEREBEAR_SLAM_COOLDOWN_TICKS,
+                        WEREBEAR_LEAP_COOLDOWN_TICKS, WEREBEAR_LOCKOUT_TICKS),
+                enrage);
+        return new EnemyKind(WEREBEAR, WEREBEAR_WIDTH, WEREBEAR_HEIGHT, WEREBEAR_SPEED,
+                WEREBEAR_HEALTH, new ShovingBehavior(moves), true, BOSS_CLEAR_HEAL);
     }
 
     /**
      * Loads the artwork for each kind of mob, by type ID.
      *
-     * @return the sprites for the slime, the armored orc and the skeleton archer; every one
-     *     flinches with its hurt animation when hurt
+     * @return the sprites for the slime, the armored orc, the skeleton archer and the werebear;
+     *     every one flinches with its hurt animation when hurt
      * @throws IllegalStateException if a sheet is missing or has an unexpected layout
      */
     static Map<String, EnemySprite> createMobSprites() {
         String orc = "/sprites/enemy/orc/armored-orc-";
         String archer = "/sprites/enemy/skeleton-archer/skeleton-archer-";
+        String werebear = "/sprites/enemy/werebear/werebear-";
+        // The werebear has a sheet per move; its leap plays its walk (a running jump) and its
+        // roar its hurt animation.
+        Map<String, String> werebearMoves = Map.of(
+                WEREBEAR_SWIPE, werebear + "swipe.png",
+                WEREBEAR_COMBO, werebear + "combo.png",
+                WEREBEAR_SLAM, werebear + "slam.png",
+                WEREBEAR_LEAP, werebear + "walk.png",
+                WEREBEAR_ROAR, werebear + "hurt.png");
         return Map.of(
                 SLIME, new SlimeSprite(),
                 ORC, new EnemySprite(orc + "idle.png", orc + "walk.png", orc + "attack.png",
                         orc + "hurt.png", orc + "death.png", ORC_TICKS_PER_FRAME),
                 ARCHER, new EnemySprite(archer + "idle.png", archer + "walk.png",
                         archer + "attack.png", archer + "hurt.png", archer + "death.png",
-                        ARCHER_TICKS_PER_FRAME));
+                        ARCHER_TICKS_PER_FRAME),
+                WEREBEAR, new EnemySprite(werebear + "idle.png", werebear + "walk.png", null,
+                        werebearMoves, werebear + "hurt.png", werebear + "death.png",
+                        WEREBEAR_TICKS_PER_FRAME));
     }
 
     /**

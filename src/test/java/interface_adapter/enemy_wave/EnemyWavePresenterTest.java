@@ -50,7 +50,8 @@ class EnemyWavePresenterTest {
     void hurtValuesReachTheDisplayData() {
         presenter.prepareSuccessView(output(1,
                 new EnemyOutputData(10, 20, 50, 42, false, false, false, 0, 3, 5,
-                        "armored_orc", false, 0, new EnemyOutputData.Status(true, 7))));
+                        "armored_orc", false, 0,
+                        new EnemyOutputData.Status("", true, 7, false, false))));
 
         EnemyDisplayData enemy = viewModel.getState().getEnemies().get(0);
         assertTrue(enemy.hasBeenHurt());
