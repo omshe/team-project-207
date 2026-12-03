@@ -1,8 +1,10 @@
 package use_case.generate_mob_waves;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.Enemy;
 import entity.EnemyWave;
@@ -92,6 +94,72 @@ class MobKindsTest {
         assertEquals(5, enemies.get(1).getMaxHealth());
         assertEquals(20, enemies.get(0).getWidth());
         assertEquals("big", outputs.get(0).getEnemies().get(1).getTypeId());
+    }
+
+    @Test
+    void behavioursMoveUnderTheInteractorsMovementRules() {
+        EnemyKind shy = new EnemyKind("small", 20, 10, 2, 1,
+                (enemy, context) -> enemy.retreatFrom(context.getPlayerHitbox(),
+                        context.getMovementSpace()));
+        GenerateMobWavesInteractor interactor = interactor(new SingleKindRoster(shy));
+        interactor.execute(new GenerateMobWavesInputData(1, 0));
+        Hitbox playerBox = new Hitbox(player.getX(), player.getY(), player.getSize(),
+                player.getSize());
+        List<Double> before = new ArrayList<>();
+        for (Enemy enemy : wave.getActiveEnemies()) {
+            before.add(enemy.getHitbox().separationFrom(playerBox));
+        }
+
+        for (int tick = 0; tick < 50; tick++) {
+            interactor.execute(new GenerateMobWavesInputData(0, 0));
+        }
+
+        List<Enemy> enemies = wave.getActiveEnemies();
+        for (int index = 0; index < enemies.size(); index++) {
+            Hitbox box = enemies.get(index).getHitbox();
+            // They backed away but the world's edge stopped them.
+            assertTrue(box.separationFrom(playerBox) >= before.get(index));
+            assertTrue(box.isInsideWorld(960, 640));
+        }
+    }
+
+    @Test
+    void chasingGoesThroughTheInjectedChaseStrategy() {
+        EnemyKind chaser = new EnemyKind("small", 20, 10, 1, 1,
+                (enemy, context) -> context.chasePlayer(enemy));
+        List<Enemy> chased = new ArrayList<>();
+        List<Hitbox> targets = new ArrayList<>();
+        List<StandableArea> terrains = new ArrayList<>();
+        ChaseStrategy recording = (enemy, target, space, terrain) -> {
+            chased.add(enemy);
+            targets.add(target);
+            terrains.add(terrain);
+        };
+        GenerateMobWavesInteractor interactor = new GenerateMobWavesInteractor(new Session(),
+                new GenerateMobWavesOutputBoundary() {
+                    @Override
+                    public void prepareSuccessView(GenerateMobWavesOutputData outputData) {
+                        outputs.add(outputData);
+                    }
+
+                    @Override
+                    public void prepareFailView(GenerateMobWavesOutputData outputData,
+                                                String message) {
+                        outputs.add(outputData);
+                    }
+                },
+                new EdgeSpawnPositionStrategy(16), new MobWaveSettings(3, 56, 34, 2),
+                new SingleKindRoster(chaser), Knockback.none(), recording, 960, 640);
+
+        interactor.execute(new GenerateMobWavesInputData(1, 0));
+
+        assertEquals(wave.getActiveEnemies(), chased);
+        assertEquals(player.getX(), targets.get(0).getX());
+        assertEquals(player.getY(), targets.get(0).getY());
+        // The map-only rule includes the world's edges.
+        StandableArea terrain = terrains.get(0);
+        assertTrue(terrain.isStandable(new Hitbox(10, 10, 20, 20)));
+        assertFalse(terrain.isStandable(new Hitbox(950, 10, 20, 20)));
     }
 
     @Test

@@ -85,6 +85,19 @@ class MobMissileTest {
     }
 
     @Test
+    void secondArrowInTheSameTickIgnoresAnAlreadyDefeatedPlayer() {
+        player.takeDamage(8);
+        // Both end their first step touching the player's left edge.
+        wave.addEnemyProjectile(new EnemyProjectile(441, 315, 10, 10, 5, 0, 2));
+        wave.addEnemyProjectile(new EnemyProjectile(441, 300, 10, 10, 5, 0, 2));
+
+        tick();
+
+        assertEquals(0, player.getHealth());
+        assertTrue(wave.getEnemyProjectiles().isEmpty());
+    }
+
+    @Test
     void diagonalMissileClippingPlayerCornerStillHits() {
         // Both ends of the step miss the player's bottom-left corner; the path between does not.
         wave.addEnemyProjectile(new EnemyProjectile(444, 341.5, 10, 10, 3.5355, 3.5355, 2));

@@ -96,6 +96,29 @@ class EnemyProjectileAndRetreatTest {
     }
 
     @Test
+    void retreatFromExactlyOnTopWhileFacingLeftBacksAwayToTheRight() {
+        Enemy archer = new Enemy(303, 101, 42, 46, 2);
+        archer.faceToward(new Hitbox(0, 101, 10, 10));
+
+        archer.retreatFrom(threat, (current, next) -> true);
+
+        assertEquals(305, archer.getX(), 1e-9);
+    }
+
+    @Test
+    void blockedDiagonalRetreatSlidesHorizontallyFirst() {
+        Enemy archer = new Enemy(100, 150, 42, 46, 2);
+        // Only purely horizontal steps are allowed.
+        MovementSpace horizontalOnly = (current, next) -> next.getY() == current.getY();
+
+        archer.retreatFrom(threat, horizontalOnly);
+
+        assertEquals(98, archer.getX(), 1e-9);
+        assertEquals(150, archer.getY(), 1e-9);
+        assertTrue(archer.isMoving());
+    }
+
+    @Test
     void defeatedEnemyDoesNotRetreat() {
         Enemy archer = new Enemy(100, 101, 42, 46, 2);
         archer.defeat();
