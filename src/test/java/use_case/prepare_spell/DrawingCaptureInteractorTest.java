@@ -34,9 +34,15 @@ class DrawingCaptureInteractorTest {
         assertEquals(1, drawing.strokes().size());
         assertEquals(3, drawing.strokes().get(0).points().size());
         assertEquals(10, drawing.bounds().minX());
+        assertEquals(12, drawing.bounds().minY());
+        assertEquals(40, drawing.bounds().maxX());
         assertEquals(42, drawing.bounds().maxY());
         assertEquals(150, drawing.aim().horizontal());
         assertEquals(281, drawing.aim().vertical());
+        assertEquals(100, drawing.viewport().worldX());
+        assertEquals(200, drawing.viewport().worldY());
+        assertEquals(2, drawing.viewport().worldPerX());
+        assertEquals(3, drawing.viewport().worldPerY());
         assertEquals(Result.SUBMITTED, results.last.result());
     }
 
