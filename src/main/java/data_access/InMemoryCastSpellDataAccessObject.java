@@ -8,13 +8,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import use_case.cast_spell.CastSpellDataAccessInterface;
+import use_case.cast_spell.EnemyTargetingDataAccessInterface;
 import use_case.cast_spell.UpdateProjectilesDataAccessInterface;
 
 /**
  * Shares in-memory session state between projectile launching and simulation.
  */
 public final class InMemoryCastSpellDataAccessObject
-        implements CastSpellDataAccessInterface, UpdateProjectilesDataAccessInterface {
+        implements CastSpellDataAccessInterface, UpdateProjectilesDataAccessInterface,
+        EnemyTargetingDataAccessInterface {
 
     private final Player player;
     private final EnemyWave enemyWave;

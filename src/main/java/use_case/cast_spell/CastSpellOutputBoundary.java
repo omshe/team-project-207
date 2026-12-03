@@ -6,14 +6,14 @@ package use_case.cast_spell;
 public interface CastSpellOutputBoundary {
 
     /**
-     * Presents success after one projectile has been stored.
+     * Presents success after one cast has performed its registered effect.
      *
-     * @param outputData the launched spell's identity
+     * @param outputData the accepted spell's identity and new immediate events
      */
     void prepareSuccessView(CastSpellOutputData outputData);
 
     /**
-     * Presents a rejected request. No projectile was stored for that request.
+     * Presents an expected rejection with no gameplay mutation or new effect events.
      *
      * @param errorMessage the reason casting failed
      */
