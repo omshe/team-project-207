@@ -221,9 +221,17 @@ Main success scenario:
 4. The game submits that stroke once, fixes its world aim at the centre of its bounds
    using the displayed camera, and confirms submission as the visible ink fades.
 5. The game recognizes the spell. If available, it queues one cast toward the fixed aim.
+   Current castable glyphs are a circle (Fireball), diamond (Crystal Burst), and zigzag
+   (Chain Lightning). The star glyph supplies Meteor Shower when its prepared integration
+   is included; it is recognized but unavailable in the current checkout.
+
+Each drag is one submission. Left Shift does not group strokes or submit drawings;
+separate drags do not combine into one spell.
 
 Extensions:
-- 2a. The player cancels, switches away, loses the drawing surface, or leaves it while tracing.
+
+- 2a. The player cancels, switches away, loses focus or the drawing surface, resizes the
+  surface, changes display scale, or leaves it while tracing.
   The game clears the ink. The next press inside the arena starts a fresh drawing.
 - 2b. The drawing input becomes invalid or the drawing exceeds the capture limit.
   The game clears the ink, shows feedback and submits nothing.
@@ -243,28 +251,74 @@ Primary actor: Player
 
 Preconditions: An active game has received a supported spell and a captured world aim point.
 
-Trigger: A cast request arrives. In development casting mode, a left click requests Fireball, and a fresh E-key press requests Crystal Burst toward the current mouse cursor.
+Trigger: A cast request arrives from Prepare a Spell. In development casting mode,
+left-click requests Fireball, a fresh E press requests Crystal Burst, and a fresh F press
+requests Chain Lightning toward the current cursor. Meteor Shower has no development shortcut.
+
+Availability: The current checkout registers Fireball, Crystal Burst and Chain Lightning.
+Meteor Shower is implemented in a prepared integration package but is absent from this
+checkout's source and registry. Its behavior below documents that implementation for
+integration; it is not an additional available spell until its handler, updater and
+presentation are wired. No merge or review status is implied.
+
+Success outcome: One supported spell effect starts using the captured world aim. Its hits
+reduce eligible living enemies' health, with flight, bolts or landing effects showing the cast.
 
 Main success scenario:
-1. The game validates the spell and aim point.
-2. One projectile launches from the player's current centre and keeps its initial direction.
-3. The first living enemy contacted loses the spell's damage in health, and a visual impact plays once. Fireball is a blast: every other living enemy overlapping the 3 x 3 tile square around the impact loses the same damage. An enemy at 0 health is defeated (Use Case 2, step 7).
-4. For Crystal Burst, that impact also releases three shards in a forward fan.
-5. Each shard follows its own straight line until its first living-enemy hit or world exit. Shards fly through the enemy the core hit, so one cast never strikes the same enemy twice.
-6. Shards never split again. World exit removes any projectile without an impact effect.
+
+1. The game validates the spell, finite aim and living player, including the spell's
+   direction or targeting requirements.
+2. The game starts the selected registered effect using the fixed aim (the Meteor path
+   applies when its prepared integration is included):
+   - Fireball launches one projectile from the player's current centre in a fixed direction.
+   - Crystal Burst launches one core in the same way.
+   - Chain Lightning instantly selects a chain of up to four distinct living enemies.
+   - Meteor Shower starts a fixed circle centred on the aim, with staggered falling stars.
+3. The effect applies its damage:
+   - Fireball hits the first living enemy contacted and every other living enemy whose
+     hitbox overlaps the 3 × 3 tile square centred on that impact, once per impact.
+   - Crystal Burst damages the first enemy contacted and releases three shards in a forward
+     fan. Each shard flies straight until its first eligible living-enemy hit or world exit.
+     Shards pass through the enemy hit by the core and never split again.
+   - Chain Lightning damages each selected enemy once, immediately. It chooses the first
+     eligible enemy nearest the aim, then the nearest unvisited enemy within jump range;
+     distance ties use the existing enemy order. The chain never repeats an enemy.
+   - Meteor Shower resolves each scheduled landing against enemies present at that moment.
+     A target must overlap both that landing's local square splash and the overall circle.
+     Each landing damages an eligible enemy once; survivors may be hit by later landings.
+4. An enemy reaching 0 health is defeated (Use Case 2, step 7). Flight and impact visuals,
+   the captured lightning path, and meteor descent/flash playback show the result without
+   applying additional damage. World exit removes a projectile without an impact effect.
 
 Extensions:
-- 1a. The spell is unknown or the aim is invalid/coincident: feedback appears and nothing launches.
-- 1b. The player has been defeated: feedback appears and nothing launches.
-- 2a. The player, mouse or an enemy moves: existing projectiles keep their velocities.
-- 2b. A projectile passes the aim point: it continues travelling.
-- 3a. Several contacts tie: only the first enemy in stable order is hit.
-- 3b. The enemy survives the damage: it keeps fighting with less health.
-- 5a. An enemy moves out of a shard's path: the shard misses and continues without steering.
 
-Damage: Fireball deals 1 to everything in its blast. The Crystal Burst core deals 3 to the enemy
-it hits, and each shard deals 1 to a different enemy (shards pass through the one the core hit,
-so a Crystal Burst deals 3 to a single target). Status effects remain future work.
+- 1a. The spell is unknown or the aim is nonfinite: feedback appears and no effect starts.
+- 1b. The player has been defeated: feedback appears and no effect starts.
+- 1c. Fireball or Crystal Burst cannot derive a finite, nonzero direction, including an aim
+  at the launch centre: feedback appears and no projectile launches. A finite aim at the
+  player is valid for Meteor Shower; Chain Lightning instead checks for an eligible target.
+- 2a. Chain Lightning finds no first target within its aim tolerance and caster reach:
+  feedback appears, with no damage or bolt path. A shorter chain is valid when no further
+  eligible target is within jump range.
+- 2b. A Meteor Shower is aimed at empty space, or every landing misses: the full shower
+  still animates. A landing outside world bounds deals no damage and still has a visual.
+- 2c. The player, pointer, camera or an enemy moves after casting: projectiles retain their
+  velocities, Chain's captured path stays fixed, and Meteor's circle and landings stay fixed
+  in the world. Projectiles continue beyond the aim point.
+- 3a. Projectile contacts tie: the first enemy in stable order is the direct target.
+- 3b. An enemy survives a hit: it keeps fighting with less health.
+- 3c. An enemy moves out of a shard's path: the shard misses and continues without steering.
+- 3d. An enemy enters Meteor's area later: a later landing can hit it. An enemy whose hitbox
+  is wholly outside the circle is protected, even if a local splash extends beyond it.
+
+Current damage defaults: Fireball 1 per enemy in its blast; Crystal Burst core 3 and each
+shard 1; Chain Lightning 1 per selected enemy. The prepared Meteor implementation starts at
+1 per eligible enemy per landing. These are configurable combat values, not new health
+rules. Its medium-v3 pattern has 24 landings within a 240-world-pixel radius,
+a 96 × 96 local splash, and a
+360-tick (6-second at 60 Hz) lifetime. The last landing is at tick 288 (4.8 seconds).
+Descent, standing in the circle and fading flashes do not deal damage. Status effects,
+mana and cooldown gates remain future work. See [the spell specification](docs/specs/enemy-and-fireball.md#omer-prepare-and-cast-a-spell).
 
 ### Use Case 5
 Name: Enter the world
@@ -495,7 +549,14 @@ Relevant methods:
 ### Entity 2: Spell
 Represents a spell and the drawing pattern used to activate it.
 
-*Implemented for the MVP:* Spell defines getId() and getName(), and FireballSpell/CrystalBurstSpell provide their identifiers and display names. Damage is implemented per projectile type: each `ProjectileDefinition` has a damage and a blast size (Fireball 1 in a 96 px blast, Crystal Burst core 3, shards 1). applyEffect(Enemy) for status effects remains **planned**.
+*Implemented:* `Spell` defines `getId()` and `getName()`. Fireball, Crystal Burst and
+Chain Lightning provide their identities and display names. The prepared Meteor integration
+provides Meteor Shower under the stable recognition ID `starburst`. `ProjectileDefinition`
+supplies damage and blast size for Fireball and Crystal projectiles; `ChainLightningSettings`
+supplies Chain's numeric damage and targeting limits. The prepared `MeteorShowerSettings`
+supplies Meteor's damage, area and schedule. Casting uses the
+existing enemy damage API. The fields and methods below remain conceptual; `applyEffect`
+for status effects is **planned**.
 
 Instance variables:
 - String name — spell’s name.
@@ -609,22 +670,47 @@ Wave 1 starts as soon as you enter the arena: three slimes appear near the edges
 when they reach you. They find their way around walls and water, and around each other instead of stacking.
 Player-water collision is deferred, so the player can cross water.
 Press and drag the **left mouse button** inside the arena to draw. Release it to submit
-one spell. Each new drag starts a fresh drawing. Clicks and tiny drags clear quietly.
-Press **Escape** during a drag to cancel it. Press Escape while idle to pause.
+one spell. Each new drag starts a fresh drawing; Left Shift does not group multiple strokes.
+Clicks and tiny drags clear quietly. Press **Escape** during a drag to cancel it; press a
+fresh Escape while idle to pause. Leaving the surface, losing focus, resizing or changing
+display scale cancels an unfinished drag. Camera movement alone does not cancel it.
 
-Draw a circle for Fireball or a diamond for Crystal Burst. When the local model
-recognizes an available spell, the wizard casts it toward the centre of the drawing
-as captured at submission. The model recognizes eight spell IDs. If a recognized
-spell is unavailable, the game names it. If the drawing is rejected, the game asks
-you to redraw.
+Draw a circle for **Fireball**, a diamond for **Crystal Burst**, or a zigzag for **Chain
+Lightning**. A star retains the recognition ID `starburst`. The prepared **Meteor Shower**
+integration uses that existing star glyph and replaces the original Starburst effect;
+it is not a second star spell. Meteor is not installed in this checkout, so an accepted
+star currently produces the named unavailable-spell message. After Meteor integration,
+the same star queues Meteor Shower. The local CNN recognizes eight IDs; the current
+registry makes three available, or four with Meteor integrated. A recognized available
+spell automatically queues one cast at the drawing's bounding-box centre, converted to
+world coordinates using the last painted camera at release. That aim stays fixed during
+recognition and subsequent movement. An unavailable spell is named; a rejected drawing
+prompts a redraw, and recognition failure shows retry feedback.
 
 To test spells directly, launch with `-Dspellbook.developmentCasting=true`
-(IntelliJ Run Configuration → VM options). In development casting mode, **left-click**
-to cast Fireball toward the pointer, or press **E** to cast Crystal Burst toward the
-current cursor on the game surface. Crystal Burst splits into three shards on contact.
-Both spells cross water. Slimes have 1 health: a Fireball defeats the slime it hits and every
-slime within a 3 x 3 tile square around the impact; the Crystal Burst core deals 3 damage and
-each shard 1. A defeated slime plays its death animation and disappears.
+(IntelliJ Run Configuration → VM options). This selects development input in place of drawing:
+
+| Control | Cast |
+| --- | --- |
+| Left-click | Fireball toward the clicked location |
+| Fresh E press | Crystal Burst toward the current cursor |
+| Fresh F press | Chain Lightning toward the current cursor |
+
+Neither the current wiring nor the prepared Meteor integration assigns a Meteor
+development key. Its star glyph casts it in normal drawing mode once integrated.
+E and F ignore held-key repeats, and an unavailable or out-of-surface pointer
+does not cast. If either key was held at focus loss, release it after returning before
+pressing again. Pointer aim is converted through the displayed camera once before queuing.
+
+Fireball and Crystal Burst fly across terrain in straight lines. Fireball deals 1 damage
+to its direct target and other living enemies overlapping its 96 × 96 impact square.
+Crystal's core deals 3, then splits into three 1-damage shards that pass through the core's
+target. Chain Lightning instantly hits up to four distinct living enemies for 1 each and
+shows angular gold-white bolts with an amber glow (Gold Snap). In its prepared
+implementation, Meteor fixes a 240-world-pixel-radius circle at the aim and schedules
+24 local landings, initially dealing 1 per eligible enemy per landing. Survivors and late entrants can be hit by later landings;
+wholly outside targets are protected. Empty landings still animate. Falling trails and
+fading flashes deal no damage. Defeated enemies play their death animation and disappear.
 
 You start with 10 health. A slime touching you hits for 1, at most once a second per slime,
 knocking you back one tile while the wizard plays its hurt animation. At 0 health the game
@@ -695,7 +781,8 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 
 ### Architecture (Prepare a Spell)
 
-- `use_case/prepare_spell`: one stroke per drag, minimum capture span, immutable originals, fixed aim,
+- `use_case/prepare_spell`: one stroke per mouse drag/release (no Shift grouping), minimum
+  capture span, immutable originals, fixed world aim,
   and input, output and admission boundaries.
 - `interface_adapter/drawing`: translates input, presents drawing state, and adapts original
   geometry to the clean image renderer.
@@ -712,6 +799,41 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 
 See the [capture specification](docs/specs/drawing-capture.md) for the source image and
 recognition handoff contracts.
+
+### Architecture (Cast a Spell, Omer)
+
+`CastSpellConfiguration` wires one `CastSpellDispatcher` and one `CastSpellController` queue.
+The current dispatcher registers `fireball` and `crystal_burst` with the projectile caster
+and `chain_lightning` with the instant chain handler. The prepared Meteor integration
+extends that same registry with `starburst` and its scheduled handler. The combined
+available-ID set feeds recognition, so availability follows the handlers actually wired
+into the build rather than the model's eight labels or the projectile definitions alone.
+
+Drawing recognition and development controls queue the same immutable spell ID/world-aim
+request. On the game-loop thread the controller drains requests, invokes the void casting
+input boundary and updates projectiles. Meteor integration adds its updater after the
+projectile update. Each handler reports one cast success or failure through the use-case-owned
+output boundary. `Main` wires the shared player, enemy wave and session DAO through narrow
+use-case data-access ports. Dependencies point inward; the view reads adapter display
+values, and no entity or interactor imports Swing.
+
+Damage uses `Enemy.takeDamage(int)` and the existing health/defeat rules. Aayaan retains
+enemy combat and balance ownership; Jordan owns player/health UI; Seran owns world/camera
+integration. Spell effects do not add a separate health, movement or terrain system.
+
+`CastSpellPresenter` publishes immutable display snapshots and feedback in `CastSpellViewModel`.
+Projectile snapshots and impacts are separate from Chain path events. Each event family
+has a retained queue drained by its own rendering consumer. The prepared Meteor integration
+adds independent shower snapshots, impact events and a simulation/animation clock, preserving
+existing feedback, projectile state and queued events. The projectile simulation tick also
+drives Chain's cosmetic playback; each Meteor cast has its own age. Pausing skips updates
+without catching up, and player defeat freezes simulation progress. Renderers apply no damage.
+
+Current registration and tunable values live in `Main.createCastConfiguration` and
+`Main.createProjectileConfiguration`; the prepared integration supplies the Meteor additions
+to those boundaries. See [the feature spec](docs/specs/enemy-and-fireball.md#omer-prepare-and-cast-a-spell)
+for targeting, timing and availability details.
+
 ### Architecture (Crystal Burst, Omer)
 
 `Spell` still supplies identity. `ProjectileDefinition` supplies per-type speed and dimensions;
@@ -720,7 +842,7 @@ recognition handoff contracts.
 
 `ProjectileImpactBehavior` is a Strategy owned by `use_case.cast_spell`. The terminal strategy
 returns no children; the shatter strategy returns three spawn descriptions. The update interactor
-consumes the core, defeats the enemy, retains one impact and adds children after iterating the
+consumes the core, applies numeric damage, retains one impact and adds children after iterating the
 original snapshot. Newborns are displayed immediately and first move on the next tick.
 
 The presenter propagates both IDs and actual velocity into immutable display values.
@@ -734,18 +856,53 @@ a documented defensive exception for unknown runtime types. Legacy constructors 
 available. No entity imports a use case or graphics class. See [the feature spec](docs/specs/crystal-burst.md)
 and [the diagrams](docs/diagrams/crystal-burst.puml).
 
-In development casting mode (`-Dspellbook.developmentCasting=true`), a left click
-requests Fireball and a fresh E press requests Crystal Burst. Both controls use
-the same casting queue. Crystal Burst takes its aim from the cursor position on
-the game surface at the moment E is pressed.
+Development left-click, E and F all use the shared casting queue described above.
+`CrystalCastInput` and `ChainLightningCastInput` capture the cursor once per fresh key press
+and are registered as key and focus listeners; focus return itself never casts.
 
-`CrystalCastInput` lives in `view` and is registered as a key and focus listener. It samples
-the pointer once per E press, ignoring repeat presses until E is released. A missing,
-inaccessible or out-of-surface pointer consumes the press without casting. Gameplay aim
-validation still happens in the interactor, so a coincident aim shows the existing failure.
-If E was held when focus was lost, release E once after returning to the game before pressing
-it again; focus return itself never casts. Existing queued legitimate requests remain queued.
-Movement keys and the F3 overlay binding are unchanged.
+### Architecture (Chain Lightning, Omer)
+
+`ChainLightningCastInteractor` selects living targets deterministically by centre distance:
+the first is nearest the captured aim within aim tolerance and caster reach, then each jump
+chooses the nearest unvisited enemy within jump range. Ties keep source enemy order and
+identity tracking prevents repeats. It captures the whole world path before applying damage
+once to each selected enemy. There is no projectile flight or later collision for this spell.
+
+The presenter publishes one immutable `SpellPathOutputData` as adapter path values.
+`SpellPathLayer` retains the event; `GoldSnapRenderer` draws the selected angular gold-white
+bolts, amber glow and cosmetic splinters. All segments appear together, and later enemy or
+camera movement does not retarget them. Playback is cosmetic, using eight poses at two
+projectile-animation ticks per pose under normal painting; slow paints can extend the fade.
+Current configurable defaults are four targets, 320-world-pixel initial reach, 64-pixel aim
+tolerance, 192-pixel jump range and 1 damage per target.
+
+### Architecture (Meteor Shower, Omer)
+
+**Prepared integration:** the following describes the implemented Meteor package, not
+code currently present in this checkout. It extends the existing casting foundation.
+
+`MeteorShowerSpell` displays Meteor Shower with stable ID `starburst`, preserving the star
+glyph and model label mapping. `CastMeteorShowerInteractor` stores one fixed world centre
+and immutable `MeteorShowerSettings`. `UpdateMeteorShowersInteractor` resolves the schedule
+on the game-loop thread through narrow insertion/update and enemy-targeting ports on the
+shared DAO. Each cast owns an independent age and next-landing index; meteor descents do
+not enter the Fireball/Crystal projectile list.
+
+The medium-v3 pattern contains 24 staggered landings in a 240-world-pixel-radius circle.
+Each due landing takes fresh living-enemy targets with strict overlap of its 96 × 96 splash
+square and the overall circle, then applies 1 damage once per selected enemy. Later landings
+may hit survivors again. The centre is not clamped or moved at world boundaries; out-of-world
+landings have visuals without hits. Walls do not intercept descents or alter terrain.
+The current reference schedule runs from tick 60 to 288 and the cast expires at tick 360.
+
+The presenter supplies immutable shower snapshots and landing events. `MeteorShowerLayer`
+owns a separate retained impact queue consumer, and `MeteorShowerSprite` draws fixed-world
+descents and flashes through the existing camera transform. Descent lasts about 0.72 seconds;
+the four impact poses occupy about 0.48 seconds under normal painting. Delayed paints can
+extend the cosmetic flash without postponing or repeating a hit. The meteor clock continues
+while the player is alive even if no showers remain, so retained flashes can finish; it does
+not replace the projectile/Chain clock. Standing in the circle, descending trails and fading
+flashes never apply damage. Numeric balance remains configurable in application wiring.
 
 ### Architecture (Load Map, Seran)
 
