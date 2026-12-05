@@ -90,9 +90,9 @@ class ChainLightningWiringTest {
         TileType wall = new BasicTileType(2, false);
         // One row of 32-pixel tiles with a wall in the fourth column (x 96 to 128).
         TileMap walled = new TileMap(new TileType[][] {
-            {floor, floor, floor, wall, floor, floor}}, 32);
+                {floor, floor, floor, wall, floor, floor, floor, floor}}, 32);
         Enemy near = new Enemy(60, 10, 10, 10, 0, 10);
-        Enemy pastWall = new Enemy(140, 10, 10, 10, 0, 10);
+        Enemy pastWall = new Enemy(200, 10, 10, 10, 0, 10);
         EnemyWave wave = new EnemyWave();
         wave.startNextWave(List.of(near, pastWall));
         CastSpellViewModel model = new CastSpellViewModel();
@@ -105,7 +105,8 @@ class ChainLightningWiringTest {
         assertEquals(8, near.getHealth());
         assertEquals(10, pastWall.getHealth());
 
-        controller.queueCast("chain_lightning", 145, 15);
+        // Keep the visible enemy outside the 128-pixel radius of this blocked aim.
+        controller.queueCast("chain_lightning", 205, 15);
         controller.tick();
         assertEquals(10, pastWall.getHealth());
         assertEquals("Walls or water block the lightning.",
