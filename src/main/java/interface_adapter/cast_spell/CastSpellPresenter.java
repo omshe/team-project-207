@@ -5,15 +5,20 @@ import java.util.List;
 import java.util.Objects;
 import use_case.cast_spell.CastSpellOutputBoundary;
 import use_case.cast_spell.CastSpellOutputData;
+import use_case.cast_spell.MeteorImpactOutputData;
+import use_case.cast_spell.MeteorShowerOutputData;
 import use_case.cast_spell.ProjectileImpactOutputData;
 import use_case.cast_spell.ProjectileOutputData;
 import use_case.cast_spell.SpellPathOutputData;
+import use_case.cast_spell.UpdateMeteorShowersOutputBoundary;
+import use_case.cast_spell.UpdateMeteorShowersOutputData;
 import use_case.cast_spell.UpdateProjectilesOutputBoundary;
 import use_case.cast_spell.UpdateProjectilesOutputData;
 
 /** Converts casting results and simulation outputs into values for the view. */
 public final class CastSpellPresenter
-        implements CastSpellOutputBoundary, UpdateProjectilesOutputBoundary {
+        implements CastSpellOutputBoundary, UpdateProjectilesOutputBoundary,
+        UpdateMeteorShowersOutputBoundary {
     private final CastSpellViewModel viewModel;
 
     /**
@@ -68,5 +73,26 @@ public final class CastSpellPresenter
         }
 
         viewModel.updateProjectiles(outputData.getTick(), projectiles, impacts);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void present(UpdateMeteorShowersOutputData outputData) {
+        List<MeteorShowerDisplayData> showers = new ArrayList<>();
+        for (MeteorShowerOutputData shower : outputData.getShowers()) {
+            List<MeteorShowerDisplayData.Landing> landings = new ArrayList<>();
+            for (MeteorShowerOutputData.Landing landing : shower.getLandings()) {
+                landings.add(new MeteorShowerDisplayData.Landing(
+                        landing.getX(), landing.getY(), landing.getDueTick()));
+            }
+            showers.add(new MeteorShowerDisplayData(shower.getCastId(), shower.getCenterX(),
+                    shower.getCenterY(), shower.getRadius(), shower.getAgeTicks(), landings));
+        }
+        List<MeteorImpactDisplayData> impacts = new ArrayList<>();
+        for (MeteorImpactOutputData impact : outputData.getImpacts()) {
+            impacts.add(new MeteorImpactDisplayData(impact.getCastId(), impact.getX(),
+                    impact.getY()));
+        }
+        viewModel.updateMeteorShowers(outputData.getTick(), showers, impacts);
     }
 }
