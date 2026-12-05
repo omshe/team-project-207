@@ -753,6 +753,25 @@ Press F3 to show or hide the mobs' hitboxes.
 - `view`: `GameWindow` (JFrame), `GamePanel` (draws), `KeyboardInput` (records held keys), `PlayerSprite` + `SpriteAnimation` (draw the wizard's idle/walk animations from `src/main/resources/sprites/wizard`, flipped when facing left).
 - `app`: `GameLoop` (60 ticks/s thread: input -> player update -> mob-wave update -> queued casts and projectile update -> repaint) and `Main` (builds and wires everything).
 
+### Architecture (Unfinished-run progress, Seran)
+
+- `entity/RunProgress`: immutable run identity, wave to restart, remaining health, and active
+  playtime in milliseconds. Wave numbers start at one; health and elapsed time cannot be negative.
+- `use_case/save_run`: validates a consistent current-run snapshot and saves it through a
+  storage interface. Missing or defeated runs, health above the configured maximum, and storage
+  failures produce failure outputs. Saving replaces one unfinished run and preserves its identity.
+- `use_case/load_run`: reads saved progress and publishes validated continuation values.
+  Missing progress produces an unavailable output. Defeated runs, health above the configured
+  maximum, and loading failures produce failure outputs. Loading does not modify the save.
+- Each use case owns its input/output boundaries, immutable request/result data, and storage
+  interface. `SaveRunProgressAccessInterface` supplies current progress separately from storage.
+- `interface_adapter/save_run` and `interface_adapter/load_run`: controllers submit requests;
+  presenters publish immutable state through view models with property-change notifications.
+  Loading displays active time as `h:mm:ss`. Missing or failed loads clear Continue availability
+  and previously displayed progress. A failed save clears the previous success state.
+- These components provide progress validation and presentation. File storage, active-time
+  measurement, gameplay restoration, and window/menu integration are not connected yet.
+
 ### Architecture (Screens: Start, Pause, Resume and Quit, Jordan)
 
 The window shows one screen at a time. It opens on the main menu. The game loop runs only while
