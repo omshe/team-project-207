@@ -80,6 +80,15 @@ As a player, I want to pause in the middle of a run, so that I can step away wit
 ### User Story 10
 As a player, I want to resume a paused run exactly where I left it, so that pausing never costs me progress.
 
+### Save progress on exit — Seran Naventhan
+
+As a player, I want my unfinished run saved when I exit so that I can return to it later.
+
+### Continue an unfinished run — Seran Naventhan
+
+As a player, I want to continue my saved run with its wave, health, and elapsed gameplay time
+so that I can keep playing after reopening the game.
+
 ---
 
 ## Use Cases
@@ -401,7 +410,8 @@ Main success scenario:
 1. The player chooses Exit (or Quit).
 2. The game closes its window and ends.
 
-Extensions: none yet. (Planned: if a run is ever saved, the game will save it before closing.)
+Planned extension: exiting an unfinished run follows
+[Save progress on exit](#save-progress-on-exit-planned).
 
 ### Use Case 9
 Name: Pause the game
@@ -446,6 +456,85 @@ Main success scenario:
 Extensions:
 - 1a. The player chooses Quit instead: see Use Case 8.
 
+### Save progress on exit (planned)
+
+Name: Save progress on exit
+
+Primary actor: Player
+
+Preconditions: An unfinished run is active or paused, and the player is alive.
+
+Trigger: The player requests to exit the game.
+
+Success outcome: The game closes with the current wave, health, and elapsed gameplay time
+saved for continuation.
+
+Main success scenario:
+
+1. The player requests to exit.
+2. Gameplay stops, and the current wave, health, and elapsed gameplay time remain fixed.
+3. The game saves that progress, replacing the previous unfinished save.
+4. The game closes.
+
+Extensions:
+
+- 3a. Progress cannot be saved: the player sees an error and can retry. The game remains open,
+  the run remains stopped, and any previous valid save is unchanged.
+- 3b. The player requests to exit again while saving: the same save remains in progress.
+  The game closes only after it succeeds.
+
+### Continue an unfinished run (planned)
+
+Name: Continue an unfinished run
+
+Primary actor: Player
+
+Preconditions: The game is open, no run is active, and unfinished progress is available.
+
+Trigger: The player chooses to continue the unfinished run.
+
+Success outcome: The saved wave restarts with the saved player health and elapsed gameplay
+time, at the normal player starting position.
+
+Main success scenario:
+
+1. The player chooses to continue.
+2. The game checks that the saved progress is valid and can be restored.
+3. The player returns to the normal starting position with the saved health and elapsed time.
+4. The saved wave starts from the beginning with its normal difficulty and enemy count,
+   including a boss when that wave requires one. Enemies start at full health in fresh positions.
+5. Gameplay continues, and active playtime adds to the saved total.
+
+Extensions:
+
+- 2a. Saved progress is missing: the player is told that no unfinished run is available.
+  No run starts, and the player can start a new run.
+- 2b. Saved progress is invalid, unreadable, or incompatible: the player sees a loading error.
+  No run starts, and the saved progress remains unchanged.
+- 3a. The starting position is unavailable: the player sees a loading error. No run starts,
+  and the saved progress remains unchanged.
+- 4a. The full wave cannot be placed: the player sees that the wave could not start. No partial
+  wave appears, the wave number stays unchanged, and spawning retries during gameplay.
+
+### Unfinished-run save behaviour (planned)
+
+- One unfinished run is stored in `saves/progress.json` in the project directory. Quit and the
+  window close button both save progress before exiting.
+- Continue is available when valid unfinished progress exists. A missing save is normal;
+  an unreadable or invalid save produces an error and is not overwritten automatically.
+- Exiting from the main menu without starting a run leaves any existing save unchanged.
+- Starting a new run asks for confirmation before replacing unfinished progress. Cancelling
+  leaves the saved run unchanged and starts nothing.
+- Quitting during wave 7 and continuing later restarts wave 7 with the health and time saved
+  at exit. Player position, enemy damage, projectiles, queued casts, knockback, and temporary
+  combat effects do not carry over. Continuing preserves the identity of the unfinished run.
+- Loading grants no extra healing, rewards, or wave advancement. A wave transition preserves
+  the wave number and health together; its healing is neither lost nor awarded twice.
+- Elapsed gameplay time counts actual time spent playing. Pauses, menus, saving, time after
+  defeat, and time while the application is closed do not count. Time already spent on the
+  restarted wave remains in the saved total.
+- A defeated run is not eligible for Continue. Ordinary pause and Resume preserve the current
+  enemies and combat state without restarting the wave.
 
 ---
 
