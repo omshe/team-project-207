@@ -33,14 +33,14 @@ public final class RoarMove implements TimedMove {
     }
 
     @Override
-    public void start(Enemy enemy, CombatContext context) {
+    public void start(Enemy enemy, BossCombatContext context) {
         enemy.faceToward(context.getPlayerHitbox());
         // Nothing lands, so the "strike" is simply the move's last tick.
         enemy.startAttack(name, durationTicks, durationTicks);
     }
 
     @Override
-    public void continueMove(Enemy enemy, CombatContext context) {
+    public void continueMove(Enemy enemy, BossCombatContext context) {
         enemy.standStill();
         enemy.advanceAttack();
     }

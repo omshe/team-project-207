@@ -51,18 +51,18 @@ public final class SlamWaveMove implements TimedMove {
      * @param context the player's position and the ground
      * @return {@code true} if the wave would get there
      */
-    public boolean hasClearShot(Enemy enemy, CombatContext context) {
+    public boolean hasClearShot(Enemy enemy, BossCombatContext context) {
         return wave.wouldReach(enemy.getHitbox(), context.getPlayerHitbox(), context);
     }
 
     @Override
-    public void start(Enemy enemy, CombatContext context) {
+    public void start(Enemy enemy, BossCombatContext context) {
         enemy.faceToward(context.getPlayerHitbox());
         enemy.startAttack(name, strikeTicks, durationTicks);
     }
 
     @Override
-    public void continueMove(Enemy enemy, CombatContext context) {
+    public void continueMove(Enemy enemy, BossCombatContext context) {
         enemy.standStill();
         boolean strikes = enemy.advanceAttack();
         if (strikes) {

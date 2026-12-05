@@ -28,12 +28,13 @@ import java.util.Objects;
  *       beyond swipe reach, with a gap that suits the combo. The swipe and the combo share one
  *       cooldown.</li>
  *   <li><b>Squaring up:</b> if the player is within swipe reach but off to one side, so a swipe
- *       would miss, it sidesteps to line up with them.</li>
+ *       would miss, it sidesteps to line up with them. If something blocks the sidestep, it
+ *       chases instead.</li>
  *   <li><b>Chasing:</b> otherwise it chases the player like any other mob.</li>
  * </ol>
  * Distances are gaps between the boss's and the player's hitboxes.
  */
-public final class BossBehavior implements EnemyBehavior {
+public final class BossBehavior implements EnemyBehavior<BossCombatContext> {
     /** Name of the pause after every move. */
     static final String LOCKOUT = "lockout";
 
@@ -88,7 +89,7 @@ public final class BossBehavior implements EnemyBehavior {
     }
 
     @Override
-    public void act(Enemy enemy, CombatContext context) {
+    public void act(Enemy enemy, BossCombatContext context) {
         enemy.advanceAttackCooldown();
         if (enemy.isAttacking()) {
             moveInProgress(enemy).continueMove(enemy, context);
@@ -117,7 +118,7 @@ public final class BossBehavior implements EnemyBehavior {
     }
 
     /** Starts whichever move suits the player's distance, or moves to set one up. */
-    private void startMoveOrMove(Enemy enemy, CombatContext context) {
+    private void startMoveOrMove(Enemy enemy, BossCombatContext context) {
         BossPace pace = paceOf(enemy);
         Hitbox player = context.getPlayerHitbox();
         double gap = enemy.getHitbox().separationFrom(player);
@@ -147,17 +148,22 @@ public final class BossBehavior implements EnemyBehavior {
             return;
         }
         if (!swipeWouldHit && !beyondSwipeReach) {
-            squareUp(enemy, player, context);
-            return;
+            boolean steppedAside = squareUp(enemy, player, context);
+            if (steppedAside) {
+                return;
+            }
+            // Something blocks the sidestep: chase instead, which can route around it, so the
+            // boss never stands stuck beside an obstacle.
         }
         context.chasePlayer(enemy);
     }
 
     /**
      * Sidesteps to line up with a player who is close but off to one side: along the boss's
-     * shorter axis to the player, toward the player's centre line.
+     * shorter axis to the player, toward the player's centre line. Returns whether the boss
+     * moved; it does not when something blocks the sidestep.
      */
-    private static void squareUp(Enemy enemy, Hitbox player, CombatContext context) {
+    private static boolean squareUp(Enemy enemy, Hitbox player, BossCombatContext context) {
         Hitbox body = enemy.getHitbox();
         double towardX = player.getCenterX() - body.getCenterX();
         double towardY = player.getCenterY() - body.getCenterY();
@@ -166,6 +172,9 @@ public final class BossBehavior implements EnemyBehavior {
         } else {
             enemy.moveToward(enemy.getX() + towardX, enemy.getY(), context.getMovementSpace());
         }
+        boolean movedX = enemy.getX() != body.getX();
+        boolean movedY = enemy.getY() != body.getY();
+        return movedX || movedY;
     }
 
     /** The calm pace before the boss is enraged, the enraged pace after. */

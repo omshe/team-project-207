@@ -20,7 +20,7 @@ import java.util.Objects;
  *       a player closer than its retreat range, and holds its ground in between.</li>
  * </ol>
  */
-public final class RangedBehavior implements EnemyBehavior {
+public final class RangedBehavior implements EnemyBehavior<CombatContext> {
     private final double shootRange;
     private final double retreatRange;
     private final int releaseTicks;

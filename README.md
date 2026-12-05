@@ -180,7 +180,7 @@ Main Success Scenario:
    - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
    - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds.
    - The werebear boss chases like an orc and picks a move to suit the player's distance. Every claw blow is aimed at where the player is when it starts and hits a narrow strip (about the width of the player) running 1.25 tiles out from the boss toward that spot; the strip is shaded red on the ground until the blow lands, so the player can step sideways out of it or get behind the boss.
-     - **Swipe**, with the player within about 1.25 tiles and lined up with it: it raises a paw (0.5 s) and the claw hits for 3 if the player is still in the shaded strip. A player that close but off to one side is not swiped; the boss sidesteps to line up first.
+     - **Swipe**, with the player within about 1.25 tiles and lined up with it: it raises a paw (0.5 s) and the claw hits for 3 if the player is still in the shaded strip. A player that close but off to one side is not swiped; the boss sidesteps to line up first, or, if a wall blocks the sidestep, walks around to them.
      - **Lunge combo**, with the player 1.25 to 4 tiles away: a first claw in place (2 damage), then it fixes on where the player is and dashes in a straight line toward that spot at three times its speed (about 3 tiles, stopping if it touches the player), then claws again (2 damage). The dash does not turn to follow, so stepping sideways makes it charge past. It barges straight through the boss's own mobs, which crowd the player and would otherwise block almost every dash, and slides along any wall or water in its way.
      - **Ground slam**, on its own cooldown, with the player beyond swipe reach: it raises both fists (0.5 s), then sends a shockwave of bursting spikes along the ground straight at where the player is. The wave travels 5 px per tick (a little faster than the player), up to 10 tiles, and hits for 4 if it reaches the player. It is only used when the wave would get there (the player within 10 tiles along clear ground), never into a wall. It first slams 5 seconds after appearing, then at most every 5 seconds.
      - **Leap**, on its own cooldown, with the player 5 to 10 tiles away: it picks a landing spot just beside where the player is (or the nearest free spot short of it) and shades it red, crouches (0.2 s), jumps over anything in between (0.6 s, drawn rising and falling over its shadow) and lands, hitting for 2 if the player is still in the shaded area. It may leap as soon as it appears, then at most every 6 seconds.
@@ -200,7 +200,7 @@ Extensions:
 - 5a. The player walks into a mob that is already beside them.
   1. The mob stays where it is; it does not push the player or move through them.
 - 5b. The player touches the werebear boss (walks into it, or it walks or lands into them).
-  1. The boss's bulk shoves the player straight away from it, the same distance as a hit's knockback, without any damage. While it is in the air mid-leap it shoves no one.
+  1. The boss's bulk shoves the player straight away from it, the same distance as a hit's knockback, without any damage. It shoves once each time they come into contact, so a player pinned against a wall or the edge of the world, whom the shove cannot move away, can still walk out. While it is in the air mid-leap it shoves no one.
 - 8a. At least one mob in the wave is still alive, or still playing its death animation.
   1. No new wave appears.
 - 8b. The player is already at full health when the next wave starts.
@@ -1111,16 +1111,18 @@ Runs every tick right after the player moves, as its own use case.
   (orc: telegraphed, dodgeable swing), `RangedBehavior` (archer: keep distance, shoot
   `ArrowShot` arrows), `BossBehavior` (werebear: picks a shockwave slam or a leap at range, a
   swipe up close or a lunge combo in between, by the gaps in `BossRanges`; pauses after every
-  move; squares up to a close player off to one side; enrages once under its `EnrageRule`,
-  switching from the calm to the enraged `BossPace`) and `ShovingBehavior` (Decorator: makes a
-  mob's body solid, shoving a touching player without damage), the `TimedMove` interface
+  move; squares up to a close player off to one side, or chases when the sidestep is blocked;
+  enrages once under its `EnrageRule`, switching from the calm to the enraged `BossPace`) and
+  `ShovingBehavior` (Decorator: makes a mob's body solid, shoving the player without damage
+  whenever a contact begins, which it records on the `Enemy`), the `TimedMove` interface
   (Strategy: one named, timed boss move) with `StrikeMove` (one aimed blow: swipe),
   `LungeComboMove` (two aimed blows with a straight dash between), `SlamWaveMove` (sends a
   `GroundWave` shockwave), `LeapMove` (jumps to a marked landing spot) and `RoarMove` (stands
   still, hits nothing), `StrikeZone` (the narrow strip an aimed blow hits), `CombatContext`
-  (what a behaviour may see and do on its turn: the player, movement rules (with and without
-  the other mobs), chase, hit, shove, fire a missile, and whether a straight path along the
-  ground is clear), the
+  (what any behaviour may see and do on its turn: the player, movement rules, chase, hit, fire
+  a missile) and `BossCombatContext` (what only a boss adds: movement that ignores the other
+  mobs, shove, and whether a straight path along the ground is clear; `EnemyBehavior` names
+  the narrowest of the two it needs, so ordinary mobs never see the boss's extras), the
   `WaveRoster` interface (Strategy) with `ScriptedWaveRoster` (the wave 1-3 script, then random
   rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2.5 points per wave up
   to 50% and 40%, with an injected `Random`), `BossWaveRoster` (Decorator: every fifth wave of

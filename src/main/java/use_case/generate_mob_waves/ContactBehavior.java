@@ -9,7 +9,7 @@ import entity.Hitbox;
  * <p>Each tick the mob chases the player, then counts down its attack cooldown. If it is touching
  * the player and its attack is ready, it deals its damage and starts the cooldown.
  */
-public final class ContactBehavior implements EnemyBehavior {
+public final class ContactBehavior implements EnemyBehavior<CombatContext> {
     private final int damage;
     private final int cooldownTicks;
 
