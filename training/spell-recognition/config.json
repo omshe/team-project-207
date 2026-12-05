@@ -1,0 +1,15 @@
+{
+  "mapping_revision": "eight-spells-v2",
+  "labels": ["chain_lightning", "starburst", "whirlwind", "toxic_spore", "frost_lock", "fireball", "arcane_slash", "crystal_burst"],
+  "seed": 42,
+  "max_epochs": 15,
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "patience": 4,
+  "dropout": 0.2,
+  "class_cap": 25000,
+  "preprocess": {"version": "vector-64-v1", "size": 64, "ink_extent": 50, "stroke_width": 2.0, "supersampling": 4, "background": 0, "foreground": 255, "aspect_ratio": "preserve", "pen_up_join": false},
+  "selection_version": "light-geometry-audit-v1",
+  "split_fractions": {"train": 0.8, "validation": 0.05, "calibration": 0.05, "test": 0.1}
+}

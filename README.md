@@ -36,6 +36,23 @@ Game, RPG, Single Player, Offline, RogueLike
 
 ---
 
+## Drawing recognition and training - Omer Sheaffer
+
+Drawn spell recognition runs locally in Java using a small CNN trained in
+PyTorch and exported to ONNX. Omer Sheaffer's contribution includes dataset
+preparation, corrected rotation augmentation, training/evaluation and connecting
+the model to the game's drawing/casting system.
+
+See [training background and Java integration](docs/recognition-training.md) for
+the architecture, data/process summary, results, limitations and links to the
+Java use case, ONNX adapter, presenter and parity tests. The architecture and
+training source are included as supporting material; private samples are excluded.
+
+The [research report](docs/training-report.pdf) records the dataset investigation,
+rotation correction and fuller historical results.
+
+---
+
 ## User Stories
 
 ### User Story 1
