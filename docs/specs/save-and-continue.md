@@ -14,6 +14,7 @@ healing. The functional contract is in the
 | Restore the normal spawn, full wave, and fresh enemy health; discard projectiles, meteor showers, pending casts, and knockback | `app/RunLifecycleIntegrationTest`, `app/RunContinuationIntegrationTest` |
 | Preserve wave and health together immediately before and after a wave transition, without duplicate healing | `app/RunLifecycleIntegrationTest` |
 | Restart boss waves 5 and 10 with a fresh boss; award the boss-wave heal only after clearing the wave | `app/RunLifecycleIntegrationTest` |
+| Share one shield between input, casting, and combat in new and continued runs; pause recharge and active time together | `app/RunContinuationIntegrationTest` |
 | Remove the old save after defeat; prevent a defeated exit from recreating it | `app/RunLifecycleIntegrationTest`, `use_case/save_run/ExitRunInteractorTest` |
 | Save through Quit and repeated window-close requests | `app/RunMenuLifecycleIntegrationTest` |
 | Preserve existing data after cancellation and menu-only exit; replace it only after confirmation | `app/RunMenuLifecycleIntegrationTest`, `use_case/start_run/NewRunInteractorTest` |
@@ -31,10 +32,11 @@ also requires POSIX permissions enforced for the current user.
 
 Verified on December 5, 2026:
 
-- After integrating `main`, the complete regression suite passed **1,192 tests**, with zero
+- After integrating `main` with the werebear fixes and shield feature, the complete regression
+  suite passed **1,257 tests**, with zero
   failures, errors, or skips, in the normal checkout. No tests were excluded. This includes
   the real window tests, boss-wave continuation, boss-clear healing across save boundaries,
-  and discarding active meteor showers on continuation.
+  discarding active meteor showers on continuation, and shield operation in new and continued runs.
 - Before that merge, two separate JVMs launched the actual game against the same temporary
   save directory.
   The first continued wave 7 with health 4 and exited through Quit. The second detected

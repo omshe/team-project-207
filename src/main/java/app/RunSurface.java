@@ -25,6 +25,8 @@ import view.PauseKey;
 import view.PlayerHealthHud;
 import view.PlayerSprite;
 import view.ProjectileLayer;
+import view.ShieldKey;
+import view.ShieldLayer;
 import view.SpellPathLayer;
 
 /** Owns the Swing surface, input bindings, and workers attached to one isolated run. */
@@ -39,6 +41,7 @@ final class RunSurface {
                int width, int height, PauseMenuController pause, GameWindow window) {
         this.run = run;
         final KeyboardInput keyboard = new KeyboardInput();
+        final ShieldKey shieldKey = new ShieldKey();
         EnemyWaveLayer enemies = Main.createEnemyWaveLayer(run.getWaveViewModel(), sprites, width);
         ProjectileLayer flight = new ProjectileLayer(run.getCastViewModel(),
                 projectiles.getSprites());
@@ -49,11 +52,14 @@ final class RunSurface {
                 Map.of(lightning.getId(), new GoldSnapRenderer())));
         panel.setMeteorShowerLayer(new MeteorShowerLayer(run.getCastViewModel(),
                 new MeteorShowerSprite()));
+        panel.setShieldLayer(new ShieldLayer(run.getShieldViewModel()));
         if (terrain.getWidthInPixels() > width || terrain.getHeightInPixels() > height) {
             panel.followPlayer();
         }
         panel.addKeyListener(keyboard);
         panel.addFocusListener(keyboard.focus());
+        panel.addKeyListener(shieldKey);
+        panel.addFocusListener(shieldKey.focus());
         panel.addKeyListener(new HitboxOverlayKey(enemies));
         PauseKey.bind(panel, pause);
         CastSpellController casts = run.getCasting().getController();
@@ -65,7 +71,7 @@ final class RunSurface {
             Main.installDevelopmentSpellInputs(panel, casts,
                     new CrystalBurstSpell().getId(), lightning.getId());
         });
-        loop = run.createLoop(keyboard, panel);
+        loop = run.createLoop(keyboard, shieldKey, panel);
     }
 
     GamePanel getPanel() {

@@ -26,7 +26,7 @@ public interface TimedMove {
      * @param enemy the enemy starting the move
      * @param context what the enemy may see and do this tick
      */
-    void start(Enemy enemy, CombatContext context);
+    void start(Enemy enemy, BossCombatContext context);
 
     /**
      * Plays one more tick of the move. It counts the swing with {@link Enemy#advanceAttack()}
@@ -38,5 +38,5 @@ public interface TimedMove {
      * @param enemy the enemy playing the move
      * @param context what the enemy may see and do this tick
      */
-    void continueMove(Enemy enemy, CombatContext context);
+    void continueMove(Enemy enemy, BossCombatContext context);
 }

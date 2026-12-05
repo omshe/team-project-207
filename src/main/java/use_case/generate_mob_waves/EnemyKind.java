@@ -14,7 +14,8 @@ public final class EnemyKind {
     private final double height;
     private final double speed;
     private final int maxHealth;
-    private final EnemyBehavior behavior;
+    /** Works with the full context every mob is given, so it may need only part of it. */
+    private final EnemyBehavior<? super BossCombatContext> behavior;
     private final boolean boss;
     private final int clearHeal;
 
@@ -31,7 +32,7 @@ public final class EnemyKind {
      * @throws IllegalArgumentException if a value is out of range
      */
     public EnemyKind(String typeId, double width, double height, double speed, int maxHealth,
-                     EnemyBehavior behavior) {
+                     EnemyBehavior<? super BossCombatContext> behavior) {
         this(typeId, width, height, speed, maxHealth, behavior, false, 0);
     }
 
@@ -51,7 +52,8 @@ public final class EnemyKind {
      * @throws IllegalArgumentException if a value is out of range
      */
     public EnemyKind(String typeId, double width, double height, double speed, int maxHealth,
-                     EnemyBehavior behavior, boolean boss, int clearHeal) {
+                     EnemyBehavior<? super BossCombatContext> behavior, boolean boss,
+                     int clearHeal) {
         this.typeId = Objects.requireNonNull(typeId);
         this.behavior = Objects.requireNonNull(behavior);
         if (typeId.isBlank() || width <= 0 || height <= 0 || speed < 0 || maxHealth < 1
@@ -116,7 +118,7 @@ public final class EnemyKind {
      *
      * @return the behaviour shared by every mob of this kind
      */
-    public EnemyBehavior getBehavior() {
+    public EnemyBehavior<? super BossCombatContext> getBehavior() {
         return behavior;
     }
 

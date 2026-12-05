@@ -65,7 +65,7 @@ public final class GroundWave {
      * @param context tells whether the ground is clear
      * @return {@code true} if the wave would get there
      */
-    public boolean wouldReach(Hitbox source, Hitbox target, CombatContext context) {
+    public boolean wouldReach(Hitbox source, Hitbox target, BossCombatContext context) {
         double distance = Math.hypot(target.getCenterX() - source.getCenterX(),
                 target.getCenterY() - source.getCenterY());
         return distance <= range && context.hasGroundPath(startingBox(source), target);

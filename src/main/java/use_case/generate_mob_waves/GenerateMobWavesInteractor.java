@@ -257,31 +257,35 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
     /**
      * Moves every mob missile one step. A missile whose path this step touches the player (the
-     * whole path is checked, so it cannot slip past a corner) hurts it, pushes it away from the
-     * point of contact, and is removed; one that has left the world is removed. A missile
-     * travelling along the ground must reach the player without crossing a wall or water on the
-     * way, or the obstacle stops it first.
+     * whole path is checked, so it cannot slip past a corner) hits it (see
+     * {@link #hitPlayer}) and is removed; one that has left the world is removed. A missile only
+     * reaches as far as its range still allows, and one travelling along the ground must reach
+     * the player without crossing any part of a wall or water on the way (its whole swept path
+     * is checked, corners included), or the obstacle stops it first.
      */
     private void flyMissiles(EnemyWave wave, Player player, Hitbox playerHitbox) {
         for (EnemyProjectile missile : wave.getEnemyProjectiles()) {
             Hitbox before = missile.getHitbox();
+            // The share of this step the missile can fly before its range runs out.
+            double reach = missile.getNextStepReach();
             missile.move();
             Hitbox after = missile.getHitbox();
             double deltaX = after.getX() - before.getX();
             double deltaY = after.getY() - before.getY();
             double contact = before.firstContactAlong(deltaX, deltaY, playerHitbox);
-            boolean reachesPlayer = contact <= 1;
+            boolean reachesPlayer = contact <= reach;
             if (reachesPlayer && missile.isGroundBound()) {
                 reachesPlayer = staysOnGround(before, deltaX * contact, deltaY * contact);
             }
             if (reachesPlayer) {
                 // Push the player away from where the missile touched it, not from where the
-                // step ended: a fast missile can end the step past the player.
+                // step ended: a fast missile can end the step past the player. The missile's
+                // own flight decides which side of the player it comes from.
                 Hitbox atContact = new Hitbox(before.getX() + deltaX * contact,
                         before.getY() + deltaY * contact, before.getWidth(), before.getHeight());
-                hitPlayer(player, playerHitbox, missile.getDamage(), atContact);
+                hitPlayer(player, playerHitbox, missile.getDamage(), atContact, deltaX);
                 wave.removeEnemyProjectile(missile);
-            } else if (contact <= 1 || hasLanded(missile, after)) {
+            } else if (contact <= reach || hasLanded(missile, before, after)) {
                 // Contact without reaching the player means an obstacle stopped it first.
                 wave.removeEnemyProjectile(missile);
             }
@@ -290,34 +294,50 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
     /**
      * Returns whether a missile that missed is done: it has left the world, flown its whole
-     * range, or (travelling along the ground) run into a wall or water.
+     * range, or (travelling along the ground) run into a wall or water anywhere on this step.
      */
-    private boolean hasLanded(EnemyProjectile missile, Hitbox after) {
+    private boolean hasLanded(EnemyProjectile missile, Hitbox before, Hitbox after) {
         if (!after.isInsideWorld(worldWidth, worldHeight) || missile.hasFlownFullRange()) {
             return true;
         }
-        return missile.isGroundBound() && !isStandable(after);
+        return missile.isGroundBound() && !staysOnGround(before,
+                after.getX() - before.getX(), after.getY() - before.getY());
     }
 
     /**
      * Returns whether a box sliding by the given offset stays on standable ground the whole
-     * way, checked in steps no longer than {@link #GROUND_PATH_STEP}.
+     * way. The slide is split into pieces no longer than {@link #GROUND_PATH_STEP}, and each
+     * piece checks the whole rectangle the box sweeps through on it, so not even the corner of
+     * a wall can slip between two checks. (On a diagonal piece that rectangle is slightly
+     * larger than the swept area, so a box may stop at most a few pixels early beside a corner.)
      */
     private boolean staysOnGround(Hitbox start, double offsetX, double offsetY) {
-        int steps = Math.max(1, (int) Math.ceil(Math.hypot(offsetX, offsetY)
+        int pieces = Math.max(1, (int) Math.ceil(Math.hypot(offsetX, offsetY)
                 / GROUND_PATH_STEP));
-        for (int step = 1; step <= steps; step++) {
-            double share = (double) step / steps;
-            Hitbox along = new Hitbox(start.getX() + offsetX * share,
-                    start.getY() + offsetY * share, start.getWidth(), start.getHeight());
-            if (!isStandable(along)) {
+        for (int piece = 1; piece <= pieces; piece++) {
+            double fromShare = (double) (piece - 1) / pieces;
+            double toShare = (double) piece / pieces;
+            if (!isStandable(sweptBox(start, offsetX * fromShare, offsetY * fromShare,
+                    offsetX * toShare, offsetY * toShare))) {
                 return false;
             }
         }
         return true;
     }
 
-    /** Pushes the player straight away from the source, unless it is defeated. */
+    /**
+     * Returns the rectangle a box covers while sliding in a straight line from one offset to
+     * another: the smallest rectangle holding the box at both ends.
+     */
+    private static Hitbox sweptBox(Hitbox start, double fromX, double fromY, double toX,
+                                   double toY) {
+        double left = start.getX() + Math.min(fromX, toX);
+        double top = start.getY() + Math.min(fromY, toY);
+        return new Hitbox(left, top, start.getWidth() + Math.abs(toX - fromX),
+                start.getHeight() + Math.abs(toY - fromY));
+    }
+
+    /** Pushes the player straight away from the source, unless it is defeated: harmless. */
     private void pushPlayer(Player player, Hitbox playerHitbox, Hitbox source) {
         if (!player.isAlive()) {
             return;
@@ -330,7 +350,8 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     /**
      * Returns whether a box can slide in a straight line from {@code from} until it touches
      * {@code to}, staying on standable ground. The path is checked in steps no longer than
-     * {@link #GROUND_PATH_STEP}, so nothing thicker than a step can hide between two checks.
+     * {@link #GROUND_PATH_STEP}, each sweeping the whole rectangle the box slides through, so
+     * not even a wall corner can hide between two checks.
      */
     private boolean hasGroundPath(Hitbox from, Hitbox to) {
         double towardX = to.getCenterX() - from.getCenterX();
@@ -344,24 +365,43 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             if (along.touches(to)) {
                 return true;
             }
-            if (!isStandable(along)) {
+            // Check the whole slide from the last check to here, so a wall corner cannot hide
+            // between two checks.
+            double lastShare = (double) Math.max(0, step - 1) / steps;
+            if (!isStandable(sweptBox(from, towardX * lastShare, towardY * lastShare,
+                    towardX * share, towardY * share))) {
                 return false;
             }
         }
         return true;
     }
 
-    /** Hurts the player and pushes it straight away from the blow, unless it is defeated. */
-    private void hitPlayer(Player player, Hitbox playerHitbox, int damage, Hitbox source) {
+    /**
+     * Hurts the player and pushes it straight away from the blow, unless it is defeated. A
+     * raised shield facing the blow takes it instead (Use Case 11): the shield breaks and the
+     * player loses no health, but is still pushed away, as with any blow.
+     *
+     * @param attackTravelX the blow's horizontal direction: negative when it comes from the
+     *                      player's right, moving left, and positive when it comes from the left
+     */
+    private void hitPlayer(Player player, Hitbox playerHitbox, int damage, Hitbox source,
+                           double attackTravelX) {
         if (!player.isAlive()) {
             return;
         }
-        player.takeDamage(damage);
-        pushPlayer(player, playerHitbox, source);
+        boolean blocked = dataAccess.getShield().absorb(attackTravelX, player.isFacingLeft());
+        if (blocked) {
+            // The shield took the blow: only a harmless push, so the player does not flinch.
+            pushPlayer(player, playerHitbox, source);
+            return;
+        }
+        player.takeHit(damage, playerHitbox.getCenterX() - source.getCenterX(),
+                playerHitbox.getCenterY() - source.getCenterY(),
+                knockback.getDistance(), knockback.getTicks());
     }
 
     /** One enemy's view of the tick: the player, its movement rules, and how to hit and shoot. */
-    private final class TurnContext implements CombatContext {
+    private final class TurnContext implements BossCombatContext {
         private final EnemyWave wave;
         private final Player player;
         private final Hitbox playerHitbox;
@@ -397,11 +437,19 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
         @Override
         public void hitPlayer(int damage, Hitbox source) {
-            GenerateMobWavesInteractor.this.hitPlayer(player, playerHitbox, damage, source);
+            // A melee blow travels from the attacker toward the player.
+            double attackTravelX = playerHitbox.getCenterX() - source.getCenterX();
+            GenerateMobWavesInteractor.this.hitPlayer(player, playerHitbox, damage, source,
+                    attackTravelX);
         }
 
         @Override
         public void shovePlayer(Hitbox source) {
+            // A blow that just landed already pushes the player away; a shove on top would
+            // replace that push and end its hurt flash early.
+            if (player.isHurt()) {
+                return;
+            }
             pushPlayer(player, playerHitbox, source);
         }
 

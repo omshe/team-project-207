@@ -119,6 +119,28 @@ earlier proposals; current spell targeting/damage is specified in Omer's section
 > both against a wall. After playtesting, the user preferred the dash sliding along walls
 > ("wall dashing was pretty cool"), so the review's no-slide fix was reverted and the dash
 > slides along walls again, still heading for its locked point.
+>
+> **Follow-up (2026-12-05, Aayaan): second review fixes.** A later independent review of the
+> merged boss found more edge cases, now fixed:
+>
+> - A shockwave stepping diagonally past a wall tile's corner could still slip through, since
+>   only the ends of each step were checked. Ground paths (a ground-bound missile's flight and
+>   `hasGroundPath`) now check the whole rectangle the box sweeps through on each piece of the
+>   step, so a box may stop a few pixels early beside a corner but never crosses one.
+> - A missile with only part of a step of range left could hit a player beyond its range.
+>   `EnemyProjectile.getNextStepReach()` gives the share of the next step it can still fly,
+>   and only contact within that share counts.
+> - The boss shoved a touching player every tick, so a player pinned against the world's edge
+>   (or a wall), whom the push could not separate from it, stayed stunned for good. It now
+>   shoves once per contact: `Enemy` records whether it touched the player on its latest turn.
+> - Squaring up to a close player off to one side returned even when a wall blocked the
+>   sidestep, which froze the boss in place (600 ticks in the review's case). It now chases
+>   instead, which can route around the wall.
+> - `CombatContext` carried three boss-only capabilities, which every ordinary mob's test
+>   double had to stub. They moved to `BossCombatContext`, and `EnemyBehavior<C>` names the
+>   narrowest context a behaviour needs; the interactor gives every mob the full one.
+> - `WaveRoster` promised that every chosen kind is in `getKinds()`, but a returning boss is a
+>   tougher copy. The contract now matches kinds by type ID, as the interactor already did.
 
 > **Update (2026-12-03, Aayaan): werebear boss and hit feedback.**
 >

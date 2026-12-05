@@ -4,6 +4,7 @@ import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.InMemoryShieldDataAccessObject;
 import data_access.TerrainLineOfSightDataAccessObject;
 import entity.ChainLightningSettings;
 import entity.ChainLightningSpell;
@@ -18,6 +19,7 @@ import entity.Player;
 import entity.ProjectileDefinition;
 import entity.RunProgress;
 import entity.ShardFan;
+import entity.Shield;
 import entity.Spell;
 import entity.TileMap;
 import interface_adapter.cast_spell.CastSpellController;
@@ -41,6 +43,8 @@ import use_case.cast_spell.CastSpellInteractor;
 import use_case.cast_spell.ChainLightningCastInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
+import use_case.cast_spell.ShieldCastGuard;
+import use_case.cast_spell.ShieldStatusDataAccessInterface;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateMeteorShowersInteractor;
 import use_case.cast_spell.UpdateProjectilesInteractor;
@@ -336,6 +340,12 @@ public class Main {
                 .show();
     }
 
+    /** Builds shield storage over the same player and shield used by the run's combat. */
+    static InMemoryShieldDataAccessObject createShieldData(
+            InMemoryEnemyWaveDataAccessObject session) {
+        return new InMemoryShieldDataAccessObject(session.getPlayer(), session.getShield());
+    }
+
     /** Prepares fresh shared entities and validates the configured starting position. */
     static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain) {
         return createSession(mapName, terrain, PLAYER_MAX_HEALTH, new EnemyWave());
@@ -354,7 +364,7 @@ public class Main {
         }
         Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH, health);
         InMemoryEnemyWaveDataAccessObject session =
-                new InMemoryEnemyWaveDataAccessObject(player, wave, terrain);
+                new InMemoryEnemyWaveDataAccessObject(player, wave, terrain, new Shield());
         if (!session.isWalkable(new Hitbox(x, y, PLAYER_SIZE, PLAYER_SIZE))) {
             throw new IllegalArgumentException("The wizard's starting position in " + mapName
                     + " must fit entirely on walkable ground.");
@@ -417,9 +427,24 @@ public class Main {
                 .getController();
     }
 
-    /** Builds the common registry without adding instant spells to projectile definitions. */
+    /**
+     * Builds the cast registry for a player whose shield is never raised, such as in tests of
+     * the spells alone. A real run passes its shield storage from {@link #createShieldData}
+     * instead, so the shield it blocks with also stops casting.
+     */
     static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
             TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles) {
+        return createCastConfiguration(player, wave, terrain, viewModel, projectiles,
+                new InMemoryShieldDataAccessObject(player, new Shield()));
+    }
+
+    /**
+     * Builds the common registry without adding instant spells to projectile definitions.
+     * Every spell is refused while the player's shield is up (Use Case 11).
+     */
+    static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
+            TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles,
+            ShieldStatusDataAccessInterface shieldStatus) {
         CastSpellPresenter presenter = new CastSpellPresenter(viewModel);
         InMemoryCastSpellDataAccessObject data =
                 new InMemoryCastSpellDataAccessObject(player, wave);
@@ -441,6 +466,10 @@ public class Main {
                 MeteorShowerSettings.referenceLandings());
         handlers.put(meteor.getId(), new CastMeteorShowerInteractor(data, presenter, meteor,
                 meteorSettings));
+        // No spell can be cast while the shield is up.
+        for (Map.Entry<String, CastSpellInputBoundary> handler : handlers.entrySet()) {
+            handler.setValue(new ShieldCastGuard(handler.getValue(), shieldStatus, presenter));
+        }
         return new CastSpellConfiguration(handlers, presenter,
                 new UpdateProjectilesInteractor(data, presenter, terrain.getWidthInPixels(),
                         terrain.getHeightInPixels(), projectiles.getImpactBehaviors()),

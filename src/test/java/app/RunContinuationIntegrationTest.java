@@ -13,6 +13,7 @@ import entity.EnemyProjectile;
 import entity.FireballSpell;
 import entity.Player;
 import entity.RunProgress;
+import entity.Shield;
 import entity.TileMap;
 import entity.TileType;
 import entity.WaterTileType;
@@ -26,9 +27,12 @@ import java.util.Optional;
 import java.util.Random;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import use_case.load_run.ContinueRunInteractor;
 import use_case.load_run.LoadRunException;
 import view.KeyboardInput;
+import view.ShieldKey;
 
 /** Exercises fresh run assembly, shared entity references, and isolation from old casts. */
 class RunContinuationIntegrationTest {
@@ -141,6 +145,56 @@ class RunContinuationIntegrationTest {
                 .orElseThrow().getHealth());
         assertEquals(previousHealth - 2, target.getHealth());
         assertEquals(SAVED_WAVE, run.getSession().getEnemyWave().getWaveNumber());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void newAndContinuedRunsShareShieldForInputCastingCombatAndPause(boolean continued) {
+        RunConfiguration run;
+        if (continued) {
+            run = restore(saved, terrain);
+        } else {
+            run = new RunConfiguration("fresh", 0, Main.createSession("field", terrain),
+                    terrain, projectiles, 0, new Random(1), Main.createWaveRoster(new Random(1)),
+                    () -> now);
+        }
+        JPanel panel = new JPanel();
+        ShieldKey shieldKey = new ShieldKey();
+        GameLoop loop = run.createLoop(new KeyboardInput(), shieldKey, panel);
+        Player player = run.getSession().getPlayer();
+        final int health = player.getHealth();
+        shieldKey.keyPressed(new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, 0,
+                KeyEvent.VK_SPACE, ' '));
+        loop.resume();
+        run.getCasting().getController().queueCast("fireball", WORLD_SIZE, WORLD_SIZE);
+        loop.tick();
+        Shield shield = run.getSession().getShield();
+        assertTrue(shield.isRaised());
+        assertTrue(run.getShieldViewModel().getState().isRaised());
+        assertTrue(run.getCastViewModel().getState().getProjectiles().isEmpty());
+        assertEquals("Lower your shield to cast.",
+                run.getCastViewModel().getState().getStatusMessage());
+
+        run.getSession().getEnemyWave().addEnemyProjectile(new EnemyProjectile(
+                player.getX() + player.getSize() + 1, player.getY(), 1, 1, -2, 0, 1));
+        now += MILLION;
+        loop.tick();
+        assertEquals(health, player.getHealth());
+        assertFalse(shield.isRaised());
+        assertEquals(Shield.STANDARD_BREAK_TICKS, shield.getBrokenTicksLeft());
+        loop.pause();
+        final long elapsed = run.getProgress().getCurrentProgress().orElseThrow()
+                .getElapsedMillis();
+        now += SAVED_MILLIS * MILLION;
+        loop.tick();
+        assertEquals(Shield.STANDARD_BREAK_TICKS, shield.getBrokenTicksLeft());
+        assertEquals(elapsed,
+                run.getProgress().getCurrentProgress().orElseThrow().getElapsedMillis());
+        loop.resume();
+        loop.tick();
+        assertEquals(Shield.STANDARD_BREAK_TICKS - 1, shield.getBrokenTicksLeft());
+        assertTrue(run.getShieldViewModel().getState().getFlashStrength() > 0);
+        loop.stop();
     }
 
     @Test

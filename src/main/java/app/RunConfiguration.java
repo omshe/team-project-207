@@ -1,6 +1,7 @@
 package app;
 
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.InMemoryShieldDataAccessObject;
 import entity.Player;
 import entity.RunTimer;
 import entity.TileMap;
@@ -13,17 +14,22 @@ import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
 import interface_adapter.run.RunTimingController;
+import interface_adapter.shield.ShieldController;
+import interface_adapter.shield.ShieldPresenter;
+import interface_adapter.shield.ShieldViewModel;
 import java.util.List;
 import java.util.Random;
 import javax.swing.JPanel;
 import use_case.generate_mob_waves.GenerateMobWavesOutputData;
 import use_case.generate_mob_waves.WaveRoster;
+import use_case.raise_shield.RaiseShieldInteractor;
 import use_case.save_run.CurrentRunProgress;
 import use_case.save_run.SaveRunProgressAccessInterface;
 import use_case.shared.MonotonicTimeSource;
 import use_case.shared.RunDefeatOutputBoundary;
 import use_case.shared.RunTimingInteractor;
 import view.KeyboardInput;
+import view.ShieldKey;
 
 /** Assembles isolated controllers, presentation, and timing around one shared player and wave. */
 final class RunConfiguration {
@@ -31,6 +37,8 @@ final class RunConfiguration {
     private final GameViewModel gameViewModel;
     private final EnemyWaveViewModel waveViewModel = new EnemyWaveViewModel();
     private final CastSpellViewModel castViewModel = new CastSpellViewModel();
+    private final ShieldViewModel shieldViewModel = new ShieldViewModel();
+    private final ShieldController shield;
     private final GameController movement;
     private final EnemyWaveController waves;
     private final CastSpellConfiguration casting;
@@ -59,14 +67,26 @@ final class RunConfiguration {
         movement = Main.createMovementController(player, terrain, gameViewModel);
         waves = Main.createWaveController(session, terrain, waveViewModel,
                 defeatTicks, spawnRandom, roster);
+        InMemoryShieldDataAccessObject shieldData = Main.createShieldData(session);
+        shield = new ShieldController(new RaiseShieldInteractor(shieldData,
+                new ShieldPresenter(shieldViewModel)));
         casting = Main.createCastConfiguration(player, session.getEnemyWave(), terrain,
-                castViewModel, projectiles);
+                castViewModel, projectiles, shieldData);
         new EnemyWavePresenter(waveViewModel).prepareSuccessView(new GenerateMobWavesOutputData(
                 session.getEnemyWave().getWaveNumber(), List.of(), List.of(), 0));
     }
 
     GameLoop createLoop(KeyboardInput keyboard, JPanel panel) {
-        return new GameLoop(movement, waves, casting.getController(), keyboard, panel, timing);
+        return createLoop(keyboard, new ShieldKey(), panel);
+    }
+
+    GameLoop createLoop(KeyboardInput keyboard, ShieldKey shieldKey, JPanel panel) {
+        return new GameLoop(movement, shield, shieldKey, waves, casting.getController(),
+                keyboard, panel, timing);
+    }
+
+    ShieldViewModel getShieldViewModel() {
+        return shieldViewModel;
     }
 
     InMemoryEnemyWaveDataAccessObject getSession() {

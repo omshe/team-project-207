@@ -82,6 +82,10 @@ import java.util.Optional;
  * air with {@link #flyToward(double, double, double)}. Starting or finishing an attack, and
  * defeat, clear the danger zone and put the enemy back on the ground.
  *
+ * <p><b>Player contact.</b> The use case can record whether the enemy's body touched the player
+ * on its latest turn ({@link #setTouchingPlayer(boolean)}), so a solid mob can react once when
+ * a contact begins rather than on every tick it lasts. A new enemy is not touching the player.
+ *
  * <p><b>Type.</b> Each enemy carries a type ID (for example {@code "slime"}) naming which kind
  * of mob it is, so the use case can look up its behaviour and the view its artwork.
  */
@@ -143,6 +147,8 @@ public class Enemy {
     private Hitbox dangerZone;
     /** Where a leaping enemy will land; other enemies keep their distance from it. */
     private Hitbox reservedSpot;
+    /** Whether its body touched the player on its latest turn, as the use case recorded. */
+    private boolean touchingPlayer;
 
     /**
      * Creates an enemy with 1 health that starts still and facing right.
@@ -1042,6 +1048,24 @@ public class Enemy {
      */
     public Optional<Hitbox> getDangerZone() {
         return Optional.ofNullable(dangerZone);
+    }
+
+    /**
+     * Records whether the enemy's body touched the player on its latest turn.
+     *
+     * @param touching {@code true} if it touched the player
+     */
+    public void setTouchingPlayer(boolean touching) {
+        touchingPlayer = touching;
+    }
+
+    /**
+     * Returns whether the enemy's body touched the player on its latest turn, as last recorded.
+     *
+     * @return {@code true} if it touched the player; {@code false} for a new enemy
+     */
+    public boolean isTouchingPlayer() {
+        return touchingPlayer;
     }
 
     /**

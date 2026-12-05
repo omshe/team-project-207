@@ -79,13 +79,13 @@ public final class LungeComboMove implements TimedMove {
     }
 
     @Override
-    public void start(Enemy enemy, CombatContext context) {
+    public void start(Enemy enemy, BossCombatContext context) {
         enemy.startAttack(name, firstStrikeTicks, durationTicks);
         aimAtPlayer(enemy, context);
     }
 
     @Override
-    public void continueMove(Enemy enemy, CombatContext context) {
+    public void continueMove(Enemy enemy, BossCombatContext context) {
         // The enemy's own strike tick is the first blow; the second is counted here.
         boolean firstStrike = enemy.advanceAttack();
         int tick = enemy.getTicksIntoAttack();
@@ -110,7 +110,7 @@ public final class LungeComboMove implements TimedMove {
     }
 
     /** Locks the aim on the player's centre and marks the blow's zone from there. */
-    private void aimAtPlayer(Enemy enemy, CombatContext context) {
+    private void aimAtPlayer(Enemy enemy, BossCombatContext context) {
         Hitbox player = context.getPlayerHitbox();
         enemy.aimAt(player.getCenterX(), player.getCenterY());
         enemy.markDangerZone(zone.lockedFor(enemy));
@@ -122,7 +122,7 @@ public final class LungeComboMove implements TimedMove {
      * the player and would otherwise stop almost every dash dead. A wall or water in the way
      * makes it slide along the obstacle, still heading for the same locked point.
      */
-    private void dashTowardAim(Enemy enemy, CombatContext context) {
+    private void dashTowardAim(Enemy enemy, BossCombatContext context) {
         double goalLeft = enemy.getAimX() - enemy.getWidth() / 2;
         double goalTop = enemy.getAimY() - enemy.getHeight() / 2;
         enemy.standStill();
@@ -135,7 +135,7 @@ public final class LungeComboMove implements TimedMove {
     }
 
     /** Lands a blow if the player touches the zone in front of the enemy, then clears it. */
-    private void strikeIfInZone(Enemy enemy, CombatContext context) {
+    private void strikeIfInZone(Enemy enemy, BossCombatContext context) {
         Hitbox area = zone.lockedFor(enemy);
         enemy.clearDangerZone();
         if (StrikeZone.lands(area, context.getPlayerHitbox())) {

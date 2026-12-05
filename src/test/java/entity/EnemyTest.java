@@ -202,4 +202,16 @@ class EnemyTest {
         assertTrue(enemy.getHitbox().touches(target));
         assertFalse(enemy.isMoving());
     }
+
+    @Test
+    void remembersWhetherItTouchedThePlayer() {
+        Enemy enemy = enemyAt(0, 0);
+        assertFalse(enemy.isTouchingPlayer());
+
+        enemy.setTouchingPlayer(true);
+        assertTrue(enemy.isTouchingPlayer());
+
+        enemy.setTouchingPlayer(false);
+        assertFalse(enemy.isTouchingPlayer());
+    }
 }

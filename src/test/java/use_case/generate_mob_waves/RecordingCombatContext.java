@@ -12,7 +12,7 @@ import java.util.List;
  * chasing heads straight for the player, and every hit, shove, missile and chase step is
  * recorded.
  */
-final class RecordingCombatContext implements CombatContext {
+final class RecordingCombatContext implements BossCombatContext {
     final List<Integer> hits = new ArrayList<>();
     final List<EnemyProjectile> missiles = new ArrayList<>();
     int chaseSteps;

@@ -83,7 +83,7 @@ public final class LeapMove implements TimedMove {
      * @return the landing hitbox, or empty if no spot on the line is free (or the mob and
      *     player share a centre)
      */
-    public Optional<Hitbox> findLanding(Enemy enemy, CombatContext context) {
+    public Optional<Hitbox> findLanding(Enemy enemy, BossCombatContext context) {
         Hitbox body = enemy.getHitbox();
         Hitbox player = context.getPlayerHitbox();
         double towardX = player.getCenterX() - body.getCenterX();
@@ -129,7 +129,7 @@ public final class LeapMove implements TimedMove {
      * @param context the player's position and the movement rules
      */
     @Override
-    public void start(Enemy enemy, CombatContext context) {
+    public void start(Enemy enemy, BossCombatContext context) {
         Hitbox landing = findLanding(enemy, context).orElse(enemy.getHitbox());
         int landingTick = crouchTicks + flightTicks;
         enemy.startAttack(name, landingTick, landingTick + recoveryTicks);
@@ -141,7 +141,7 @@ public final class LeapMove implements TimedMove {
     }
 
     @Override
-    public void continueMove(Enemy enemy, CombatContext context) {
+    public void continueMove(Enemy enemy, BossCombatContext context) {
         boolean lands = enemy.advanceAttack();
         int tick = enemy.getTicksIntoAttack();
         int landingTick = crouchTicks + flightTicks;
@@ -167,7 +167,7 @@ public final class LeapMove implements TimedMove {
     }
 
     /** Touches down exactly on the spot, and hurts the player if they are in the zone. */
-    private void land(Enemy enemy, CombatContext context) {
+    private void land(Enemy enemy, BossCombatContext context) {
         double goalLeft = enemy.getAimX() - enemy.getWidth() / 2;
         double goalTop = enemy.getAimY() - enemy.getHeight() / 2;
         enemy.flyToward(goalLeft, goalTop, Double.MAX_VALUE);

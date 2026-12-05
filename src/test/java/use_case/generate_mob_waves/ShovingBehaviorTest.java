@@ -8,7 +8,7 @@ import entity.Enemy;
 import entity.Hitbox;
 import org.junit.jupiter.api.Test;
 
-/** Checks that a solid mob shoves a player who touches it, without hurting them. */
+/** Checks that a solid mob shoves a player who comes into contact, without hurting them. */
 class ShovingBehaviorTest {
     private final RecordingCombatContext context =
             new RecordingCombatContext(new Hitbox(300, 100, 48, 48));
@@ -29,6 +29,35 @@ class ShovingBehaviorTest {
         assertEquals(1, innerTurns);
         assertEquals(1, context.shoves);
         assertTrue(context.hits.isEmpty());
+    }
+
+    @Test
+    void shovesOncePerContactNotEveryTickItLasts() {
+        Enemy boss = bossWithGap(0);
+
+        // The player stays pinned against the boss: one shove, then it may steer away.
+        behavior.act(boss, context);
+        behavior.act(boss, context);
+        behavior.act(boss, context);
+        assertEquals(1, context.shoves);
+
+        // Apart for a turn, then touching again: a new contact, so a new shove.
+        RecordingCombatContext apart = new RecordingCombatContext(new Hitbox(400, 100, 48, 48));
+        behavior.act(boss, apart);
+        behavior.act(boss, context);
+        assertEquals(2, context.shoves);
+    }
+
+    @Test
+    void contactMidJumpDoesNotCountAsTouchingSoLandingOnPlayerShoves() {
+        Enemy boss = bossWithGap(0);
+
+        boss.setLift(10);
+        behavior.act(boss, context);
+        boss.setLift(0);
+        behavior.act(boss, context);
+
+        assertEquals(1, context.shoves);
     }
 
     @Test
