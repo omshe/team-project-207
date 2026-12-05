@@ -248,78 +248,68 @@ Name: Cast a Spell
 
 Primary actor: Player
 
-Preconditions: An active game has received a supported spell and a captured world aim point.
+Preconditions: A game is active, and the player has finished a spell drawing.
 
-Trigger: A cast request arrives from Prepare a Spell. In development casting mode,
-left-click requests Fireball, a fresh E press requests Crystal Burst, and a fresh F press
-requests Chain Lightning toward the current cursor. Meteor Shower has no development shortcut.
+Trigger: The game recognizes the drawing as a spell (Prepare a Spell, Use Case 3).
 
-Available spells: Fireball, Crystal Burst, Chain Lightning and Meteor Shower.
-
-Success outcome: One supported spell effect starts using the captured world aim. Its hits
-reduce eligible living enemies' health, with flight, bolts or landing effects showing the cast.
+Success outcome: Fireball, Crystal Burst, Chain Lightning or Meteor Shower appears at
+the intended place or travels toward it. Enemies hit by the spell lose health.
 
 Main success scenario:
 
-1. The game validates the spell, finite aim and living player, including the spell's
-   direction or targeting requirements.
-2. The game starts the selected registered effect using the fixed aim:
-   - Fireball launches one projectile from the player's current centre in a fixed direction.
-   - Crystal Burst launches one core in the same way.
-   - Chain Lightning instantly selects a chain of up to three distinct living enemies.
-   - Meteor Shower starts a fixed circle centred on the aim, with staggered falling stars.
-3. The effect applies its damage:
-   - Fireball hits the first living enemy contacted and every other living enemy whose
-     hitbox overlaps the 3 × 3 tile square centred on that impact, once per impact.
-   - Crystal Burst damages the first enemy contacted and releases three shards in a forward
-     fan. Each shard flies straight until its first eligible living-enemy hit or world exit.
-     Shards pass through the enemy hit by the core and never split again.
-   - Chain Lightning damages each selected enemy once, immediately. It chooses the first
-     eligible enemy nearest the aim, then the nearest unvisited enemy within jump range;
-     distance ties use the existing enemy order. The chain never repeats an enemy.
-     Both the first strike and each jump require a straight line clear of walls and water;
-     hidden candidates are skipped for visible ones. Fireball, Crystal Burst and Meteor
-     Shower pass over terrain.
-   - Meteor Shower resolves each scheduled landing against enemies present at that moment.
-     A target must overlap both that landing's local square splash and the overall circle.
-     Each landing damages an eligible enemy once; survivors may be hit by later landings.
-4. An enemy reaching 0 health is defeated (Use Case 2, step 7). Flight and impact visuals,
-   the captured lightning path, and meteor descent/flash playback show the result without
-   applying additional damage. World exit removes a projectile without an impact effect.
+1. The game checks that the player can cast the chosen spell at the intended location.
+2. The spell begins:
+   - **Fireball:** a fireball flies straight from the wizard toward the aim point.
+   - **Crystal Burst:** a crystal flies straight from the wizard toward the aim point.
+   - **Chain Lightning:** lightning instantly strikes the living enemy nearest the aim
+     point, within 2 tiles of it and 10 tiles of the wizard, that can be reached along a
+     straight line clear of walls and water. It jumps to the nearest enemy not yet hit
+     within 6 tiles of the last one, again along a clear straight line, up to 3 enemies.
+   - **Meteor Shower:** 24 meteors land over about five seconds within 7.5 tiles of the
+     aim point. The shower stays centred on that location.
+3. Enemies take damage when the spell hits:
+   - Fireball bursts on the first living enemy it reaches. That enemy and other living
+     enemies overlapping the surrounding 3 × 3 tile square each lose 1 health.
+   - Crystal Burst removes 3 health from the first enemy hit and releases three shards in
+     a forward fan. Each shard flies straight, passes through the enemy hit by the crystal,
+     and removes 1 health from the next living enemy it reaches. Shards do not split again.
+   - Each enemy struck by Chain Lightning immediately loses 1 health, once per cast.
+   - Each meteor landing removes 1 health from living enemies overlapping both its small
+     3 × 3 tile area and the shower's circle. Later landings can hit a surviving enemy again.
+4. An enemy whose health reaches 0 is defeated (Use Case 2, step 7). The spell's flight,
+   bolts, falling meteors and impact flashes show what happened. Standing inside the
+   Meteor circle, falling trails and fading flashes cause no extra damage.
 
 Extensions:
 
-- 1a. The spell is unknown or the aim is nonfinite: feedback appears and no effect starts.
-- 1b. The player has been defeated: feedback appears and no effect starts.
-- 1c. Fireball or Crystal Burst cannot derive a finite, nonzero direction, including an aim
-  at the launch centre: feedback appears and no projectile launches. A finite aim at the
-  player is valid for Meteor Shower; Chain Lightning instead checks for an eligible target.
-- 2a. Chain Lightning finds no first target within its aim tolerance and caster reach:
-  feedback appears, with no damage or bolt path. A shorter chain is valid when no further
-  eligible target is within jump range.
-- 2b. A Meteor Shower is aimed at empty space, or every landing misses: the full shower
-  still animates. A landing outside world bounds deals no damage and still has a visual.
-- 2c. The player, pointer, camera or an enemy moves after casting: projectiles retain their
-  velocities, Chain's captured path stays fixed, and Meteor's circle and landings stay fixed
-  in the world. Projectiles continue beyond the aim point.
-- 2d. Every enemy near the Chain Lightning aim is hidden by walls or water: feedback says
-  "Walls or water block the lightning." No enemy is struck.
-- 2e. Terrain hides a possible next lightning target: the bolt jumps to the nearest visible
-  enemy within range instead, or the chain ends early if no such enemy remains.
-- 3a. Projectile contacts tie: the first enemy in stable order is the direct target.
+- 1a. The game cannot use the spell or aim point: it shows feedback and no spell starts.
+- 1b. The player has been defeated: the game shows feedback and no spell starts.
+- 1c. Fireball or Crystal Burst is aimed exactly at the wizard's centre: the game asks
+  for a different aim point and nothing launches. Meteor Shower can be centred on the
+  wizard; Chain Lightning can still strike a nearby enemy.
+- 2a. No living enemy is close enough to the Chain Lightning aim point and within the
+  wizard's reach: the game shows feedback and nothing is struck.
+- 2b. Walls or water hide every enemy near the lightning aim: the game says
+  "Walls or water block the lightning." Nothing is struck.
+- 2c. Walls or water hide a possible next lightning target: the bolt skips it for the
+  nearest reachable enemy within 6 tiles, or ends early if no such enemy remains.
+- 2d. The player, pointer, camera or an enemy moves after casting: the spell does not
+  change its aim. Projectiles keep flying straight, the lightning path stays fixed, and
+  the Meteor circle stays at the original location.
+- 2e. A Meteor Shower is aimed at empty space, or every landing misses: the full shower
+  still plays. A landing beyond the world's edge is visible but does not damage enemies.
+- 3a. Several enemies are reached at the same time: one is chosen as the direct hit.
+  Fireball can still damage others within its burst area.
 - 3b. An enemy survives a hit: it keeps fighting with less health.
-- 3c. An enemy moves out of a shard's path: the shard misses and continues without steering.
-- 3d. An enemy enters Meteor's area later: a later landing can hit it. An enemy whose hitbox
-  is wholly outside the circle is protected, even if a local splash extends beyond it.
+- 3c. An enemy moves out of a projectile's path: it misses and continues straight. A
+  projectile passing the aim point keeps flying; one leaving the world disappears
+  without an impact. Fireball, Crystal Burst and Meteor Shower pass over walls and water.
+- 3d. An enemy enters the Meteor area later: a later landing can hit it. An enemy wholly
+  outside the circle is protected even if a landing's small area extends past the edge.
 
-Current damage defaults: Fireball 1 per enemy in its blast; Crystal Burst core 3 and each
-shard 1; Chain Lightning 1 per selected enemy. Meteor Shower starts at
-1 per eligible enemy per landing. These are configurable combat values, not new health
-rules. Its medium-v3 pattern has 24 landings within a 240-world-pixel radius,
-a 96 × 96 local splash, and a
-360-tick (6-second at 60 Hz) lifetime. The last landing is at tick 288 (4.8 seconds).
-Descent, standing in the circle and fading flashes do not deal damage. Status effects,
-mana and cooldown gates remain future work. See [the spell specification](docs/specs/enemy-and-fireball.md#omer-prepare-and-cast-a-spell).
+Status effects, mana and cooldown gates remain future work. See
+[the spell specification](docs/specs/enemy-and-fireball.md#omer-prepare-and-cast-a-spell)
+for technical targeting, timing and presentation details.
 
 ### Use Case 5
 Name: Enter the world
