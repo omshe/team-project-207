@@ -70,7 +70,7 @@ public final class StrikeMove implements TimedMove {
     }
 
     @Override
-    public void start(Enemy enemy, CombatContext context) {
+    public void start(Enemy enemy, BossCombatContext context) {
         Hitbox player = context.getPlayerHitbox();
         enemy.startAttack(name, strikeTicks, durationTicks);
         enemy.aimAt(player.getCenterX(), player.getCenterY());
@@ -78,7 +78,7 @@ public final class StrikeMove implements TimedMove {
     }
 
     @Override
-    public void continueMove(Enemy enemy, CombatContext context) {
+    public void continueMove(Enemy enemy, BossCombatContext context) {
         enemy.standStill();
         boolean strikes = enemy.advanceAttack();
         if (strikes) {

@@ -6,12 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Checks that every fifth wave swaps one slime for the boss, which grows tougher each time. */
 class BossWaveRosterTest {
-    private static final EnemyBehavior IDLE = (enemy, context) -> enemy.standStill();
+    private static final EnemyBehavior<CombatContext> IDLE =
+            (enemy, context) -> enemy.standStill();
     private final EnemyKind slime = new EnemyKind("slime", 56, 34, 1.8, 1, IDLE);
     private final EnemyKind archer = new EnemyKind("archer", 42, 46, 1.5, 3, IDLE);
     private final EnemyKind boss = new EnemyKind("werebear", 63, 57, 1.3, 25, IDLE, true, 3);
@@ -33,6 +36,37 @@ class BossWaveRosterTest {
 
     private BossWaveRoster roster(List<EnemyKind> lineUp) {
         return new BossWaveRoster(fixed(lineUp), boss, slime, 5, 10);
+    }
+
+    @Test
+    void everyChosenKindMatchesListedKindByTypeIdAndBehaviour() {
+        EnemyBehavior<CombatContext> bossMoves = (enemy, context) -> enemy.standStill();
+        EnemyKind distinctBoss = new EnemyKind("werebear", 63, 57, 1.3, 25, bossMoves, true, 3);
+        WaveRoster inner = new WaveRoster() {
+            @Override
+            public List<EnemyKind> chooseKinds(int waveNumber, int enemyCount) {
+                return List.of(archer, slime, slime).subList(0, enemyCount);
+            }
+
+            @Override
+            public List<EnemyKind> getKinds() {
+                return List.of(archer, slime);
+            }
+        };
+        BossWaveRoster roster = new BossWaveRoster(inner, distinctBoss, slime, 5, 10);
+        Map<String, EnemyKind> listed = new HashMap<>();
+        for (EnemyKind kind : roster.getKinds()) {
+            listed.put(kind.getTypeId(), kind);
+        }
+
+        // Wave 10's boss is a tougher copy, yet it still matches the listed boss by type ID.
+        for (int waveNumber = 4; waveNumber <= 10; waveNumber++) {
+            for (EnemyKind chosen : roster.chooseKinds(waveNumber, 3)) {
+                EnemyKind match = listed.get(chosen.getTypeId());
+                assertSame(match.getBehavior(), chosen.getBehavior());
+            }
+        }
+        assertEquals(3, listed.size());
     }
 
     @Test

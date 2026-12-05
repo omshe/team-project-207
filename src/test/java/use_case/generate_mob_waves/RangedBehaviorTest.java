@@ -41,11 +41,6 @@ class RangedBehaviorTest {
         }
 
         @Override
-        public MovementSpace getGroundSpace() {
-            return (current, next) -> true;
-        }
-
-        @Override
         public void chasePlayer(Enemy chaser) {
             chaser.pursue(player, getMovementSpace());
         }
@@ -53,16 +48,6 @@ class RangedBehaviorTest {
         @Override
         public void hitPlayer(int damage, Hitbox source) {
             throw new AssertionError("archers only hurt with arrows");
-        }
-
-        @Override
-        public void shovePlayer(Hitbox source) {
-            throw new AssertionError("archers never shove");
-        }
-
-        @Override
-        public boolean hasGroundPath(Hitbox from, Hitbox to) {
-            return true;
         }
 
         @Override

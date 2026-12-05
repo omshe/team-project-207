@@ -20,7 +20,8 @@ import org.junit.jupiter.api.Test;
 class BossWaveFlowTest {
     private static final int USUAL_HEAL = 1;
     private static final int BOSS_HEAL = 3;
-    private static final EnemyBehavior IDLE = (enemy, context) -> enemy.standStill();
+    private static final EnemyBehavior<CombatContext> IDLE =
+            (enemy, context) -> enemy.standStill();
 
     private final Player player = new Player(456, 296, 48, 4, 10);
     private final EnemyWave wave = new EnemyWave();

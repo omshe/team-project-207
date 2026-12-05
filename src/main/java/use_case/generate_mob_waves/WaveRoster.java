@@ -12,13 +12,16 @@ public interface WaveRoster {
      *
      * @param waveNumber which wave, starting at 1
      * @param enemyCount how many mobs the wave has; at least 1
-     * @return exactly {@code enemyCount} kinds, in spawn order; each one is in {@link #getKinds()}
+     * @return exactly {@code enemyCount} kinds, in spawn order. Each one has the type ID and
+     *     behaviour of a kind in {@link #getKinds()}; it may be a copy that differs only in
+     *     starting health (see {@link EnemyKind#withMaxHealth(int)}), like a returning boss, so
+     *     callers match chosen kinds to listed ones by type ID, not by identity
      */
     List<EnemyKind> chooseKinds(int waveNumber, int enemyCount);
 
     /**
-     * Returns every kind this roster can choose, so the interactor can find each living mob's
-     * behaviour by its type ID.
+     * Returns every kind this roster can choose, one per type ID, so the interactor can find
+     * each living mob's behaviour by its type ID.
      *
      * @return the kinds, each with a different type ID; never empty
      */
