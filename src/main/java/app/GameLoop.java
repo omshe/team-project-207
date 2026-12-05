@@ -3,8 +3,10 @@ package app;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.game.GameController;
+import interface_adapter.shield.ShieldController;
 import javax.swing.JPanel;
 import view.KeyboardInput;
+import view.ShieldKey;
 
 /**
  * Runs the game at a fixed 60 ticks per second on its own thread.
@@ -18,6 +20,8 @@ public class GameLoop implements Runnable {
     private final EnemyWaveController enemyWaveController;
     private final CastSpellController castSpellController;
     private final KeyboardInput keyboard;
+    private final ShieldController shieldController;
+    private final ShieldKey shieldKey;
     private final JPanel screen;
     private volatile boolean running;
     private volatile boolean paused;
@@ -35,7 +39,31 @@ public class GameLoop implements Runnable {
     public GameLoop(GameController controller, EnemyWaveController enemyWaveController,
                     CastSpellController castSpellController,
                     KeyboardInput keyboard, JPanel screen) {
+        this(controller, null, null, enemyWaveController, castSpellController, keyboard,
+                screen);
+    }
+
+    /**
+     * Creates the loop with the player's shield. It does not run until {@link #start()} is
+     * called.
+     *
+     * @param controller          the player's controller, ticked first
+     * @param shieldController    the shield's controller, ticked after the player and before
+     *                            the mobs, or {@code null} for a game without a shield
+     * @param shieldKey           where the shield key is read from each tick, or {@code null}
+     *                            for a game without a shield
+     * @param enemyWaveController the mob-wave controller, ticked after the shield
+     * @param castSpellController launches casts and updates projectiles after enemies
+     * @param keyboard            where the held keys are read from each tick
+     * @param screen              the panel to repaint after each tick
+     */
+    public GameLoop(GameController controller, ShieldController shieldController,
+                    ShieldKey shieldKey, EnemyWaveController enemyWaveController,
+                    CastSpellController castSpellController,
+                    KeyboardInput keyboard, JPanel screen) {
         this.controller = controller;
+        this.shieldController = shieldController;
+        this.shieldKey = shieldKey;
         this.enemyWaveController = enemyWaveController;
         this.castSpellController = castSpellController;
         this.keyboard = keyboard;
@@ -111,8 +139,12 @@ public class GameLoop implements Runnable {
         boolean down = keyboard.isDown();
         boolean left = keyboard.isLeft();
         boolean right = keyboard.isRight();
-        // 2. update: the player moves first, then the mobs chase the player's new position
+        // 2. update: the player moves first, then the shield goes up or down so it already
+        //    blocks this tick's arrows, then the mobs chase the player's new position
         controller.tick(up, down, left, right);
+        if (shieldController != null) {
+            shieldController.tick(shieldKey.isHeld());
+        }
         enemyWaveController.tick(up, down, left, right);
         castSpellController.tick();
         // 3. render: Swing calls GamePanel.paintComponent on its own thread
