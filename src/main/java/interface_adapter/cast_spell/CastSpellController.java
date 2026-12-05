@@ -2,10 +2,12 @@ package interface_adapter.cast_spell;
 
 import interface_adapter.camera.CameraViewport;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import use_case.cast_spell.CastSpellInputBoundary;
 import use_case.cast_spell.CastSpellInputData;
+import use_case.cast_spell.UpdateMeteorShowersInputBoundary;
 import use_case.cast_spell.UpdateProjectilesInputBoundary;
 
 /**
@@ -15,6 +17,7 @@ import use_case.cast_spell.UpdateProjectilesInputBoundary;
 public final class CastSpellController {
     private final CastSpellInputBoundary castSpell;
     private final UpdateProjectilesInputBoundary updateProjectiles;
+    private final Optional<UpdateMeteorShowersInputBoundary> updateMeteors;
     private final Queue<CastSpellInputData> pendingRequests =
             new ConcurrentLinkedQueue<>();
     private boolean acceptingInput = true;
@@ -28,8 +31,29 @@ public final class CastSpellController {
      */
     public CastSpellController(CastSpellInputBoundary castSpell,
                                UpdateProjectilesInputBoundary updateProjectiles) {
+        this(castSpell, updateProjectiles, Optional.empty());
+    }
+
+    /**
+     * Creates the shared queue with an additional scheduled-meteor update.
+     *
+     * @param castSpell existing registered casting dispatcher
+     * @param updateProjectiles unchanged projectile update boundary
+     * @param updateMeteors scheduled meteor update boundary
+     * @throws NullPointerException if a collaborator is null
+     */
+    public CastSpellController(CastSpellInputBoundary castSpell,
+                               UpdateProjectilesInputBoundary updateProjectiles,
+                               UpdateMeteorShowersInputBoundary updateMeteors) {
+        this(castSpell, updateProjectiles, Optional.of(updateMeteors));
+    }
+
+    private CastSpellController(CastSpellInputBoundary castSpell,
+                                UpdateProjectilesInputBoundary updateProjectiles,
+                                Optional<UpdateMeteorShowersInputBoundary> updateMeteors) {
         this.castSpell = Objects.requireNonNull(castSpell);
         this.updateProjectiles = Objects.requireNonNull(updateProjectiles);
+        this.updateMeteors = updateMeteors;
     }
 
     /**
@@ -72,7 +96,7 @@ public final class CastSpellController {
     }
 
     /**
-     * Forwards queued requests in queue order, then updates projectiles once.
+     * Forwards requests in queue order, then updates projectiles and optional meteors once.
      * Call once per tick on the game-loop thread, after player and enemy movement.
      * Newly launched projectiles participate in this tick's projectile update.
      * A request arriving during this method may be processed this tick or the next.
@@ -85,5 +109,6 @@ public final class CastSpellController {
             request = pendingRequests.poll();
         }
         updateProjectiles.execute();
+        updateMeteors.ifPresent(updater -> updater.execute());
     }
 }

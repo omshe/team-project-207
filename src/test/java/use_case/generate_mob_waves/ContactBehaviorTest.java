@@ -31,8 +31,23 @@ class ContactBehaviorTest {
         }
 
         @Override
+        public MovementSpace getGroundSpace() {
+            return (current, next) -> true;
+        }
+
+        @Override
         public void chasePlayer(Enemy chaser) {
             chaser.pursue(player, getMovementSpace());
+        }
+
+        @Override
+        public void shovePlayer(Hitbox source) {
+            throw new AssertionError("slimes never shove");
+        }
+
+        @Override
+        public boolean hasGroundPath(Hitbox from, Hitbox to) {
+            return true;
         }
 
         @Override

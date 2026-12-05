@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import use_case.load_run.ActivateContinuedRunInteractor;
 import use_case.load_run.LoadRunInputData;
 import use_case.load_run.LoadRunInteractor;
@@ -73,6 +74,7 @@ class RunLifecycleIntegrationTest {
         player.move(1, 0);
         player.takeDamage(1);
         first.run.getCasting().getController().queueCast("fireball", WORLD_SIZE, WORLD_SIZE);
+        first.run.getCasting().getController().queueCast("starburst", WORLD_SIZE, WORLD_SIZE);
         advance(FIRST_PLAY_MILLIS);
         first.loop.tick();
         int fullWaveSize = first.run.getSession().getEnemyWave().getActiveEnemies().size();
@@ -82,7 +84,9 @@ class RunLifecycleIntegrationTest {
                 new EnemyProjectile(0, 0, 1, 1, 1, 0, 1));
         player.knockBack(1, 0, 1, KNOCKBACK_TICKS);
         assertFalse(first.run.getCastViewModel().getState().getProjectiles().isEmpty());
+        assertFalse(first.run.getCastViewModel().getState().getMeteorShowers().isEmpty());
         first.run.getCasting().getController().queueCast("fireball", WORLD_SIZE, WORLD_SIZE);
+        first.run.getCasting().getController().queueCast("starburst", WORLD_SIZE, WORLD_SIZE);
         first.loop.pause();
         advance(STOPPED_MILLIS);
 
@@ -100,6 +104,7 @@ class RunLifecycleIntegrationTest {
         assertEquals(normalSpawn.getY(), restored.getY());
         assertFalse(restored.isStunned());
         first.run.getCasting().getController().queueCast("fireball", WORLD_SIZE, WORLD_SIZE);
+        first.run.getCasting().getController().queueCast("starburst", WORLD_SIZE, WORLD_SIZE);
         continued.loop.resume();
         advance(SECOND_PLAY_MILLIS);
         continued.loop.tick();
@@ -112,6 +117,8 @@ class RunLifecycleIntegrationTest {
         }
         assertTrue(continued.run.getSession().getEnemyWave().getEnemyProjectiles().isEmpty());
         assertTrue(continued.run.getCastViewModel().getState().getProjectiles().isEmpty());
+        assertTrue(continued.run.getCastViewModel().getState().getMeteorShowers().isEmpty());
+        assertTrue(continued.run.getCastViewModel().drainMeteorImpacts().isEmpty());
         assertEquals("", continued.run.getWaveViewModel().getState().getHealText());
         exit(continued);
 
@@ -123,10 +130,12 @@ class RunLifecycleIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"false, 7, 4", "true, 8, 5"})
+    @CsvSource({"7, false, 7, 4", "7, true, 8, 5", "5, false, 5, 4", "5, true, 6, 7"})
     void savesConsistentWaveAndHealthOnEitherSideOfTransition(
-            boolean transitionCompleted, int expectedWave, int expectedHealth) throws Exception {
-        Session first = new Session(configuration(original));
+            int initialWave, boolean transitionCompleted, int expectedWave, int expectedHealth)
+            throws Exception {
+        Session first = new Session(configuration(new RunProgress(original.getRunId(),
+                initialWave, SAVED_HEALTH, SAVED_MILLIS)));
         first.loop.resume();
         first.loop.tick();
         EnemyWave wave = first.run.getSession().getEnemyWave();
@@ -149,6 +158,47 @@ class RunLifecycleIntegrationTest {
         assertEquals(expectedHealth, continued.run.getSession().getPlayer().getHealth());
         assertEquals("", continued.run.getWaveViewModel().getState().getHealText());
         exit(continued);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {5, 10})
+    void bossWaveRestartsWithFreshBossAndAwardsItsHealOnlyAfterClearing(int waveNumber)
+            throws Exception {
+        Session first = new Session(configuration(new RunProgress(original.getRunId(),
+                waveNumber, SAVED_HEALTH, SAVED_MILLIS)));
+        first.loop.resume();
+        first.loop.tick();
+        Enemy oldBoss = bossIn(first);
+        final int bossHealth = oldBoss.getMaxHealth();
+        oldBoss.takeDamage(1);
+        oldBoss.enrage(1);
+        exit(first);
+
+        Session continued = continueSaved();
+        continued.loop.resume();
+        continued.loop.tick();
+
+        Enemy newBoss = bossIn(continued);
+        assertNotSame(oldBoss, newBoss);
+        assertEquals(bossHealth, newBoss.getHealth());
+        assertFalse(newBoss.isEnraged());
+        assertEquals(waveNumber, continued.run.getSession().getEnemyWave().getWaveNumber());
+        assertEquals(SAVED_HEALTH, continued.run.getSession().getPlayer().getHealth());
+        assertEquals("", continued.run.getWaveViewModel().getState().getHealText());
+        for (Enemy enemy : continued.run.getSession().getEnemyWave().getActiveEnemies()) {
+            enemy.defeat();
+        }
+        continued.loop.tick();
+
+        assertEquals(waveNumber + 1, continued.run.getSession().getEnemyWave().getWaveNumber());
+        assertEquals(SAVED_HEALTH + Main.createWerebear().getClearHeal(),
+                continued.run.getSession().getPlayer().getHealth());
+        exit(continued);
+    }
+
+    private Enemy bossIn(Session session) {
+        return session.run.getSession().getEnemyWave().getActiveEnemies().stream()
+                .filter(enemy -> "werebear".equals(enemy.getTypeId())).findFirst().orElseThrow();
     }
 
     @Test

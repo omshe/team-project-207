@@ -41,6 +41,11 @@ class ReachSwingBehaviorTest {
         }
 
         @Override
+        public MovementSpace getGroundSpace() {
+            return (current, next) -> true;
+        }
+
+        @Override
         public void chasePlayer(Enemy chaser) {
             chaser.pursue(player, getMovementSpace());
         }
@@ -48,6 +53,16 @@ class ReachSwingBehaviorTest {
         @Override
         public void hitPlayer(int damage, Hitbox source) {
             hits.add(damage);
+        }
+
+        @Override
+        public void shovePlayer(Hitbox source) {
+            throw new AssertionError("orcs never shove");
+        }
+
+        @Override
+        public boolean hasGroundPath(Hitbox from, Hitbox to) {
+            return true;
         }
 
         @Override

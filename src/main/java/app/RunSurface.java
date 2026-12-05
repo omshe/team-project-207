@@ -9,8 +9,6 @@ import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.pause.PauseMenuController;
 import java.util.Map;
 import java.util.Optional;
-import view.ArrowSprite;
-import view.EnemyHealthBar;
 import view.EnemySprite;
 import view.EnemyWaveLayer;
 import view.GamePanel;
@@ -20,6 +18,8 @@ import view.HealEffectSprite;
 import view.HitboxOverlayKey;
 import view.KeyboardInput;
 import view.MapLayer;
+import view.MeteorShowerLayer;
+import view.MeteorShowerSprite;
 import view.MouseCastInput;
 import view.PauseKey;
 import view.PlayerHealthHud;
@@ -39,8 +39,7 @@ final class RunSurface {
                int width, int height, PauseMenuController pause, GameWindow window) {
         this.run = run;
         final KeyboardInput keyboard = new KeyboardInput();
-        EnemyWaveLayer enemies = new EnemyWaveLayer(run.getWaveViewModel(), sprites,
-                new EnemyHealthBar(), new ArrowSprite());
+        EnemyWaveLayer enemies = Main.createEnemyWaveLayer(run.getWaveViewModel(), sprites, width);
         ProjectileLayer flight = new ProjectileLayer(run.getCastViewModel(),
                 projectiles.getSprites());
         panel = new GamePanel(run.getGameViewModel(), PlayerSprite.wizard(), map, enemies,
@@ -48,6 +47,8 @@ final class RunSurface {
         ChainLightningSpell lightning = new ChainLightningSpell();
         panel.setSpellPathLayer(new SpellPathLayer(run.getCastViewModel(),
                 Map.of(lightning.getId(), new GoldSnapRenderer())));
+        panel.setMeteorShowerLayer(new MeteorShowerLayer(run.getCastViewModel(),
+                new MeteorShowerSprite()));
         if (terrain.getWidthInPixels() > width || terrain.getHeightInPixels() > height) {
             panel.followPlayer();
         }

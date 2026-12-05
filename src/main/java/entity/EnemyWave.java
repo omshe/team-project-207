@@ -34,6 +34,7 @@ public class EnemyWave {
     private final List<EnemyProjectile> projectiles = new ArrayList<>();
     private int waveNumber;
     private boolean restartPending;
+    private int clearHeal;
 
     /** Creates a fresh encounter waiting to start wave one. */
     public EnemyWave() {
@@ -92,6 +93,25 @@ public class EnemyWave {
      * @throws IllegalArgumentException if {@code enemies} is empty
      */
     public void startNextWave(List<Enemy> enemies) {
+        startNextWave(enemies, 0);
+    }
+
+    /**
+     * Starts the due wave with the given enemies and the health clearing it will earn.
+     * A pending restart retains its saved number; normal progression increases it by one.
+     *
+     * @param enemies   the new wave's enemies; the list is copied, so later changes to it do not
+     *                  affect this wave
+     * @param clearHeal health the player regains once this wave is cleared; not negative
+     * @throws IllegalStateException    if a wave is already active
+     * @throws IllegalArgumentException if {@code enemies} is empty or {@code clearHeal} is
+     *     negative
+     */
+    public void startNextWave(List<Enemy> enemies, int clearHeal) {
+        if (clearHeal < 0) {
+            throw new IllegalArgumentException("A wave's heal must not be negative, got "
+                    + clearHeal);
+        }
         if (isActive()) {
             throw new IllegalStateException("Cannot start a wave while wave " + waveNumber
                     + " still has enemies");
@@ -100,6 +120,7 @@ public class EnemyWave {
             throw new IllegalArgumentException("A wave needs at least one enemy");
         }
         this.enemies.addAll(enemies);
+        this.clearHeal = clearHeal;
         waveNumber = getNextWaveNumber();
         restartPending = false;
     }
@@ -114,6 +135,15 @@ public class EnemyWave {
             return waveNumber;
         }
         return waveNumber + 1;
+    }
+
+    /**
+     * Returns the health clearing the current (or just cleared) wave earns the player.
+     *
+     * @return the heal given when the wave started; 0 before the first spawn or pending restart
+     */
+    public int getClearHeal() {
+        return clearHeal;
     }
 
     /**

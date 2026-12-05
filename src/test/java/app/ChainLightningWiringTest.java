@@ -44,7 +44,7 @@ class ChainLightningWiringTest {
         CastSpellConfiguration casting = Main.createCastConfiguration(
                 new Player(20, 20, 10, 4), new EnemyWave(), terrain(),
                 new CastSpellViewModel(), projectiles);
-        assertEquals(Set.of("fireball", "crystal_burst", "chain_lightning"),
+        assertEquals(Set.of("fireball", "crystal_burst", "chain_lightning", "starburst"),
                 casting.getAvailableSpellIds());
         assertEquals(Set.of("fireball", "crystal_burst"),
                 projectiles.getCastDefinitions().keySet());
@@ -53,7 +53,7 @@ class ChainLightningWiringTest {
     }
 
     @Test
-    void queuedChainDealsOneDamageAndCoexistsWithBothProjectileSpells() {
+    void queuedChainDealsItsDamageAndCoexistsWithBothProjectileSpells() {
         final Player player = new Player(20, 20, 10, 4);
         EnemyWave wave = new EnemyWave();
         List<Enemy> enemies = new ArrayList<>();
@@ -74,13 +74,43 @@ class ChainLightningWiringTest {
         assertEquals(1, model.drainPaths().size());
         assertEquals(2, model.getState().getProjectiles().size());
         assertEquals("Cast Crystal Burst.", model.getState().getStatusMessage());
+        // The game's chain stops after three mobs.
         for (int i = 0; i < 5; i++) {
-            assertEquals(i < 4 ? 9 : 10, enemies.get(i).getHealth());
+            assertEquals(i < 3 ? 8 : 10, enemies.get(i).getHealth());
         }
         controller.tick();
         assertTrue(model.drainPaths().isEmpty());
-        assertEquals(9, enemies.get(0).getHealth());
+        assertEquals(8, enemies.get(0).getHealth());
         assertEquals(10, enemies.get(4).getHealth());
+    }
+
+    @Test
+    void gameLightningStopsAtTheMapsWalls() {
+        TileType floor = new BasicTileType(1, true);
+        TileType wall = new BasicTileType(2, false);
+        // One row of 32-pixel tiles with a wall in the fourth column (x 96 to 128).
+        TileMap walled = new TileMap(new TileType[][] {
+                {floor, floor, floor, wall, floor, floor, floor, floor}}, 32);
+        Enemy near = new Enemy(60, 10, 10, 10, 0, 10);
+        Enemy pastWall = new Enemy(200, 10, 10, 10, 0, 10);
+        EnemyWave wave = new EnemyWave();
+        wave.startNextWave(List.of(near, pastWall));
+        CastSpellViewModel model = new CastSpellViewModel();
+        CastSpellController controller = Main.createCastController(new Player(10, 10, 10, 4),
+                wave, walled, model,
+                Main.createProjectileConfiguration(new FireballSpell(), new CrystalBurstSpell()));
+
+        controller.queueCast("chain_lightning", 65, 15);
+        controller.tick();
+        assertEquals(8, near.getHealth());
+        assertEquals(10, pastWall.getHealth());
+
+        // Keep the visible enemy outside the 128-pixel radius of this blocked aim.
+        controller.queueCast("chain_lightning", 205, 15);
+        controller.tick();
+        assertEquals(10, pastWall.getHealth());
+        assertEquals("Walls or water block the lightning.",
+                model.getState().getStatusMessage());
     }
 
     @Test

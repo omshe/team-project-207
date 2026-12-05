@@ -11,8 +11,9 @@ healing. The functional contract is in the
 | --- | --- |
 | Save to disk, rebuild gameplay, and continue with exact health and accumulated time | `app/RunLifecycleIntegrationTest` |
 | Exclude pauses and the interval between sessions | `app/RunLifecycleIntegrationTest`, `entity/RunTimerTest` |
-| Restore the normal spawn, full wave, and fresh enemy health; discard projectiles, pending casts, and knockback | `app/RunLifecycleIntegrationTest`, `app/RunContinuationIntegrationTest` |
+| Restore the normal spawn, full wave, and fresh enemy health; discard projectiles, meteor showers, pending casts, and knockback | `app/RunLifecycleIntegrationTest`, `app/RunContinuationIntegrationTest` |
 | Preserve wave and health together immediately before and after a wave transition, without duplicate healing | `app/RunLifecycleIntegrationTest` |
+| Restart boss waves 5 and 10 with a fresh boss; award the boss-wave heal only after clearing the wave | `app/RunLifecycleIntegrationTest` |
 | Remove the old save after defeat; prevent a defeated exit from recreating it | `app/RunLifecycleIntegrationTest`, `use_case/save_run/ExitRunInteractorTest` |
 | Save through Quit and repeated window-close requests | `app/RunMenuLifecycleIntegrationTest` |
 | Preserve existing data after cancellation and menu-only exit; replace it only after confirmation | `app/RunMenuLifecycleIntegrationTest`, `use_case/start_run/NewRunInteractorTest` |
@@ -30,29 +31,23 @@ also requires POSIX permissions enforced for the current user.
 
 Verified on December 5, 2026:
 
-- The regression suite passed **1,014 tests**, with zero failures, errors, or skips, in a
-  temporary source copy excluding only `RecognizedChainLightningIntegrationTest.java`.
-  This includes nine new save/continue integration cases and the real window tests.
-- Two separate JVMs launched the actual game against the same temporary save directory.
+- After integrating `main`, the complete regression suite passed **1,192 tests**, with zero
+  failures, errors, or skips, in the normal checkout. No tests were excluded. This includes
+  the real window tests, boss-wave continuation, boss-clear healing across save boundaries,
+  and discarding active meteor showers on continuation.
+- Before that merge, two separate JVMs launched the actual game against the same temporary
+  save directory.
   The first continued wave 7 with health 4 and exited through Quit. The second detected
   that file, continued wave 7 with health 4, and exited through window close. Both retained
   the run identity and accumulated time.
 - Production compilation and Checkstyle passed with no Checkstyle warnings.
-- All six dependency checks from `AGENTS.md` and `git diff --check` passed.
+- All six dependency checks from `AGENTS.md` passed. The conflict-resolution files pass
+  `git diff --cached --check`; incoming generated training figures and reports were preserved
+  unchanged, including their existing whitespace.
 
-The unchanged repository-wide `mvn -q test` command is still blocked at test compilation:
-`RecognizedChainLightningIntegrationTest.java` calls the missing
-`DrawingCaptureIntegrationTest.shift(...)` helper at lines 61 and 72. The passing isolated
-run does not cover that test. Its source has not been changed as part of this feature.
-
-## Remaining integration checks
-
-- After the chain-lightning test compilation error is resolved, run `mvn -q test` in the
-  normal checkout without exclusions.
-- After the boss implementation is integrated, quit during a boss wave and continue it.
-  Verify that the same wave starts with the intended boss roster, saved player health,
-  fresh enemy health, and no duplicate healing. The current ordinary-wave checks do not
-  establish boss behaviour.
+The chain-lightning compilation error was fixed by the incoming changes from `main`.
+The complete suite was run with `mvn -q -Djava.awt.headless=false test` so window checks
+ran alongside the gameplay and file tests. Checkstyle was run with `mvn checkstyle:check`.
 
 ## Repeat the gameplay check
 
@@ -66,5 +61,7 @@ run does not cover that test. Its source has not been changed as part of this fe
 5. Confirm replacement with a new run. Confirm it starts at wave 1 with full health.
 6. Continue a saved run and allow defeat. Relaunch and confirm that the defeated run is
    unavailable for continuation.
+7. Repeat saving and continuing on a boss wave. Confirm the boss is fresh, the player keeps
+   the saved health, and clearing the wave grants its normal boss-wave heal once.
 
 Use a disposable working directory for these checks if an existing run should be preserved.

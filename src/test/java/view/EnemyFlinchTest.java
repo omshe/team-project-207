@@ -31,7 +31,7 @@ class EnemyFlinchTest {
     private static EnemyDisplayData orc(boolean attacking, boolean hurt, int ticksSinceHurt) {
         return new EnemyDisplayData(60, 80, 50, 42, false, false, false, 0, 3, 5,
                 "armored_orc", attacking, 12,
-                new EnemyDisplayData.Status(hurt, ticksSinceHurt));
+                new EnemyDisplayData.Status("", hurt, ticksSinceHurt, false));
     }
 
     @Test

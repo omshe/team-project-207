@@ -139,7 +139,7 @@ class RunContinuationIntegrationTest {
         assertEquals(player.getHealth(), run.getGameViewModel().getState().getPlayerHealth());
         assertEquals(player.getHealth(), run.getProgress().getCurrentProgress()
                 .orElseThrow().getHealth());
-        assertEquals(previousHealth - 1, target.getHealth());
+        assertEquals(previousHealth - 2, target.getHealth());
         assertEquals(SAVED_WAVE, run.getSession().getEnemyWave().getWaveNumber());
     }
 
