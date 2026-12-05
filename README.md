@@ -769,8 +769,17 @@ Press F3 to show or hide the mobs' hitboxes.
   presenters publish immutable state through view models with property-change notifications.
   Loading displays active time as `h:mm:ss`. Missing or failed loads clear Continue availability
   and previously displayed progress. A failed save clears the previous success state.
-- These components provide progress validation and presentation. File storage, active-time
-  measurement, gameplay restoration, and window/menu integration are not connected yet.
+- `data_access/FileRunProgressDataAccessObject`: implements both storage interfaces using
+  UTF-8 JSON at `saves/progress.json` beneath the supplied project directory. Saves write and
+  flush a temporary sibling file before atomically replacing the previous save. Failed writes
+  preserve the previous save; locations without atomic replacement support report a failure.
+  Missing saves return no progress without creating files. Invalid saves remain unchanged.
+- The JSON format requires `version` (currently `1`), `runId`, `waveNumber`, `health`, and
+  `elapsedMillis`. Numeric fields use whole decimal integers. Missing, repeated, unknown, or
+  incorrectly typed fields, out-of-range values, and unsupported versions are rejected.
+  Generated saves and temporary files in `saves/` are excluded from Git.
+- Active-time measurement, gameplay restoration, and window/menu integration are not
+  connected yet.
 
 ### Architecture (Screens: Start, Pause, Resume and Quit, Jordan)
 
