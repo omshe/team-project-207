@@ -252,7 +252,7 @@ Main success scenario:
 4. For Crystal Burst, that impact also releases three shards in a forward fan.
 5. Each shard follows its own straight line until its first living-enemy hit or world exit. Shards fly through the enemy the core hit, so one cast never strikes the same enemy twice.
 6. Shards never split again. World exit removes any projectile without an impact effect.
-7. For Chain Lightning, nothing launches: the bolt strikes at once the living enemy nearest the aim point (within 2 tiles of it and 10 tiles of the player), then jumps to the nearest enemy it has not struck yet within 6 tiles, up to 3 enemies in all, and each loses 1 health. The bolt only travels in straight lines that walls and water leave clear, like a mob it cannot pass through them; Fireball and Crystal Burst fly over them.
+7. For Chain Lightning, nothing launches: the bolt strikes at once the living enemy nearest the aim point (within 2 tiles of it and 10 tiles of the player), then jumps to the nearest enemy it has not struck yet within 6 tiles, up to 3 enemies in all, and each loses 2 health. The bolt only travels in straight lines that walls and water leave clear, like a mob it cannot pass through them; Fireball and Crystal Burst fly over them.
 
 Extensions:
 - 1a. The spell is unknown or the aim is invalid/coincident: feedback appears and nothing launches.
@@ -266,7 +266,7 @@ Extensions:
 - 7b. A wall or water stands between the player and every enemy near the aim point: feedback says walls or water block the lightning, and nothing is struck.
 - 7c. A wall or water hides the nearest next enemy: the bolt jumps to the nearest one it can reach in a straight line instead, or the chain ends early if there is none.
 
-Damage: Fireball deals 1 to everything in its blast. Chain Lightning deals 1 to each of up to 3 enemies. The Crystal Burst core deals 3 to the enemy
+Damage: Fireball deals 1 to everything in its blast. Chain Lightning deals 2 to each of up to 3 enemies. The Crystal Burst core deals 3 to the enemy
 it hits, and each shard deals 1 to a different enemy (shards pass through the one the core hit,
 so a Crystal Burst deals 3 to a single target). Status effects remain future work.
 
