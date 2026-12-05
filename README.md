@@ -252,6 +252,7 @@ Main success scenario:
 4. For Crystal Burst, that impact also releases three shards in a forward fan.
 5. Each shard follows its own straight line until its first living-enemy hit or world exit. Shards fly through the enemy the core hit, so one cast never strikes the same enemy twice.
 6. Shards never split again. World exit removes any projectile without an impact effect.
+7. For Chain Lightning, nothing launches: the bolt strikes at once the living enemy nearest the aim point (within 2 tiles of it and 10 tiles of the player), then jumps to the nearest enemy it has not struck yet within 6 tiles, up to 3 enemies in all, and each loses 1 health. The bolt only travels in straight lines that walls and water leave clear, like a mob it cannot pass through them; Fireball and Crystal Burst fly over them.
 
 Extensions:
 - 1a. The spell is unknown or the aim is invalid/coincident: feedback appears and nothing launches.
@@ -261,6 +262,9 @@ Extensions:
 - 3a. Several contacts tie: only the first enemy in stable order is hit.
 - 3b. The enemy survives the damage: it keeps fighting with less health.
 - 5a. An enemy moves out of a shard's path: the shard misses and continues without steering.
+- 7a. No living enemy is near the aim point and within reach: feedback appears and nothing is struck.
+- 7b. A wall or water stands between the player and every enemy near the aim point: feedback says walls or water block the lightning, and nothing is struck.
+- 7c. A wall or water hides the nearest next enemy: the bolt jumps to the nearest one it can reach in a straight line instead, or the chain ends early if there is none.
 
 Damage: Fireball deals 1 to everything in its blast. Chain Lightning deals 1 to each of up to 3 enemies. The Crystal Burst core deals 3 to the enemy
 it hits, and each shard deals 1 to a different enemy (shards pass through the one the core hit,
@@ -746,6 +750,16 @@ validation still happens in the interactor, so a coincident aim shows the existi
 If E was held when focus was lost, release E once after returning to the game before pressing
 it again; focus return itself never casts. Existing queued legitimate requests remain queued.
 Movement keys and the F3 overlay binding are unchanged.
+
+### Architecture (Chain Lightning walls, Aayaan)
+
+Lightning cannot pass walls or water. `TileMap.isLineWalkable` (entity) walks every tile a
+straight line crosses and reports whether all of them are walkable; a line through a tile
+corner needs both tiles beside the corner open. `ChainLightningCastInteractor` asks its own
+`LineOfSightDataAccessInterface` whether the line from the player to the first target, and from
+each struck enemy to the next, is clear, skipping enemies it is not;
+`TerrainLineOfSightDataAccessObject` (data access) answers it from the arena's `TileMap`. Projectile spells are unchanged and still fly over walls.
+The chain is capped at 3 enemies (`Main.LIGHTNING_MAX_TARGETS`).
 
 ### Architecture (Load Map, Seran)
 

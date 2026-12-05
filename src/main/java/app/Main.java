@@ -4,6 +4,7 @@ import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.TerrainLineOfSightDataAccessObject;
 import entity.ChainLightningSettings;
 import entity.ChainLightningSpell;
 import entity.CrystalBurstSpell;
@@ -437,7 +438,9 @@ public class Main {
             handlers.put(id, projectileCaster);
         }
         ChainLightningSpell lightning = new ChainLightningSpell();
-        handlers.put(lightning.getId(), new ChainLightningCastInteractor(data, presenter, lightning,
+        // Lightning stops at walls and water, as mobs do.
+        handlers.put(lightning.getId(), new ChainLightningCastInteractor(data,
+                new TerrainLineOfSightDataAccessObject(terrain), presenter, lightning,
                 new ChainLightningSettings(LIGHTNING_MAX_TARGETS, LIGHTNING_INITIAL_REACH,
                         LIGHTNING_AIM_TOLERANCE, LIGHTNING_JUMP_RANGE, LIGHTNING_DAMAGE)));
         return new CastSpellConfiguration(handlers, presenter,
