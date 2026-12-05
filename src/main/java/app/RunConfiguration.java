@@ -21,6 +21,7 @@ import use_case.generate_mob_waves.WaveRoster;
 import use_case.save_run.CurrentRunProgress;
 import use_case.save_run.SaveRunProgressAccessInterface;
 import use_case.shared.MonotonicTimeSource;
+import use_case.shared.RunDefeatOutputBoundary;
 import use_case.shared.RunTimingInteractor;
 import view.KeyboardInput;
 
@@ -39,13 +40,21 @@ final class RunConfiguration {
     RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
                      TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
                      Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock) {
+        this(runId, elapsedMillis, session, terrain, projectiles, defeatTicks,
+                spawnRandom, roster, clock, null);
+    }
+
+    RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
+                     TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
+                     Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock,
+                     RunDefeatOutputBoundary defeat) {
         this.session = session;
         Player player = session.getPlayer();
         gameViewModel = new GameViewModel(new GameState((int) player.getX(), (int) player.getY(),
                 player.getSize(), PlayerAnimation.IDLE, player.isFacingLeft(), 0,
                 player.getHealth(), player.getMaxHealth()));
         RunTimer timer = new RunTimer(elapsedMillis);
-        timing = new RunTimingController(new RunTimingInteractor(player, timer, clock));
+        timing = new RunTimingController(new RunTimingInteractor(player, timer, clock, defeat));
         progress = new CurrentRunProgress(runId, player, session.getEnemyWave(), timer);
         movement = Main.createMovementController(player, terrain, gameViewModel);
         waves = Main.createWaveController(session, terrain, waveViewModel,

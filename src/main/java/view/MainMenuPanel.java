@@ -106,6 +106,16 @@ public class MainMenuPanel extends JPanel {
     }
 
     /**
+     * Enables or disables the existing menu choices while persistence input is pending.
+     *
+     * @param enabled whether Play and Exit can be selected
+     */
+    public void setActionsEnabled(boolean enabled) {
+        playButton.setEnabled(enabled);
+        exitButton.setEnabled(enabled);
+    }
+
+    /**
      * Moves keyboard focus to the Play button, so Space starts a run as soon as the menu shows.
      *
      * @return {@code false} if focus certainly cannot move there, otherwise {@code true}

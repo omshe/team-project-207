@@ -392,6 +392,11 @@ Main success scenario:
 
 Extensions:
 - 1a. The player chooses Exit instead: see Use Case 8. No run starts.
+- 2a. Unfinished saved data exists: the game asks whether to replace it. If the player
+  confirms, a fresh run starts and the previous unfinished save is removed. If the player
+  cancels, nothing starts and the saved data remains unchanged.
+- 2b. Existing progress cannot be checked or removed, or a fresh run cannot be prepared:
+  the player sees an error and stays on the menu. Failed preparation preserves saved progress.
 
 Planned: once a run can end, a game-over screen will offer a way back to this menu.
 
@@ -410,8 +415,12 @@ Main success scenario:
 1. The player chooses Exit (or Quit).
 2. The game closes its window and ends.
 
-Planned extension: exiting an unfinished run follows
-[Save progress on exit](#save-progress-on-exit-planned).
+Extensions:
+- 2a. An unfinished run is active: the game follows
+  [Save progress on exit](#save-progress-on-exit) before closing.
+- 2b. The run has ended in defeat: its old unfinished save is removed before closing.
+  If removal fails, the game remains open, reports the error, and allows retry.
+- 2c. No run has started: the game closes without changing saved progress.
 
 ### Use Case 9
 Name: Pause the game
@@ -456,7 +465,7 @@ Main success scenario:
 Extensions:
 - 1a. The player chooses Quit instead: see Use Case 8.
 
-### Save progress on exit (planned)
+### Save progress on exit
 
 Name: Save progress on exit
 
@@ -483,7 +492,7 @@ Extensions:
 - 3b. The player requests to exit again while saving: the same save remains in progress.
   The game closes only after it succeeds.
 
-### Continue an unfinished run (planned)
+### Continue an unfinished run
 
 Name: Continue an unfinished run
 
@@ -516,7 +525,7 @@ Extensions:
 - 4a. The full wave cannot be placed: the player sees that the wave could not start. No partial
   wave appears, the wave number stays unchanged, and spawning retries during gameplay.
 
-### Unfinished-run save behaviour (planned)
+### Unfinished-run save behaviour
 
 - One unfinished run is stored in `saves/progress.json` in the project directory. Quit and the
   window close button both save progress before exiting.
@@ -533,8 +542,13 @@ Extensions:
 - Elapsed gameplay time counts actual time spent playing. Pauses, menus, saving, time after
   defeat, and time while the application is closed do not count. Time already spent on the
   restarted wave remains in the saved total.
-- A defeated run is not eligible for Continue. Ordinary pause and Resume preserve the current
-  enemies and combat state without restarting the wave.
+- A defeated run is not eligible for Continue. Its unfinished save is removed automatically
+  when defeat occurs. A removal error is shown beside the defeat display with a retry option;
+  exiting also retries removal and closes only after success. Ordinary pause and Resume preserve
+  the current enemies and combat state without restarting the wave.
+- Placeholder controls show saved wave, health, and playtime, Continue, and Check save again.
+  The exit view offers Retry save and exit after failure. Completed-run history and top-five
+  rankings are separate from unfinished-run saving.
 
 ---
 
@@ -797,18 +811,44 @@ Press F3 to show or hide the mobs' hitboxes.
 - `entity/EnemyWave` retains the saved number while a restart awaits spawning. The existing
   wave interactor uses that number for the roster, size, and speed, retries incomplete spawns,
   and awards healing only after clearing a wave. Restoration itself grants no healing.
-- Automatic exit saving and Continue menu controls are not connected yet.
+- `use_case/start_run/NewRunInteractor` checks for any existing saved data, including invalid
+  data, and requests confirmation before replacement. It prepares a fresh session before
+  removing the old save and activating the new session. Preparation, presence, removal, and
+  activation failures are presented without reporting a successful start.
+- `use_case/load_run/ActivateContinuedRunInteractor` activates the prepared session before
+  reporting continuation success. Both startup paths reject replacing an already active run.
+- `use_case/save_run/ExitRunInteractor` freezes gameplay and input, then saves a living run or
+  removes a defeated run's old save. Menu-only exits do not change storage. Failures keep the
+  application open; retries use the same frozen snapshot. A successful exit is reported once.
+- `use_case/save_run/DefeatCleanupInteractor` removes unfinished progress after the timing
+  interactor reports defeat once. Cleanup feedback is separate from the game's defeat display.
+  The file adapter checks presence without parsing and removes only the unfinished-save path.
+- `use_case/shared` owns the session activation, freezing, defeat notification, and removal
+  boundaries. Concrete file and Swing operations stay in the outer layers.
+- `interface_adapter/run` contains the persistence menu controller, presenters, display state,
+  and serial task dispatcher. Repeated menu clicks are ignored while work is pending; exit
+  requests are coalesced and queued, and defeat notifications are retained. Presenters dispatch
+  all persistence-related display updates to Swing's event thread through an injected executor.
+- `app/RunApplication` wires the existing menu and pause controls to these use cases and uses one
+  background worker for storage. `RunWorkspace` stages and installs complete sessions on Swing,
+  freezes them between ticks, and follows screen changes to pause or resume the active loop.
+  `RunSurface` owns each arena's input, drawing worker, and loop. Late recognition input is
+  ignored after freezing for exit; resources are released when the window actually closes.
+- `view/RunMenuPanel`, `RunExitPanel`, and `RunCleanupPanel` provide placeholder continuation,
+  replacement, save-retry, and cleanup-retry controls. `GameWindow` intercepts close requests;
+  `ScreenDeck` disposes the window only after success, without submitting another save.
 
 ### Architecture (Screens: Start, Pause, Resume and Quit, Jordan)
 
 The window shows one screen at a time. It opens on the main menu. The game loop runs only while
 the arena is the active screen, so nothing moves behind the menu or the pause menu.
 
-- `use_case/start_run`, `use_case/pause_game`, `use_case/resume_game` and `use_case/quit_game`:
-  one interactor each, with an input boundary (`execute()`) and an output boundary
-  (`prepareSuccessView()`). None needs input or output data yet.
+- `use_case/pause_game` and `use_case/resume_game` expose input and output boundaries for
+  pausing and resuming. The basic `StartRunInteractor` and `QuitGameInteractor` publish screen
+  transitions; the running application routes Play and Quit through persistence-aware startup
+  and exit boundaries described above.
 - `interface_adapter/screen`: `Screen` (the screens the window can show: `MAIN_MENU`, `GAME`,
-  `PAUSED`; a game-over screen gets added here) and `ScreenViewModel` (the active screen, plus a
+  `PAUSED`, `PERSISTENCE`; a game-over screen gets added here) and `ScreenViewModel` (the active screen, plus a
   close request, with property-change notifications).
 - `interface_adapter/main_menu`: `MainMenuController` (Play -> Start a Run, Exit -> Quit the
   Game), `StartRunPresenter` (makes `GAME` active) and `QuitGamePresenter` (asks for the window
@@ -818,15 +858,15 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
   `ResumeGamePresenter` (makes `GAME` active).
 - `view`: `ScreenDeck` (a layered panel: full screens are `CardLayout` cards, and an overlay
   screen such as `PAUSED` is drawn on top of its base screen; it gives the active screen focus and
-  closes the window the same way its close button does), `MainMenuPanel` (the SpellBound title,
+  disposes the window after an approved close), `MainMenuPanel` (the SpellBound title,
   the idle wizard at 6x, Play and Exit), `PausePanel` (dims the frozen arena; Paused title, Resume
   and Quit; Escape resumes), `PauseKey` (binds plain Escape to pause after the drawing listener has
   had a chance to consume it) and `MenuButton` (the shared menu button style).
   `PlayerSprite.wizard(scale)` draws the same wizard at any scale. `KeyboardInput.focus()` releases
   held keys when the arena loses focus, so the wizard does not keep walking after a pause.
 - `app`: `GameLoop.pause()` / `resume()` stop and restart ticks without catching up on paused
-  time. `Main.buildScreens` wires the screens and their use cases, and `Main.runLoopOnlyInArena`
-  starts, pauses and resumes the loop as the active screen changes.
+  time. `RunApplication` wires the screens and their use cases; `RunWorkspace` starts, pauses,
+  and resumes the active run's loop as the screen changes.
 
 ### Architecture (Prepare a Spell)
 

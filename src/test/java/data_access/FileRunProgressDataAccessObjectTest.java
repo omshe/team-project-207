@@ -31,6 +31,7 @@ import use_case.load_run.LoadRunDataAccessInterface;
 import use_case.load_run.LoadRunException;
 import use_case.save_run.SaveRunDataAccessInterface;
 import use_case.save_run.SaveRunException;
+import use_case.shared.RunStorageException;
 
 /** Checks JSON files, exact numeric values, and safe replacement in temporary directories. */
 class FileRunProgressDataAccessObjectTest {
@@ -58,6 +59,48 @@ class FileRunProgressDataAccessObjectTest {
     void treatsMissingSaveAsNormalWithoutCreatingFiles() throws LoadRunException {
         assertTrue(storage.load().isEmpty());
         assertFalse(Files.exists(savePath.getParent()));
+    }
+
+    @Test
+    void presenceAndRemovalDoNotCreateAnAbsentSaveDirectory() throws RunStorageException {
+        assertFalse(storage.hasSavedProgress());
+        storage.clear();
+
+        assertFalse(Files.exists(savePath.getParent()));
+    }
+
+    @Test
+    void corruptDataStillRequiresReplacementConsent() throws IOException, RunStorageException {
+        writeJson("broken");
+
+        assertTrue(storage.hasSavedProgress());
+        assertEquals("broken", Files.readString(savePath));
+    }
+
+    @Test
+    void removesOnlyUnfinishedProgressAndAllowsRepeatedCleanup()
+            throws IOException, RunStorageException {
+        writeJson(VALID_JSON);
+        Path history = savePath.resolveSibling("history.json");
+        Files.writeString(history, "keep completed runs");
+
+        storage.clear();
+        storage.clear();
+
+        assertFalse(storage.hasSavedProgress());
+        assertEquals("keep completed runs", Files.readString(history));
+    }
+
+    @Test
+    void failedRemovalPreservesObstructingData() throws IOException, RunStorageException {
+        Files.createDirectories(savePath);
+        Path child = savePath.resolve("keep.txt");
+        Files.writeString(child, "keep");
+        assertTrue(storage.hasSavedProgress());
+
+        assertThrows(RunStorageException.class, () -> storage.clear());
+
+        assertEquals("keep", Files.readString(child));
     }
 
     @Test
@@ -235,6 +278,7 @@ class FileRunProgressDataAccessObjectTest {
         assertNotNull(error.getCause());
         assertEquals("existing file", Files.readString(savePath.getParent()));
         assertThrows(LoadRunException.class, () -> storage.load());
+        assertThrows(RunStorageException.class, () -> storage.hasSavedProgress());
     }
 
     @Test

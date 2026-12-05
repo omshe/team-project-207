@@ -16,6 +16,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -25,10 +26,13 @@ import use_case.load_run.LoadRunDataAccessInterface;
 import use_case.load_run.LoadRunException;
 import use_case.save_run.SaveRunDataAccessInterface;
 import use_case.save_run.SaveRunException;
+import use_case.shared.RunStorageException;
+import use_case.start_run.NewRunDataAccessInterface;
 
 /** Reads and atomically replaces the project's single unfinished-run JSON file. */
 public final class FileRunProgressDataAccessObject
-        implements SaveRunDataAccessInterface, LoadRunDataAccessInterface {
+        implements SaveRunDataAccessInterface, LoadRunDataAccessInterface,
+        NewRunDataAccessInterface {
     private static final int FORMAT_VERSION = 1;
     private static final String SAVE_DIRECTORY = "saves";
     private static final String SAVE_FILE = "progress.json";
@@ -49,6 +53,32 @@ public final class FileRunProgressDataAccessObject
     public FileRunProgressDataAccessObject(Path projectDirectory) {
         savePath = Objects.requireNonNull(projectDirectory).toAbsolutePath().normalize()
                 .resolve(SAVE_DIRECTORY).resolve(SAVE_FILE);
+    }
+
+    @Override
+    public boolean hasSavedProgress() throws RunStorageException {
+        try {
+            BasicFileAttributes directory = Files.readAttributes(
+                    savePath.getParent(), BasicFileAttributes.class);
+            if (!directory.isDirectory()) {
+                throw new RunStorageException("The save location is not a directory.", null);
+            }
+            Files.readAttributes(savePath, BasicFileAttributes.class);
+            return true;
+        } catch (NoSuchFileException missing) {
+            return false;
+        } catch (IOException | SecurityException error) {
+            throw new RunStorageException("Existing progress could not be checked.", error);
+        }
+    }
+
+    @Override
+    public void clear() throws RunStorageException {
+        try {
+            Files.deleteIfExists(savePath);
+        } catch (IOException | SecurityException error) {
+            throw new RunStorageException("The unfinished save could not be removed.", error);
+        }
     }
 
     /**
