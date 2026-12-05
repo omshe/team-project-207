@@ -9,6 +9,7 @@ import entity.Enemy;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.Test;
  * Swing, files or sleeps. Each call to {@code tick} is one simulated game tick.
  */
 class MobCombatTest {
+    private final Shield shield = new Shield();
+
     private static final int WORLD_WIDTH = 960;
     private static final int WORLD_HEIGHT = 640;
     private static final int PLAYER_SIZE = 48;
@@ -53,6 +56,11 @@ class MobCombatTest {
         @Override
         public boolean isWalkable(Hitbox area) {
             return true;
+        }
+
+        @Override
+        public Shield getShield() {
+            return shield;
         }
     }
 
@@ -115,6 +123,77 @@ class MobCombatTest {
         }
         tick(interactor, 0);
         assertEquals(8, player.getHealth());
+    }
+
+    /** Starts the wave, then ticks until the player's shield breaks on a blocked hit. */
+    private void tickUntilShieldBreaks(GenerateMobWavesInteractor interactor) {
+        tick(interactor, 1);
+        for (int ticks = 1; ticks < 100; ticks++) {
+            if (shield.getBrokenTicksLeft() > 0) {
+                return;
+            }
+            tick(interactor, 0);
+        }
+        throw new AssertionError("The shield never blocked the slime");
+    }
+
+    // ----- Use Case 11: a raised shield facing the attacker blocks its blow -----
+
+    @Test
+    void raisedShieldFacingTheSlimeBlocksItsHitButThePlayerIsStillPushed() {
+        GenerateMobWavesInteractor interactor = interactor(
+                new MobCombatSettings(1, 1, COOLDOWN, 32, 8), RIGHT_OF_PLAYER);
+        // The first tick steps right, so the player faces the slime.
+        shield.update(true);
+
+        tickUntilShieldBreaks(interactor);
+
+        assertEquals(10, player.getHealth());
+        assertFalse(shield.isRaised());
+        assertTrue(player.isStunned(), "a blocked blow still pushes the player");
+        assertFalse(player.isHurt(), "but the player does not flinch as if hit");
+        while (player.isStunned()) {
+            player.move(1, 0);
+        }
+        assertEquals(PLAYER_LEFT - 32, player.getX(), 1e-9);
+    }
+
+    @Test
+    void unblockedHitHurtsThePlayer() {
+        GenerateMobWavesInteractor interactor = interactor(
+                new MobCombatSettings(1, 1, COOLDOWN, 32, 8), RIGHT_OF_PLAYER);
+
+        tickUntilFirstHit(interactor);
+
+        assertTrue(player.isHurt());
+    }
+
+    @Test
+    void slimesNextHitLandsWhileTheShieldIsBroken() {
+        GenerateMobWavesInteractor interactor = interactor(
+                new MobCombatSettings(1, 1, COOLDOWN), RIGHT_OF_PLAYER);
+        shield.update(true);
+        tickUntilShieldBreaks(interactor);
+
+        for (int waited = 0; waited < COOLDOWN; waited++) {
+            tick(interactor, 0);
+        }
+
+        assertEquals(9, player.getHealth());
+    }
+
+    @Test
+    void raisedShieldDoesNotStopSlimeBehindAndStaysUp() {
+        GenerateMobWavesInteractor interactor = interactor(
+                new MobCombatSettings(1, 1, COOLDOWN), LEFT_OF_PLAYER);
+        // The first tick steps right, so the player turns its back on the slime.
+        shield.update(true);
+
+        tickUntilFirstHit(interactor);
+
+        assertEquals(9, player.getHealth());
+        assertTrue(shield.isRaised());
+        assertEquals(0, shield.getBrokenTicksLeft());
     }
 
     @Test

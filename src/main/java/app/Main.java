@@ -4,6 +4,7 @@ import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.InMemoryShieldDataAccessObject;
 import data_access.TerrainLineOfSightDataAccessObject;
 import entity.ChainLightningSettings;
 import entity.ChainLightningSpell;
@@ -17,6 +18,7 @@ import entity.MeteorShowerSpell;
 import entity.Player;
 import entity.ProjectileDefinition;
 import entity.ShardFan;
+import entity.Shield;
 import entity.Spell;
 import entity.TileMap;
 import interface_adapter.cast_spell.CastSpellController;
@@ -38,6 +40,9 @@ import interface_adapter.pause.PauseMenuController;
 import interface_adapter.pause.ResumeGamePresenter;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
+import interface_adapter.shield.ShieldController;
+import interface_adapter.shield.ShieldPresenter;
+import interface_adapter.shield.ShieldViewModel;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +55,8 @@ import use_case.cast_spell.CastSpellInteractor;
 import use_case.cast_spell.ChainLightningCastInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
+import use_case.cast_spell.ShieldCastGuard;
+import use_case.cast_spell.ShieldStatusDataAccessInterface;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateMeteorShowersInteractor;
 import use_case.cast_spell.UpdateProjectilesInteractor;
@@ -85,6 +92,7 @@ import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
 import use_case.pause_game.PauseGameInteractor;
 import use_case.quit_game.QuitGameInteractor;
+import use_case.raise_shield.RaiseShieldInteractor;
 import use_case.resume_game.ResumeGameInteractor;
 import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
@@ -116,6 +124,8 @@ import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.ProjectileSprite;
 import view.ScreenDeck;
+import view.ShieldKey;
+import view.ShieldLayer;
 import view.ShockwaveSprite;
 import view.SlimeSprite;
 import view.SpellPathLayer;
@@ -357,6 +367,13 @@ public class Main {
                         player.getMaxHealth()));
         final GameController controller = createMovementController(player, terrain, viewModel);
 
+        // Raise a Shield: the same shield the mob waves ask to absorb their blows and missiles,
+        // and the cast guard asks before every cast.
+        InMemoryShieldDataAccessObject shieldData = createShieldData(session);
+        ShieldViewModel shieldViewModel = new ShieldViewModel();
+        final ShieldController shieldController = new ShieldController(
+                new RaiseShieldInteractor(shieldData, new ShieldPresenter(shieldViewModel)));
+
         // Generate Mob Waves: shares the same player object, so enemies chase where it really is.
         // A defeated mob stays exactly as long as the longest death animation takes to play once.
         Map<String, EnemySprite> mobSprites = createMobSprites();
@@ -381,13 +398,14 @@ public class Main {
             GameWindow.showStartupError("Unable to configure spell visuals: " + error.getMessage());
             return;
         }
-        final CastSpellConfiguration casting = createCastConfiguration(
-                player, session.getEnemyWave(), terrain, castSpellViewModel, projectiles);
+        final CastSpellConfiguration casting = createCastConfiguration(player,
+                session.getEnemyWave(), terrain, castSpellViewModel, projectiles, shieldData);
         final CastSpellController castSpellController = casting.getController();
         ChainLightningSpell lightning = new ChainLightningSpell();
 
         // Frameworks: Swing window, input, loop
         final KeyboardInput keyboard = new KeyboardInput();
+        final ShieldKey shieldKey = new ShieldKey();
         BossHealthBar bossBar = new BossHealthBar(SCREEN_WIDTH,
                 Map.of(WEREBEAR, "werebear-face.png"));
         Map<String, MissileSprite> mobMissileSprites = Map.of(
@@ -403,12 +421,15 @@ public class Main {
         panel.setSpellPathLayer(new SpellPathLayer(castSpellViewModel,
                 Map.of(lightning.getId(), new GoldSnapRenderer())));
         panel.setMeteorShowerLayer(new MeteorShowerLayer(castSpellViewModel, meteorSprite));
+        panel.setShieldLayer(new ShieldLayer(shieldViewModel));
         if (terrain.getWidthInPixels() > SCREEN_WIDTH
                 || terrain.getHeightInPixels() > SCREEN_HEIGHT) {
             panel.followPlayer();
         }
         panel.addKeyListener(keyboard);
         panel.addFocusListener(keyboard.focus());
+        panel.addKeyListener(shieldKey);
+        panel.addFocusListener(shieldKey.focus());
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
 
         // Screens: the window opens on the main menu.
@@ -426,8 +447,8 @@ public class Main {
         window.setVisible(true);
         deck.showActiveScreen();
 
-        GameLoop loop = new GameLoop(controller, enemyWaveController, castSpellController,
-                keyboard, panel);
+        GameLoop loop = new GameLoop(controller, shieldController, shieldKey,
+                enemyWaveController, castSpellController, keyboard, panel);
         runLoopOnlyInArena(screens, loop);
     }
 
@@ -476,6 +497,19 @@ public class Main {
         });
     }
 
+    /**
+     * Gives the shield use case, and the cast guard, the run's one shield: the same one the
+     * mob waves ask to absorb their blows. Every run (new or continued) must build its shield
+     * storage here, from its own session, or casting would not see the shield it blocks with.
+     *
+     * @param session the run's shared player, wave and shield
+     * @return storage over the session's player and shield
+     */
+    static InMemoryShieldDataAccessObject createShieldData(
+            InMemoryEnemyWaveDataAccessObject session) {
+        return new InMemoryShieldDataAccessObject(session.getPlayer(), session.getShield());
+    }
+
     /** Prepares the shared entities and checks the configured spawn before opening the window. */
     static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain) {
         double x;
@@ -489,7 +523,8 @@ public class Main {
         }
         Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH);
         InMemoryEnemyWaveDataAccessObject session =
-                new InMemoryEnemyWaveDataAccessObject(player, new EnemyWave(), terrain);
+                new InMemoryEnemyWaveDataAccessObject(player, new EnemyWave(), terrain,
+                        new Shield());
         if (!session.isWalkable(new Hitbox(x, y, PLAYER_SIZE, PLAYER_SIZE))) {
             throw new IllegalArgumentException("The wizard's starting position in " + mapName
                     + " must fit entirely on walkable ground.");
@@ -533,9 +568,24 @@ public class Main {
                 .getController();
     }
 
-    /** Builds the common registry without adding instant spells to projectile definitions. */
+    /**
+     * Builds the cast registry for a player whose shield is never raised, such as in tests of
+     * the spells alone. A real run passes its shield storage from {@link #createShieldData}
+     * instead, so the shield it blocks with also stops casting.
+     */
     static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
             TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles) {
+        return createCastConfiguration(player, wave, terrain, viewModel, projectiles,
+                new InMemoryShieldDataAccessObject(player, new Shield()));
+    }
+
+    /**
+     * Builds the common registry without adding instant spells to projectile definitions.
+     * Every spell is refused while the player's shield is up (Use Case 11).
+     */
+    static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
+            TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles,
+            ShieldStatusDataAccessInterface shieldStatus) {
         CastSpellPresenter presenter = new CastSpellPresenter(viewModel);
         InMemoryCastSpellDataAccessObject data =
                 new InMemoryCastSpellDataAccessObject(player, wave);
@@ -557,6 +607,10 @@ public class Main {
                 MeteorShowerSettings.referenceLandings());
         handlers.put(meteor.getId(), new CastMeteorShowerInteractor(data, presenter, meteor,
                 meteorSettings));
+        // No spell can be cast while the shield is up.
+        for (Map.Entry<String, CastSpellInputBoundary> handler : handlers.entrySet()) {
+            handler.setValue(new ShieldCastGuard(handler.getValue(), shieldStatus, presenter));
+        }
         return new CastSpellConfiguration(handlers, presenter,
                 new UpdateProjectilesInteractor(data, presenter, terrain.getWidthInPixels(),
                         terrain.getHeightInPixels(), projectiles.getImpactBehaviors()),

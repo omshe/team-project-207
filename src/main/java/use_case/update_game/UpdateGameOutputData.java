@@ -9,7 +9,7 @@ public class UpdateGameOutputData {
     private final boolean playerFacingLeft;
     private final int playerHealth;
     private final int playerMaxHealth;
-    private final boolean playerStunned;
+    private final boolean playerHurt;
 
     /**
      * Creates the result of one tick.
@@ -21,11 +21,11 @@ public class UpdateGameOutputData {
      * @param playerFacingLeft whether the player faces left
      * @param playerHealth     the player's current health, between 0 and {@code playerMaxHealth}
      * @param playerMaxHealth  the player's starting health, at least 1
-     * @param playerStunned    whether a hit is still knocking the player back
+     * @param playerHurt       whether a blow that cost health is still knocking the player back
      */
     public UpdateGameOutputData(double playerX, double playerY, int playerSize,
                                 boolean playerMoving, boolean playerFacingLeft,
-                                int playerHealth, int playerMaxHealth, boolean playerStunned) {
+                                int playerHealth, int playerMaxHealth, boolean playerHurt) {
         this.playerX = playerX;
         this.playerY = playerY;
         this.playerSize = playerSize;
@@ -33,7 +33,7 @@ public class UpdateGameOutputData {
         this.playerFacingLeft = playerFacingLeft;
         this.playerHealth = playerHealth;
         this.playerMaxHealth = playerMaxHealth;
-        this.playerStunned = playerStunned;
+        this.playerHurt = playerHurt;
     }
 
     public double getPlayerX() {
@@ -75,12 +75,13 @@ public class UpdateGameOutputData {
     }
 
     /**
-     * Returns whether a hit is still knocking the player back.
+     * Returns whether a blow that cost health is still knocking the player back. A harmless
+     * push, such as a blow the shield took, does not count.
      *
-     * @return {@code true} while the player is stunned by a knockback
+     * @return {@code true} while the player is hurt
      */
-    public boolean isPlayerStunned() {
-        return playerStunned;
+    public boolean isPlayerHurt() {
+        return playerHurt;
     }
 
     /**

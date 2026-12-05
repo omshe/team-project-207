@@ -3,7 +3,9 @@ package data_access;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import entity.TileMap;
+import java.util.Objects;
 import use_case.generate_mob_waves.GenerateMobWavesDataAccessInterface;
 
 /**
@@ -18,6 +20,7 @@ public class InMemoryEnemyWaveDataAccessObject implements GenerateMobWavesDataAc
     private final Player player;
     private final EnemyWave enemyWave;
     private final TileMap terrain;
+    private final Shield shield;
 
     /**
      * Creates the session state for an open field with no terrain: every area inside the world
@@ -31,7 +34,8 @@ public class InMemoryEnemyWaveDataAccessObject implements GenerateMobWavesDataAc
     }
 
     /**
-     * Creates the session state on the given terrain.
+     * Creates the session state on the given terrain, with a shield of its own that nothing
+     * raises, so every missile that reaches the player hurts it.
      *
      * @param player    the game's single player, shared with the movement use case
      * @param enemyWave the wave state to keep, normally a new {@link EnemyWave}
@@ -40,9 +44,25 @@ public class InMemoryEnemyWaveDataAccessObject implements GenerateMobWavesDataAc
      */
     public InMemoryEnemyWaveDataAccessObject(Player player, EnemyWave enemyWave,
                                              TileMap terrain) {
+        this(player, enemyWave, terrain, new Shield());
+    }
+
+    /**
+     * Creates the session state on the given terrain, with the player's shield.
+     *
+     * @param player    the game's single player, shared with the movement use case
+     * @param enemyWave the wave state to keep, normally a new {@link EnemyWave}
+     * @param terrain   the loaded tile map whose walkability enemies obey, or {@code null} for
+     *                  an open field
+     * @param shield    the player's shield, shared with the Raise a Shield use case
+     * @throws NullPointerException if {@code shield} is null
+     */
+    public InMemoryEnemyWaveDataAccessObject(Player player, EnemyWave enemyWave,
+                                             TileMap terrain, Shield shield) {
         this.player = player;
         this.enemyWave = enemyWave;
         this.terrain = terrain;
+        this.shield = Objects.requireNonNull(shield);
     }
 
     @Override
@@ -53,6 +73,11 @@ public class InMemoryEnemyWaveDataAccessObject implements GenerateMobWavesDataAc
     @Override
     public EnemyWave getEnemyWave() {
         return enemyWave;
+    }
+
+    @Override
+    public Shield getShield() {
+        return shield;
     }
 
     /**

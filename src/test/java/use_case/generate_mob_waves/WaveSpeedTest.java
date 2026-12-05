@@ -7,11 +7,14 @@ import entity.Enemy;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** Checks that mobs get faster with every wave after the first, up to a cap. */
 class WaveSpeedTest {
+    private final Shield shield = new Shield();
+
     private static final double TOLERANCE = 1e-9;
     private static final double BASE_SPEED = 2;
     // 10% faster per wave, at most 25% faster: waves 1, 2, 3 and 4+ move at 2, 2.2, 2.4 and 2.5.
@@ -39,6 +42,11 @@ class WaveSpeedTest {
                     @Override
                     public boolean isWalkable(Hitbox area) {
                         return true;
+                    }
+
+                    @Override
+                    public Shield getShield() {
+                        return shield;
                     }
                 },
                 new GenerateMobWavesOutputBoundary() {

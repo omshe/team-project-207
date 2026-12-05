@@ -22,7 +22,8 @@ public interface BossCombatContext extends CombatContext {
 
     /**
      * Pushes the player straight away from the source without hurting it, as when it walks
-     * into a heavy mob. Does nothing once the player is defeated.
+     * into a heavy mob. Does nothing once the player is defeated, or while a blow that hurt it
+     * is still pushing it, so the shove never cuts that knockback, and its hurt flash, short.
      *
      * @param source the hitbox doing the pushing
      */

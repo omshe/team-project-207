@@ -9,6 +9,7 @@ import entity.EnemyProjectile;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.Test;
  * and the lift and danger zone reported for the view.
  */
 class BossCombatFlowTest {
+    private final Shield shield = new Shield();
+
     /**
      * A wall fills x 600 to 640 from top to bottom, and one wall tile fills x 800 to 832, y 500
      * to 532; everything else is open ground.
@@ -52,6 +55,11 @@ class BossCombatFlowTest {
                     boolean clearOfWall = area.getRight() <= WALL_LEFT
                             || area.getX() >= WALL_RIGHT;
                     return clearOfWall && !area.overlaps(CORNER_TILE);
+                }
+
+                @Override
+                public Shield getShield() {
+                    return shield;
                 }
             },
             new GenerateMobWavesOutputBoundary() {
@@ -176,6 +184,34 @@ class BossCombatFlowTest {
     }
 
     @Test
+    void raisedShieldFacingTheShockwaveTakesItWithoutTheHurtFlash() {
+        // Step left to face the wave; the player's left edge is now at x 452.
+        player.move(-1, 0);
+        shield.update(true);
+        wave.addEnemyProjectile(shockwave(411, 300, 320));
+
+        tick();
+
+        assertEquals(10, player.getHealth());
+        assertTrue(wave.getEnemyProjectiles().isEmpty());
+        assertFalse(shield.isRaised(), "the shield broke taking the slam");
+        assertTrue(player.isStunned());
+        assertFalse(player.isHurt());
+    }
+
+    @Test
+    void shockwaveFromBehindHitsThroughTheRaisedShield() {
+        // A new player faces right, away from this wave.
+        shield.update(true);
+        wave.addEnemyProjectile(shockwave(411, 300, 320));
+
+        tick();
+
+        assertEquals(6, player.getHealth());
+        assertTrue(shield.isRaised());
+    }
+
+    @Test
     void shockwaveCannotHitThePlayerThroughWalls() {
         // A fast wave right of the wall whose step would reach the player (right edge x 504)
         // only by crossing the wall at x 600 to 640.
@@ -251,6 +287,40 @@ class BossCombatFlowTest {
 
         assertEquals(10, player.getHealth());
         assertTrue(player.getX() > startX, "pushed away from the mob on its left");
+    }
+
+    @Test
+    void shoveRightAfterLandedBlowKeepsTheHurtKnockback() {
+        // The mob, on the player's left, claws it and then shoves it in the same turn.
+        addMob();
+        action = (enemy, context) -> {
+            context.hitPlayer(1, enemy.getHitbox());
+            context.shovePlayer(enemy.getHitbox());
+        };
+
+        tick();
+
+        assertEquals(9, player.getHealth());
+        assertTrue(player.isHurt(), "the shove did not end the hurt flash");
+    }
+
+    @Test
+    void shoveAfterShieldBlockStillPushes() {
+        // A blocked blow pushes without hurting, so the shove that follows still applies. The
+        // player faces left, toward the mob.
+        player.move(-1, 0);
+        shield.update(true);
+        addMob();
+        action = (enemy, context) -> {
+            context.hitPlayer(1, enemy.getHitbox());
+            context.shovePlayer(enemy.getHitbox());
+        };
+
+        tick();
+
+        assertEquals(10, player.getHealth());
+        assertTrue(player.isStunned());
+        assertFalse(player.isHurt());
     }
 
     @Test

@@ -10,12 +10,15 @@ import entity.Enemy;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Checks mob kinds, rosters and knockback settings, and how the interactor uses them. */
 class MobKindsTest {
+    private final Shield shield = new Shield();
+
     private final EnemyBehavior<CombatContext> idle = (enemy, context) -> enemy.standStill();
     private final EnemyKind small = new EnemyKind("small", 20, 10, 1, 1, idle);
     private final EnemyKind big = new EnemyKind("big", 50, 42, 1.2, 5, idle);
@@ -38,6 +41,11 @@ class MobKindsTest {
         @Override
         public boolean isWalkable(Hitbox area) {
             return true;
+        }
+
+        @Override
+        public Shield getShield() {
+            return shield;
         }
     }
 
@@ -201,6 +209,11 @@ class MobKindsTest {
                     @Override
                     public boolean isWalkable(Hitbox area) {
                         return true;
+                    }
+
+                    @Override
+                    public Shield getShield() {
+                        return shield;
                     }
                 }, new GenerateMobWavesOutputBoundary() {
                     @Override

@@ -7,6 +7,7 @@ import entity.Enemy;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /** Checks the health the player regains each time a new wave starts after the first. */
 class WaveHealTest {
+    private final Shield shield = new Shield();
+
     private Player player;
     private final EnemyWave wave = new EnemyWave();
     private final List<GenerateMobWavesOutputData> outputs = new ArrayList<>();
@@ -38,6 +41,11 @@ class WaveHealTest {
                     @Override
                     public boolean isWalkable(Hitbox area) {
                         return roomForWaves;
+                    }
+
+                    @Override
+                    public Shield getShield() {
+                        return shield;
                     }
                 },
                 new GenerateMobWavesOutputBoundary() {

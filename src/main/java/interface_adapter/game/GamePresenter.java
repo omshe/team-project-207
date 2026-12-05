@@ -5,8 +5,8 @@ import use_case.update_game.UpdateGameOutputData;
 
 /**
  * Turns a tick's result into a new GameState for the view: rounds positions to pixels,
- * picks the player's animation (hurt while knocked back, otherwise walk or idle), and counts how
- * long that animation has been playing.
+ * picks the player's animation (hurt while a landed blow knocks it back, otherwise walk or
+ * idle), and counts how long that animation has been playing.
  */
 public class GamePresenter implements UpdateGameOutputBoundary {
     private final GameViewModel viewModel;
@@ -31,7 +31,7 @@ public class GamePresenter implements UpdateGameOutputBoundary {
         if (outputData.isPlayerMoving()) {
             animation = PlayerAnimation.WALK;
         }
-        if (outputData.isPlayerStunned()) {
+        if (outputData.isPlayerHurt()) {
             animation = PlayerAnimation.HURT;
         }
 

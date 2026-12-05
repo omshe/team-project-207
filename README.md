@@ -101,6 +101,10 @@ As a player, I want to pause in the middle of a run, so that I can step away wit
 ### User Story 10
 As a player, I want to resume a paused run exactly where I left it, so that pausing never costs me progress.
 
+### User Story 11 — Aayaan Singal
+As a player, I want to raise a shield that blocks the attacks I am facing, so that I can survive
+a dangerous hit by choosing when to defend instead of casting.
+
 ---
 
 ## Use Cases
@@ -178,13 +182,13 @@ Main Success Scenario:
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
    - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
-   - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds.
+   - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds. A raised shield facing the arrow takes it instead (Use Case 11).
    - The werebear boss chases like an orc and picks a move to suit the player's distance. Every claw blow is aimed at where the player is when it starts and hits a narrow strip (about the width of the player) running 1.25 tiles out from the boss toward that spot; the strip is shaded red on the ground until the blow lands, so the player can step sideways out of it or get behind the boss.
      - **Swipe**, with the player within about 1.25 tiles and lined up with it: it raises a paw (0.5 s) and the claw hits for 3 if the player is still in the shaded strip. A player that close but off to one side is not swiped; the boss sidesteps to line up first, or, if a wall blocks the sidestep, walks around to them.
      - **Lunge combo**, with the player 1.25 to 4 tiles away: a first claw in place (2 damage), then it fixes on where the player is and dashes in a straight line toward that spot at three times its speed (about 3 tiles, stopping if it touches the player), then claws again (2 damage). The dash does not turn to follow, so stepping sideways makes it charge past. It barges straight through the boss's own mobs, which crowd the player and would otherwise block almost every dash, and slides along any wall or water in its way.
      - **Ground slam**, on its own cooldown, with the player beyond swipe reach: it raises both fists (0.5 s), then sends a shockwave of bursting spikes along the ground straight at where the player is. The wave travels 5 px per tick (a little faster than the player), up to 10 tiles, and hits for 4 if it reaches the player. It is only used when the wave would get there (the player within 10 tiles along clear ground), never into a wall. It first slams 5 seconds after appearing, then at most every 5 seconds.
      - **Leap**, on its own cooldown, with the player 5 to 10 tiles away: it picks a landing spot just beside where the player is (or the nearest free spot short of it) and shades it red, crouches (0.2 s), jumps over anything in between (0.6 s, drawn rising and falling over its shadow) and lands, hitting for 2 if the player is still in the shaded area. It may leap as soon as it appears, then at most every 6 seconds.
-     The swipe and the combo share one wait of 2 seconds. After any move ends, the boss pauses for 0.5 seconds before it can start another, so it never chains one move straight into the next.
+     The swipe and the combo share one wait of 2 seconds. After any move ends, the boss pauses for 0.5 seconds before it can start another, so it never chains one move straight into the next. A raised shield facing the boss takes any one of its blows, or its shockwave (Use Case 11).
 
 Extensions:
 - 2a. There is not enough free space in the world to place the whole wave.
@@ -326,6 +330,8 @@ Extensions:
 - 1d. A Meteor Shower is still falling when the player casts another: the game says
   "A meteor shower is already falling." and nothing changes. Meteor Shower can be cast
   again once the falling shower ends.
+- 1e. The player's shield is up (Use Case 11): the game asks them to lower it, and no spell
+  starts.
 - 2a. No living enemy is close enough to the Chain Lightning aim point and within the
   wizard's reach: the game shows feedback and nothing is struck.
 - 2b. Walls or water hide every enemy near the lightning aim: the game says
@@ -530,6 +536,45 @@ Main success scenario:
 Extensions:
 - 1a. The player chooses Quit instead: see Use Case 8.
 
+### Use Case 11
+Name: Raise a Shield
+
+Primary actor: Player
+
+Preconditions: The player is in a run and has not been defeated.
+
+Trigger: The player holds Space.
+
+Success outcome: While Space is held, a shield shows on the side the wizard faces. An attack
+that reaches the player from that side, whether a mob's blow or a missile such as an archer's
+arrow, is absorbed: the player loses no health but is still pushed back. Absorbing an attack
+breaks the shield for 5 seconds.
+
+Main success scenario:
+1. The player holds Space.
+2. The shield appears on the side the wizard faces and stays up for as long as Space is held.
+   The wizard can still move at normal speed, and turns to face left or right by walking that
+   way.
+3. A mob's blow or missile reaches the player from the side the wizard faces. It lands on the
+   shield in a white flash. The player loses no health and is pushed back as by any hit, but
+   does not flinch with the red hurt flash, so a block is easy to tell from a hit.
+4. The shield breaks: it disappears and cannot be raised for 5 seconds. A shield icon under the
+   health bar shows it recharging.
+5. After 5 seconds the shield is ready again. If Space is still held, it comes straight back up.
+6. The player releases Space and the shield goes down.
+
+Extensions:
+- 1a. The shield is still recharging: nothing appears until it is ready (step 5).
+- 1b. The player has been defeated: the shield stays down.
+- 2a. The player tries to cast a spell while the shield is up: feedback asks them to lower it,
+  and no spell is cast (Use Case 4, extension 1e).
+- 2b. The game is paused: the shield, and its recharge, wait until the game resumes. If the
+  game window stops receiving keys, Space counts as released.
+- 3a. An attack reaches the player from behind, or straight from above or below: the shield
+  does not stop it. The player is hurt as usual, and the shield stays up.
+- 3b. Two attacks reach the player at the same moment: the shield absorbs one and breaks, and
+  the other hits as usual.
+- 3c. A mob attacks again while the shield is broken: the attack hits as usual.
 
 ---
 
@@ -550,6 +595,8 @@ Extensions:
 | Omer Sheaffer | Cast a Spell |
 
 | Omer Sheaffer | Prepare a Spell |
+
+| Aayaan Singal | Raise a Shield |
 
 Current milestone ownership is recorded in `docs/specs/enemy-and-fireball.md`: Seran owns the
 tile-map portion of Enter the World. The table above records the earlier project allocation.
@@ -764,6 +811,10 @@ slams a shockwave along the ground at you (4; sidestep it or put a wall between 
 to beside you (2; leave the red landing spot). Walking into it shoves you back. At half health
 it roars, turns red and gets faster and more aggressive. Clearing its wave heals 3.
 A mob that survives a spell flinches with a red flash, so you can see the hit landed.
+Hold **Space** to raise a shield on the side you face (walk left or right to turn). It blocks
+the next arrow or blow coming at that side (you are still pushed back, but lose no health), then
+breaks for 5 seconds; the icon under your health bar shows it recharging. You cannot cast while
+it is up.
 Press F3 to show or hide the mobs' hitboxes.
 
 ### Tests, coverage and style
@@ -951,6 +1002,30 @@ extend the cosmetic flash without postponing or repeating a hit. The meteor cloc
 while the player is alive even if no showers remain, so retained flashes can finish; it does
 not replace the projectile/Chain clock. Standing in the circle, descending trails and fading
 flashes never apply damage. Numeric balance remains configurable in application wiring.
+
+### Architecture (Raise a Shield, Aayaan)
+
+`Shield` (entity) owns the rules: it is up only while held and not broken, it absorbs only an
+attack coming at the side its holder faces, absorbing breaks it for 5 seconds (300 ticks),
+and a held shield comes back up once the break runs out.
+`RaiseShieldInteractor` (`use_case/raise_shield`) updates it each tick from whether Space is
+held, keeps a defeated player's shield down, and presents its state. The mob waves get the same
+`Shield` through `GenerateMobWavesDataAccessInterface.getShield()`: every blow and missile that
+reaches the player passes through one hit method in `GenerateMobWavesInteractor`, which asks the
+shield to absorb it before taking health. A missile's side comes from its flight, and a blow's
+from where the attacker stands. A blow that lands calls `Player.takeHit` (health lost plus a
+push, during which `isHurt()` plays the red hurt animation); a blocked one is only a harmless
+`Player.knockBack` push, so the wizard is pushed back without the hurt flash. Casting with the
+shield up is a Cast a Spell rule, so it lives in `use_case/cast_spell`: `ShieldCastGuard`
+(Decorator) wraps each spell's cast handler behind `CastSpellInputBoundary` and refuses the cast
+while `ShieldStatusDataAccessInterface`, an interface that package owns, reports the shield up.
+The spells' own interactors are unchanged, and neither use case imports the other.
+`InMemoryShieldDataAccessObject` (data access) implements both `RaiseShieldDataAccessInterface`
+and `ShieldStatusDataAccessInterface` over the one `Shield` the mob waves also use. `ShieldController`, `ShieldPresenter` and
+`ShieldViewModel` (`interface_adapter/shield`) carry the state to `ShieldLayer` (view), which
+draws the Knight Templar's shield on the wizard (at 4 screen pixels per art pixel, a third larger than the wizard's 3), the
+absorb flash and the recharge icon; `ShieldKey` records Space. `GameLoop` ticks the shield after the player moves and before the
+mobs act, so a shield raised this tick already blocks this tick's attacks.
 
 ### Architecture (Load Map, Seran)
 
