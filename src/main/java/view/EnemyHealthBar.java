@@ -6,8 +6,8 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 /**
- * Draws a small health bar just above a damaged enemy, as wide as its hitbox, following
- * {@code docs/ui/health-bars/README.md}: an outlined dark trough with a red fill inside it.
+ * Draws a small health bar just above a damaged enemy, as wide as its hitbox: an outlined dark
+ * trough with a red fill inside it.
  *
  * <p>An enemy at full health gets no bar, so a screen of untouched enemies stays uncluttered
  * (and 1-health enemies, which die to any hit, never show one). Once damaged, the bar is split

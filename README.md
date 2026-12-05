@@ -637,8 +637,7 @@ knocking you back one tile while the wizard plays its hurt animation. At 0 healt
 stops and a temporary "You died" screen appears; close the window to quit. Your health is the
 red bar in the top-left wooden panel: one segment per point of health, with the exact value
 (such as `7 / 10`) written on it. A mob that has been hurt but is still alive shows a small
-segmented bar above it; mobs at full health show none, so today's 1-health slimes never do
-(layout: `docs/ui/health-bars/README.md`).
+segmented bar above it; mobs at full health show none, so today's 1-health slimes never do.
 
 When a whole wave is gone, the next one appears with one more mob (3, 4, 5, ... up to 10), at
 random spots just off-screen around you. Wave 2 brings a skeleton archer, which keeps its
@@ -942,8 +941,8 @@ Runs every tick right after the player moves, as its own use case.
   the health regained for clearing a wave into "+1 HP" text, which `EnemyWaveLayer` shows beside
   the health bar, rising and fading over 1.5 seconds. Both bars are split
   into one segment per point of health, and the player's shows its health as `current / max`.
-  Both bars load Jordan's art from `src/main/resources/ui/hud/` (through `HudImage`) and follow
-  the layout in `docs/ui/health-bars/README.md`. `Main` creates the HUD and the health bar and
+  Both bars load Jordan's art from `src/main/resources/ui/hud/` (through `HudImage`).
+  `Main` creates the HUD and the health bar and
   passes them in; the view classes never create their own collaborators.
 
 Tunable defaults (in `Main`): 3 mobs in wave 1 and one more in each later wave up to 10, random
