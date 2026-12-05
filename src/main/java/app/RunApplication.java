@@ -68,7 +68,17 @@ final class RunApplication {
     RunApplication(String mapName, TileMap terrain, MapLayer map,
                    ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
                    int defeatTicks, int width, int height, int maximumHealth, int menuScale) {
-        FileRunProgressDataAccessObject storage = new FileRunProgressDataAccessObject(Path.of("."));
+        this(mapName, terrain, map, projectiles, sprites, defeatTicks, width, height,
+                maximumHealth, menuScale, Path.of("."));
+    }
+
+    /** Assembles the application with saves beneath the supplied project directory. */
+    RunApplication(String mapName, TileMap terrain, MapLayer map,
+                   ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
+                   int defeatTicks, int width, int height, int maximumHealth, int menuScale,
+                   Path projectDirectory) {
+        FileRunProgressDataAccessObject storage =
+                new FileRunProgressDataAccessObject(projectDirectory);
         RunTaskQueue tasks = new RunTaskQueue(worker,
                 busy -> ui.execute(() -> menuState.setBusy(busy)));
         DefeatCleanupInteractor cleanup = new DefeatCleanupInteractor(storage,

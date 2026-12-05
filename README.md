@@ -550,6 +550,9 @@ Extensions:
   The exit view offers Retry save and exit after failure. Completed-run history and top-five
   rankings are separate from unfinished-run saving.
 
+Acceptance coverage and remaining integration checks are recorded in
+[Save and continue verification](docs/specs/save-and-continue.md).
+
 ---
 
 ## Minimal Viable Product (MVP)
@@ -830,7 +833,9 @@ Press F3 to show or hide the mobs' hitboxes.
   requests are coalesced and queued, and defeat notifications are retained. Presenters dispatch
   all persistence-related display updates to Swing's event thread through an injected executor.
 - `app/RunApplication` wires the existing menu and pause controls to these use cases and uses one
-  background worker for storage. `RunWorkspace` stages and installs complete sessions on Swing,
+  background worker for storage. Its project directory defaults to the working directory;
+  window integration tests supply temporary directories for isolated saves.
+  `RunWorkspace` stages and installs complete sessions on Swing,
   freezes them between ticks, and follows screen changes to pause or resume the active loop.
   `RunSurface` owns each arena's input, drawing worker, and loop. Late recognition input is
   ignored after freezing for exit; resources are released when the window actually closes.
