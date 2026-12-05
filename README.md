@@ -262,7 +262,7 @@ Extensions:
 - 3b. The enemy survives the damage: it keeps fighting with less health.
 - 5a. An enemy moves out of a shard's path: the shard misses and continues without steering.
 
-Damage: Fireball deals 1 to everything in its blast. The Crystal Burst core deals 3 to the enemy
+Damage: Fireball deals 1 to everything in its blast. Chain Lightning deals 1 to each of up to 3 enemies. The Crystal Burst core deals 3 to the enemy
 it hits, and each shard deals 1 to a different enemy (shards pass through the one the core hit,
 so a Crystal Burst deals 3 to a single target). Status effects remain future work.
 

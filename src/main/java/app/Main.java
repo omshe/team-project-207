@@ -113,7 +113,7 @@ public class Main {
     private static final int PLAYER_MAX_HEALTH = 10;
 
     // Provisional targeting defaults; damage starts at 1 for the combat teammate to tune.
-    private static final int LIGHTNING_MAX_TARGETS = 4;
+    private static final int LIGHTNING_MAX_TARGETS = 3;
     private static final double LIGHTNING_INITIAL_REACH = 320;
     private static final double LIGHTNING_AIM_TOLERANCE = 64;
     private static final double LIGHTNING_JUMP_RANGE = 192;
