@@ -8,6 +8,7 @@ import entity.Enemy;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Test;
  * is a boss, which attack it plays and whether it is enraged.
  */
 class BossWaveFlowTest {
+    private final Shield shield = new Shield();
+
     private static final int USUAL_HEAL = 1;
     private static final int BOSS_HEAL = 3;
     private static final EnemyBehavior IDLE = (enemy, context) -> enemy.standStill();
@@ -49,6 +52,11 @@ class BossWaveFlowTest {
                 @Override
                 public boolean isWalkable(Hitbox area) {
                     return true;
+                }
+
+                @Override
+                public Shield getShield() {
+                    return shield;
                 }
             },
             new GenerateMobWavesOutputBoundary() {

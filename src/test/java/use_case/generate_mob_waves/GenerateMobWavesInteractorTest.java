@@ -11,6 +11,7 @@ import entity.Enemy;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -60,6 +61,7 @@ class GenerateMobWavesInteractorTest {
 
     /** In-memory stand-in for the data access layer. */
     private static class InMemorySession implements GenerateMobWavesDataAccessInterface {
+        private final Shield shield = new Shield();
         private final Player player;
         private final EnemyWave wave;
         private final List<Hitbox> unwalkableAreas = new ArrayList<>();
@@ -87,6 +89,11 @@ class GenerateMobWavesInteractorTest {
                 }
             }
             return true;
+        }
+
+        @Override
+        public Shield getShield() {
+            return shield;
         }
     }
 

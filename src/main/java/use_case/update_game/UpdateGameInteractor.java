@@ -37,6 +37,6 @@ public class UpdateGameInteractor implements UpdateGameInputBoundary {
 
         presenter.present(new UpdateGameOutputData(player.getX(), player.getY(), player.getSize(),
                 player.isMoving(), player.isFacingLeft(), player.getHealth(),
-                player.getMaxHealth(), player.isStunned()));
+                player.getMaxHealth(), player.isHurt()));
     }
 }

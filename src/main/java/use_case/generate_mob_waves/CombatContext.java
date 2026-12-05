@@ -45,7 +45,8 @@ public interface CombatContext {
 
     /**
      * Hurts the player and knocks it straight away from the source of the hit. Does nothing once
-     * the player is defeated.
+     * the player is defeated. If the player's raised shield faces the source, the shield takes
+     * the hit and breaks: the player loses no health but is still knocked away.
      *
      * @param damage health to remove; must not be negative
      * @param source the hitbox the blow comes from (the attacker, or its arrow)
@@ -54,7 +55,8 @@ public interface CombatContext {
 
     /**
      * Pushes the player straight away from the source without hurting it, as when it walks
-     * into a heavy mob. Does nothing once the player is defeated.
+     * into a heavy mob. Does nothing once the player is defeated, or while a blow that hurt it
+     * is still pushing it, so the shove never cuts that knockback, and its hurt flash, short.
      *
      * @param source the hitbox doing the pushing
      */

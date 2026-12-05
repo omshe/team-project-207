@@ -256,8 +256,8 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
     /**
      * Moves every mob missile one step. A missile whose path this step touches the player (the
-     * whole path is checked, so it cannot slip past a corner) hurts it, pushes it away from the
-     * point of contact, and is removed; one that has left the world is removed. A missile
+     * whole path is checked, so it cannot slip past a corner) hits it (see
+     * {@link #hitPlayer}) and is removed; one that has left the world is removed. A missile
      * travelling along the ground must reach the player without crossing a wall or water on the
      * way, or the obstacle stops it first.
      */
@@ -275,10 +275,11 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             }
             if (reachesPlayer) {
                 // Push the player away from where the missile touched it, not from where the
-                // step ended: a fast missile can end the step past the player.
+                // step ended: a fast missile can end the step past the player. The missile's
+                // own flight decides which side of the player it comes from.
                 Hitbox atContact = new Hitbox(before.getX() + deltaX * contact,
                         before.getY() + deltaY * contact, before.getWidth(), before.getHeight());
-                hitPlayer(player, playerHitbox, missile.getDamage(), atContact);
+                hitPlayer(player, playerHitbox, missile.getDamage(), atContact, deltaX);
                 wave.removeEnemyProjectile(missile);
             } else if (contact <= 1 || hasLanded(missile, after)) {
                 // Contact without reaching the player means an obstacle stopped it first.
@@ -316,7 +317,7 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         return true;
     }
 
-    /** Pushes the player straight away from the source, unless it is defeated. */
+    /** Pushes the player straight away from the source, unless it is defeated: harmless. */
     private void pushPlayer(Player player, Hitbox playerHitbox, Hitbox source) {
         if (!player.isAlive()) {
             return;
@@ -350,13 +351,28 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         return true;
     }
 
-    /** Hurts the player and pushes it straight away from the blow, unless it is defeated. */
-    private void hitPlayer(Player player, Hitbox playerHitbox, int damage, Hitbox source) {
+    /**
+     * Hurts the player and pushes it straight away from the blow, unless it is defeated. A
+     * raised shield facing the blow takes it instead (Use Case 11): the shield breaks and the
+     * player loses no health, but is still pushed away, as with any blow.
+     *
+     * @param attackTravelX the blow's horizontal direction: negative when it comes from the
+     *                      player's right, moving left, and positive when it comes from the left
+     */
+    private void hitPlayer(Player player, Hitbox playerHitbox, int damage, Hitbox source,
+                           double attackTravelX) {
         if (!player.isAlive()) {
             return;
         }
-        player.takeDamage(damage);
-        pushPlayer(player, playerHitbox, source);
+        boolean blocked = dataAccess.getShield().absorb(attackTravelX, player.isFacingLeft());
+        if (blocked) {
+            // The shield took the blow: only a harmless push, so the player does not flinch.
+            pushPlayer(player, playerHitbox, source);
+            return;
+        }
+        player.takeHit(damage, playerHitbox.getCenterX() - source.getCenterX(),
+                playerHitbox.getCenterY() - source.getCenterY(),
+                knockback.getDistance(), knockback.getTicks());
     }
 
     /** One enemy's view of the tick: the player, its movement rules, and how to hit and shoot. */
@@ -396,11 +412,19 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
         @Override
         public void hitPlayer(int damage, Hitbox source) {
-            GenerateMobWavesInteractor.this.hitPlayer(player, playerHitbox, damage, source);
+            // A melee blow travels from the attacker toward the player.
+            double attackTravelX = playerHitbox.getCenterX() - source.getCenterX();
+            GenerateMobWavesInteractor.this.hitPlayer(player, playerHitbox, damage, source,
+                    attackTravelX);
         }
 
         @Override
         public void shovePlayer(Hitbox source) {
+            // A blow that just landed already pushes the player away; a shove on top would
+            // replace that push and end its hurt flash early.
+            if (player.isHurt()) {
+                return;
+            }
             pushPlayer(player, playerHitbox, source);
         }
 
