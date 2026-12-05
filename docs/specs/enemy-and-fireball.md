@@ -6,9 +6,8 @@
 
 This document began as Jordan Lin's November 16 enemy/fireball/map milestone proposal.
 The current spell contract below extends the existing **Prepare a Spell** and **Cast a Spell**
-goals (README Use Cases 3 and 4). Fireball, Crystal Burst and Chain Lightning are registered
-effects of Cast a Spell. Meteor Shower's prepared implementation extends that same goal;
-it is not currently present in this checkout. No per-spell user story or use case is added.
+goals (README Use Cases 3 and 4). Fireball, Crystal Burst, Chain Lightning and Meteor Shower
+are available effects of Cast a Spell. No per-spell user story or use case is added.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -21,8 +20,7 @@ The dated enemy updates and original map checkpoint are retained as historical c
 including their original verification evidence. They are not claims about a current test
 run. Use the [README](../../README.md) for the current combined game and the spell section
 below for current casting behavior. Older one-enemy/no-health and one-screen assumptions
-do not override the later implementation. Review and merge coordination remains with the
-team; no branch or PR status is asserted here.
+do not override the later implementation.
 
 ## How new features plug in
 
@@ -40,12 +38,12 @@ flowchart TB
     Dev["view: development left-click / E / F"] --> Queue
     Loop["GameLoop: player, then mobs, then casting"] --> Queue
     Queue --> Dispatch["void casting input boundary / dispatcher"]
-    Dispatch --> Handlers["registered projectile / Chain handlers; Meteor when integrated"]
-    Queue --> Updates["projectile update; Meteor update added by integration"]
+    Dispatch --> Handlers["registered projectile / Chain / Meteor handlers"]
+    Queue --> Updates["projectile update, then Meteor update"]
     Handlers --> Output["use-case output ports implemented by cast presenter"]
     Updates --> Output
     Output --> State["immutable display state + separate retained event queues"]
-    State --> Panel["view: projectile / path layers; meteor layer when integrated"]
+    State --> Panel["view: projectile / path / meteor layers"]
 ```
 
 Source dependencies point inward: `app` wires concrete collaborators, `view` uses
@@ -229,12 +227,9 @@ movement and pathfinding remain Aayaan's work.
 
 ## Omer: Prepare and Cast a Spell
 
-Drawing capture, local recognition, queued casting, projectile simulation and Chain
-Lightning are connected in the current source. Meteor Shower is implemented in a prepared
-integration package but its source, registration and presentation are absent from this
-checkout. All Meteor behavior and architecture below describe that reviewed package and
-apply when it is integrated; they do not assert a merge or review status. Recognition and
-casting remain separate responsibilities under README Use Cases 3 and 4.
+Drawing capture, local recognition, queued casting, projectile simulation, Chain Lightning
+and Meteor Shower are connected in the current source. Recognition and casting remain
+separate responsibilities under README Use Cases 3 and 4.
 
 ### Development input
 
@@ -244,9 +239,8 @@ and fresh F press Chain Lightning. All capture the pointer through the displayed
 queue one fixed world aim. E/F repeat presses do not cast until release; an inaccessible,
 missing or out-of-surface pointer consumes the press without a request. If a key was held
 when focus was lost, release it after returning before pressing again. Focus return does
-not cast or remove legitimate queued requests. Neither the current
-`Main.installDevelopmentSpellInputs` nor the prepared Meteor integration assigns a Meteor
-shortcut. Its star glyph casts Meteor in drawing mode once the integration is included.
+not cast or remove legitimate queued requests. `Main.installDevelopmentSpellInputs` assigns
+no Meteor shortcut. Its star glyph casts Meteor Shower in normal drawing mode.
 
 ### Drawing and recognition integration
 
@@ -266,19 +260,18 @@ closed delivery queues show retry feedback without submitting or overwriting ano
 One worker processes admitted immutable drawings in FIFO order. Clean source rendering and
 CNN preprocessing are distinct: local ONNX inference uses the frozen `vector-64-v1` contract
 from original vectors. It recognizes eight stable labels; the current combined registry
-makes three available and the prepared Meteor integration extends it to four:
+makes four available:
 
 | Glyph | Recognition/cast ID | Effect name | Availability |
 | --- | --- | --- | --- |
 | Circle | `fireball` | Fireball | Current checkout |
 | Diamond | `crystal_burst` | Crystal Burst | Current checkout |
 | Zigzag | `chain_lightning` | Chain Lightning | Current checkout |
-| Existing star / pentagram | `starburst` | Meteor Shower | Prepared integration |
+| Existing star / pentagram | `starburst` | Meteor Shower | Current checkout |
 
-The prepared Meteor Shower replaces the original Starburst effect, retaining the trained
-star label and glyph. There is no second selectable Starburst alongside it. No model-label
-change is needed. Without that integration, an accepted star is named Starburst by the
-existing unavailable-spell feedback and queues no cast.
+Meteor Shower replaces the original Starburst effect, retaining the trained star label
+and glyph. There is no second selectable Starburst alongside it. An accepted `starburst`
+prediction now queues Meteor Shower without changing the model label.
 `RecognitionInteractor` compares the accepted ID with the dispatcher's available-ID set.
 `RecognitionPresenter` returns on Swing's thread and queues exactly one accepted cast with
 the original aim. Uncertainty or the Fireball completeness gate requests a redraw; an
@@ -332,37 +325,44 @@ not promises that every future spell shares these values. Core and shard retain 
 Chain Lightning uses the zigzag glyph and stable ID `chain_lightning`. The selected Gold
 Snap visual draws angular gold-white bolts, amber glow and cosmetic splinters.
 
-`ChainLightningCastInteractor` takes the living-enemy list and chooses the first target
-nearest the captured aim, within both aim tolerance and caster-to-target reach. Each next
-target is the nearest unvisited living enemy within the previous target's jump range.
-Distances use enemy hitbox centres. Strictly better distances replace the candidate, so
-ties keep the source order. Identity tracking prevents repeats, even if a target appears
-more than once in the input list. The whole chain and its fixed world coordinates are
-captured before applying numeric damage once per target.
+`ChainLightningCastInteractor` takes the living-enemy list and selects the candidate
+nearest the captured aim, within both aim tolerance and caster-to-target reach, whose
+centre is visible in a straight line from the caster's centre. A hidden candidate near
+the aim is skipped for a visible one. Each next target is the nearest unvisited living
+enemy within jump range and visible from the previous target's centre. Distances use
+hitbox centres; ties keep source order, and identity tracking prevents repeats.
 
-Current defaults in `Main` are up to four distinct enemies, 320-world-pixel initial reach,
-64-pixel aim tolerance, 192-pixel jump range and 1 damage each. These are configurable
-initial combat values, not universal fixed range rules. Finding no first target reports
-failure with no damage/path; running out of later targets produces a valid shorter chain.
-There is no wall-interception or projectile-flight step in this handler.
+The interactor owns `LineOfSightDataAccessInterface`. `TerrainLineOfSightDataAccessObject`
+implements it through `TileMap.isLineWalkable`, using the same terrain walkability as
+mobs. Every crossed tile must be open; a line through a corner also needs both side tiles
+open. Thus walls and water can block the first strike or any later jump. Fireball,
+Crystal Burst and Meteor Shower still pass over terrain.
 
-All hits resolve immediately on the game-loop thread. The resulting immutable path begins
-at the caster centre and includes the captured target centres. Later movement cannot move
-or retarget it. `SpellPathLayer` drains path events and retains cosmetic playback; Gold Snap
-shows all segments together, with eight poses at two projectile-animation ticks per pose
-under normal painting. Slow paints may lengthen the fade, never delay or repeat damage.
+Current defaults in `Main` are up to **three distinct enemies**, 320-world-pixel initial
+reach, 64-pixel aim tolerance, 192-pixel jump range and 1 damage each (10, 2 and 6 tiles
+respectively on the 32-pixel map). These are configurable combat values. No candidate in
+range reports the existing no-enemy-near-aim failure. If every nearby candidate is hidden,
+feedback says "Walls or water block the lightning." Both failures produce no damage/path.
+A hidden next candidate is skipped for the nearest visible one in jump range; if none
+remains, the shorter chain succeeds.
+
+The whole chain and its world coordinates are captured before applying numeric damage
+once per target on the game-loop thread. There is no projectile flight or later collision.
+The immutable path starts at the caster centre and includes the captured target centres;
+later movement cannot move or retarget it. `SpellPathLayer` drains path events and retains
+cosmetic playback. Gold Snap shows all segments together, with eight poses at two
+projectile-animation ticks per pose under normal painting. Slow paints may lengthen the
+fade, never delay or repeat damage. The terrain checks are Aayaan's contribution to this
+casting path.
 
 ### Meteor Shower
-
-**Prepared implementation contract:** this behavior is implemented in the separate Meteor
-integration package. It is not available in the current checkout until that code is included.
 
 Meteor Shower displays that name with the unchanged `starburst` ID and existing star glyph.
 The accepted medium-v3 pattern uses a fixed captured-world-aim circle of **240 world pixels
 radius**, with **24 staggered landings**. Independent falling visuals lead to scheduled
 ground impacts; they are not Fireball/Crystal simulated projectiles and cannot hit in flight.
 
-The prepared `Main` wiring supplies validated immutable `MeteorShowerSettings`: radius 240,
+The `Main` wiring supplies validated immutable `MeteorShowerSettings`: radius 240,
 local splash 96 × 96 world pixels, initial damage 1 and lifetime 360 ticks (6 seconds at 60 Hz).
 The splash is an independent setting initially matching Fireball's 3 × 3 tile footprint;
 future Fireball tuning does not automatically change it.
@@ -400,8 +400,8 @@ centres, ages and schedules. No health, enemy movement, world or camera redesign
 
 ### Animation and presentation
 
-Meteor-specific presentation described here belongs to the prepared integration. The
-current checkout supplies projectile snapshots/impacts and Chain paths.
+The current checkout supplies projectile snapshots/impacts, Chain paths, Meteor shower
+snapshots and independent Meteor impact events.
 
 Views own image loading, frame selection, rotation and cosmetic playback. Fireball's
 seven-frame sheet loops zero-based frames 0–3 at five ticks per flight frame and plays
@@ -410,8 +410,8 @@ two transparent four-frame 128-pixel strips with fixed origins, drawing flight a
 impact at 160 pixels; those visual sizes do not define collision geometry.
 
 `CastSpellPresenter` converts immutable output values into immutable adapter state.
-The current `CastSpellViewModel` retains separate projectile-impact and Chain-path queues.
-The prepared integration adds Meteor snapshots/tick and a third, independent impact queue;
+`CastSpellViewModel` retains separate projectile-impact, Chain-path and Meteor-impact
+queues, plus independent projectile and Meteor snapshots/ticks;
 `MeteorShowerLayer` consumes that queue and owns cosmetic playback. Each has one rendering consumer that retains events until
 cosmetic playback finishes, so a slower renderer does not lose events. Feedback updates,
 projectile snapshots/tick and Meteor snapshots/tick preserve one another's state and queues.
@@ -420,30 +420,25 @@ tick and per-cast simulation ages. Renderers read display values, never live ent
 
 ### Responsibilities
 
-The table includes the prepared Meteor additions described above.
-
 | Layer | Responsibility |
 | --- | --- |
 | `entity` | Spell identity, projectile fixed velocity/hitbox, immutable Chain/Meteor settings, per-cast Meteor centre/age/schedule state, existing enemy numeric health |
 | `use_case/prepare_spell` | Capture lifecycle, immutable submission/aim, recognition routing and use-case-owned input/output/admission ports |
-| `use_case/cast_spell` | Dispatcher, launch/target validation, immediate Chain selection/damage, projectile simulation and scheduled Meteor impacts; narrow data ports and immutable output |
-| `data_access` | Shared session player/wave/projectile/shower storage, bounded drawing delivery, local ONNX adapter implementing the recognition port |
+| `use_case/cast_spell` | Dispatcher, launch/target validation, terrain-gated Chain selection/damage, projectile simulation and scheduled Meteor impacts; narrow data ports and immutable output |
+| `data_access` | Shared session player/wave/projectile/shower storage, bounded drawing delivery, terrain line-of-sight adapter and local ONNX recognition adapter |
 | `interface_adapter` | Drawing/cast controllers, presenters, immutable display state and independent retained event queues |
 | `view` | Swing controls, camera-transformed drawing, sprite/path/meteor playback and feedback |
 | `app` | One combined registry, recognition availability, concrete dependency wiring and controller scheduling |
 
 ### Threading and clock ownership
 
-Meteor-specific updater, storage and clock details in this section describe the prepared
-integration; the current casting controller drains requests and updates projectiles.
-
 Swing owns input/capture and drawing presentation. A bounded queue transfers immutable
 drawings to one background worker; recognition returns through its presenter on Swing's
 thread and queues accepted casts. Neither drawing nor inference blocks the simulation.
 
 `GameLoop` schedules player movement, then enemy waves, then the casting controller, then
-repaint. The current casting controller drains cast requests and updates projectiles;
-the prepared integration adds Meteor updates afterward. All target selection, numeric damage, projectile mutation and shower
+repaint. The casting controller drains cast requests, updates projectiles, then updates
+Meteor showers. All target selection, numeric damage, projectile mutation and shower
 scheduling happen on that game-loop thread through use-case boundaries.
 
 The projectile updater owns its tick (also used for Chain cosmetics). The Meteor updater
@@ -461,8 +456,11 @@ These are maintenance criteria, not a report of a test run performed for this do
   unavailable, cancelled and failed drawings queue none.
 - Projectile direction stays fixed; swept contact catches crossed enemies; world exit has
   no impact. Fireball splash and Crystal's core-target exclusion retain their own rules.
-- Chain chooses at most four distinct living targets deterministically, applies numeric
-  damage immediately and publishes one fixed cosmetic path; no first target means failure.
+- Chain chooses at most three distinct living targets with clear terrain lines, applies
+  numeric damage immediately and publishes one fixed cosmetic path.
+- A hidden first or next candidate is skipped for a visible one in range. No first
+  candidate reports range failure; all nearby candidates hidden report the wall/water
+  failure. No visible next candidate ends a valid shorter chain.
 - Meteor preserves the 240-radius/24-landing schedule, resolves fresh targets per landing,
   permits survivor/late-entry hits, protects wholly outside targets and animates misses.
 - Descending/standing/fading Meteor visuals cause no damage. Pause/defeat freeze clocks.
@@ -477,10 +475,12 @@ These are maintenance criteria, not a report of a test run performed for this do
 - [Casting configuration](../../src/main/java/app/CastSpellConfiguration.java)
 - [Dispatcher](../../src/main/java/use_case/cast_spell/CastSpellDispatcher.java)
 - [Chain handler](../../src/main/java/use_case/cast_spell/ChainLightningCastInteractor.java)
-- Prepared Meteor sources (not present in this checkout):
-  `entity/MeteorShowerSettings.java`, `use_case/cast_spell/CastMeteorShowerInteractor.java`
-  and `use_case/cast_spell/UpdateMeteorShowersInteractor.java`. Their class names are given
-  without repository links until the integration files are present.
+- [Terrain line-of-sight port](../../src/main/java/use_case/cast_spell/LineOfSightDataAccessInterface.java)
+- [Terrain line-of-sight adapter](../../src/main/java/data_access/TerrainLineOfSightDataAccessObject.java)
+- [Tile line traversal](../../src/main/java/entity/TileMap.java)
+- [Meteor settings and reference schedule](../../src/main/java/entity/MeteorShowerSettings.java)
+- [Meteor cast handler](../../src/main/java/use_case/cast_spell/CastMeteorShowerInteractor.java)
+- [Meteor updater](../../src/main/java/use_case/cast_spell/UpdateMeteorShowersInteractor.java)
 - [Presentation state and event queues](../../src/main/java/interface_adapter/cast_spell/CastSpellViewModel.java)
 
 ## Seran: tile map
@@ -700,7 +700,7 @@ by the current casting contract.
 | `entity/Hitbox` | Aayaan's shared domain geometry | Reuse swept contact, strict overlap and tolerance rules |
 | `view/SpriteSheet` | Shared sprite loader delivered with enemy work | Images and animation stay in the view |
 | Numeric health, damage, enemy defeat/removal | Aayaan's combat integration; Jordan's player/UI work | Spell handlers call the existing numeric API; wave lifecycle remains in Generate Mob Waves |
-| Map walkability and world/camera integration | Seran | Enemy navigation uses terrain; spell visuals use the existing transform |
+| Map walkability and world/camera integration | Seran | Enemy navigation and Chain line-of-sight use terrain; spell visuals use the existing transform |
 | Drawing, recognition and effect scheduling | Omer | One combined casting registry/queue with immutable boundary data |
 
 **Current tick order**, scheduled by `GameLoop` through controllers:
@@ -708,8 +708,7 @@ by the current casting contract.
 1. Read movement keys and update the player.
 2. Update mob waves, movement and attacks.
 3. Drain queued casts through the shared dispatcher.
-4. Update projectile movement/contacts. The prepared Meteor integration adds its
-   scheduled-impact update immediately afterward.
+4. Update projectile movement/contacts, then resolve scheduled Meteor impacts.
 5. Request repaint; each layer reads its own immutable display state and retained events.
 
 **Conventions to keep**
@@ -721,7 +720,7 @@ by the current casting contract.
   with the player. HUD and drawing ink stay in screen coordinates.
 - Use-case input/output/data-access interfaces belong to the use-case layer. Dependencies
   point inward; output travels through interfaces implemented by outer presenters.
-- The prepared integration introduces `SplashTargetSelector` to share living square-overlap
+- `SplashTargetSelector` shares living square-overlap
   selection between projectile splash and Meteor. Fireball's direct-target guarantee, Crystal's ignored core target, and
   Meteor's overall-circle/world-bound checks remain with their respective callers.
 
@@ -761,7 +760,7 @@ The earlier recognition/casting questions are settled by the current implementat
   new `GameWorld`. Shared `Hitbox` and `SpriteSheet` helpers are already present.
 - **Enemy/map integration:** enemy art, movement, wave spawning and navigation are documented
   in Aayaan's dated updates and the README. The original map uses 32-pixel tiles and
-  whitespace-separated IDs. Water blocks enemies; projectile flight crosses it. Original
+  whitespace-separated IDs. Water blocks enemies and Chain Lightning; projectiles and meteors cross it. Original
   solid-colour artwork and deferred camera scope belong to the historical map checkpoint,
   not a proposal to remove the dungeon/camera.
 
