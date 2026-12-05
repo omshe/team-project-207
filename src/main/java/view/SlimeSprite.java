@@ -21,6 +21,7 @@ public class SlimeSprite extends EnemySprite {
      */
     public SlimeSprite() {
         super("/sprites/enemy/slime/slime-idle.png", "/sprites/enemy/slime/slime-walk.png",
+                null, "/sprites/enemy/slime/slime-hurt.png",
                 "/sprites/enemy/slime/slime-death.png", TICKS_PER_FRAME);
     }
 }

@@ -46,27 +46,16 @@ class TickOrderIntegrationTest {
     }
 
     @Test
-    void idleThenMoveStartsTheWaveAndBothScreensUpdate() {
-        for (int index = 0; index < 30; index++) {
-            tick(false, false, false, false);
-        }
-        assertTrue(enemyWaveViewModel.getState().getEnemies().isEmpty());
-
-        tick(false, false, false, true);
+    void firstTickStartsTheWaveWithoutMovingAndBothScreensUpdate() {
+        tick(false, false, false, false);
 
         assertEquals("Wave 1", enemyWaveViewModel.getState().getWaveLabel());
         assertEquals(3, enemyWaveViewModel.getState().getEnemies().size());
+        tick(false, false, false, true);
         // The mob presenter did not disturb the player's view model.
         assertEquals(460, gameViewModel.getState().getPlayerX());
         assertEquals(296, gameViewModel.getState().getPlayerY());
-    }
-
-    @Test
-    void oppositeKeysAloneNeverStartTheWave() {
-        for (int index = 0; index < 30; index++) {
-            tick(false, false, true, true);
-        }
-        assertEquals("", enemyWaveViewModel.getState().getWaveLabel());
+        assertEquals("Wave 1", enemyWaveViewModel.getState().getWaveLabel());
     }
 
     @Test

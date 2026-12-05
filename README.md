@@ -44,6 +44,10 @@ As a player, I want to be able have a character that can move, interact and get 
 ### User Story 2
 As a player, I want to be able to fight mobs (monsters) as well as traverse and explore the world so that they can progress in our game
 
+#### Hit feedback — Aayaan Singal
+As a player, I want to see a mob flinch when my spell hurts it, so that I can tell my hits
+landed.
+
 ### User Story 3
 As a player, I want to be able use spells by drawing them so that I can fight enemies conveniently
 
@@ -136,18 +140,19 @@ Preconditions:
 - The player is in an active game.
 - No wave of mobs is currently active.
 
-Trigger: The player makes their first movement in the game. (Every later wave is triggered by the previous wave being defeated.)
+Trigger: The player enters the arena at the start of a run. (Every later wave is triggered by the previous wave being defeated.)
 
-Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
+Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them, flinching when they survive the hit; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
-1. The player presses a movement key for the first time.
+1. The player enters the arena. The first wave is due straight away, whether or not the player moves.
 2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
 3. The game shows the current wave number.
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
-7. When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
+7. When a spell hurts a mob without defeating it, the mob flinches: it plays its short hurt animation, which flashes red, while it carries on moving (a mob in the middle of an attack keeps showing that attack instead). Its health bar appears above it.
+   When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
 8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 11), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health, never above their maximum, a green "+1 HP" briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
@@ -155,8 +160,6 @@ Main Success Scenario:
    - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds.
 
 Extensions:
-- 1a. The player presses no movement keys, or only opposite keys that cancel out (left and right together).
-  1. Nothing appears and the game keeps waiting for a real movement.
 - 2a. There is not enough free space in the world to place the whole wave.
   1. No mobs appear (the game never places part of a wave).
   2. The game tells the player the wave could not start.
@@ -249,6 +252,7 @@ Main success scenario:
 4. For Crystal Burst, that impact also releases three shards in a forward fan.
 5. Each shard follows its own straight line until its first living-enemy hit or world exit. Shards fly through the enemy the core hit, so one cast never strikes the same enemy twice.
 6. Shards never split again. World exit removes any projectile without an impact effect.
+7. For Chain Lightning, nothing launches: the bolt strikes at once the living enemy nearest the aim point (within 2 tiles of it and 10 tiles of the player), then jumps to the nearest enemy it has not struck yet within 6 tiles, up to 3 enemies in all, and each loses 1 health. The bolt only travels in straight lines that walls and water leave clear, like a mob it cannot pass through them; Fireball and Crystal Burst fly over them.
 
 Extensions:
 - 1a. The spell is unknown or the aim is invalid/coincident: feedback appears and nothing launches.
@@ -258,8 +262,11 @@ Extensions:
 - 3a. Several contacts tie: only the first enemy in stable order is hit.
 - 3b. The enemy survives the damage: it keeps fighting with less health.
 - 5a. An enemy moves out of a shard's path: the shard misses and continues without steering.
+- 7a. No living enemy is near the aim point and within reach: feedback appears and nothing is struck.
+- 7b. A wall or water stands between the player and every enemy near the aim point: feedback says walls or water block the lightning, and nothing is struck.
+- 7c. A wall or water hides the nearest next enemy: the bolt jumps to the nearest one it can reach in a straight line instead, or the chain ends early if there is none.
 
-Damage: Fireball deals 1 to everything in its blast. The Crystal Burst core deals 3 to the enemy
+Damage: Fireball deals 1 to everything in its blast. Chain Lightning deals 1 to each of up to 3 enemies. The Crystal Burst core deals 3 to the enemy
 it hits, and each shard deals 1 to a different enemy (shards pass through the one the core hit,
 so a Crystal Burst deals 3 to a single target). Status effects remain future work.
 
@@ -540,7 +547,7 @@ Instance variables:
 - List<Enemy> activeEnemies — enemies currently on the map.
 - List<Position> spawnLocations — possible enemy spawn locations.
 - int currentWave — current wave number.
-- boolean encounterStarted — whether the player has started the first wave.
+- boolean encounterStarted — whether the first wave has started (it is due as soon as the player enters the arena).
 
 Relevant methods:
 - isWaveComplete() — checks whether the current wave’s completion condition has been met.
@@ -602,7 +609,7 @@ The game opens on the main menu. Click **Play** (or press Space) to enter the ar
 Escape again) to carry on, or **Quit** to close the game.
 
 Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
-Your first move starts wave 1: three slimes appear near the edges and chase you, stopping
+Wave 1 starts as soon as you enter the arena: three slimes appear near the edges and chase you, stopping
 when they reach you. They find their way around walls and water, and around each other instead of stacking.
 Player-water collision is deferred, so the player can cross water.
 Press and drag the **left mouse button** inside the arena to draw. Release it to submit
@@ -640,6 +647,7 @@ and those chances grow every wave up to 50% and 40%, so the game keeps getting h
 wave is also 3% faster than the one before, up to 30% faster than wave 1 from wave 11 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
 beside your health bar.
+A mob that survives a spell flinches with a red flash, so you can see the hit landed.
 Press F3 to show or hide the mobs' hitboxes.
 
 ### Tests, coverage and style
@@ -742,6 +750,16 @@ validation still happens in the interactor, so a coincident aim shows the existi
 If E was held when focus was lost, release E once after returning to the game before pressing
 it again; focus return itself never casts. Existing queued legitimate requests remain queued.
 Movement keys and the F3 overlay binding are unchanged.
+
+### Architecture (Chain Lightning walls, Aayaan)
+
+Lightning cannot pass walls or water. `TileMap.isLineWalkable` (entity) walks every tile a
+straight line crosses and reports whether all of them are walkable; a line through a tile
+corner needs both tiles beside the corner open. `ChainLightningCastInteractor` asks its own
+`LineOfSightDataAccessInterface` whether the line from the player to the first target, and from
+each struck enemy to the next, is clear, skipping enemies it is not;
+`TerrainLineOfSightDataAccessObject` (data access) answers it from the arena's `TileMap`. Projectile spells are unchanged and still fly over walls.
+The chain is capped at 3 enemies (`Main.LIGHTNING_MAX_TARGETS`).
 
 ### Architecture (Load Map, Seran)
 
@@ -869,7 +887,7 @@ Runs every tick right after the player moves, as its own use case.
 
 - `entity`: `Enemy` (chases a target, stops at first contact, follows an obstacle's edge
   when the straight step is blocked, `moveToward` for stepping along a planned route, has health and an attack cooldown, is defeated at 0
-  health), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
+  health; it also counts ticks since it was last hurt), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
   few ticks while it cannot steer), `MovementSpace` (the interface `Enemy` asks "may I step here?"; the use case
   implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`),
   `Hitbox` (rectangle geometry: touching, overlapping and separation).
@@ -908,11 +926,12 @@ Runs every tick right after the player moves, as its own use case.
 - `data_access`: `InMemoryEnemyWaveDataAccessObject` holds the shared player and the wave, and
   checks walkability against the loaded `TileMap` (every tile under the area must be walkable).
 - `interface_adapter/enemy_wave`: `EnemyWaveController` (keys -> direction),
-  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`), `EnemyWaveViewModel`.
+  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`, with each mob's hurt
+  values), `EnemyWaveViewModel`.
 - `view`: `EnemyWaveLayer` (draws mobs by type ID, their arrows, health bars, the wave heading
   and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
-  outlines), `EnemySprite` (chooses idle, walk, attack or death frames, fits the art to the
-  hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
+  outlines), `EnemySprite` (chooses death, attack, hurt (a one-time, red-flashing flinch
+  after surviving a hit), walk or idle frames, fits the art to the hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
   flight), `HealEffectSprite` (plays the priest heal effect on the wizard for 0.6 s after a
   wave-clear heal, timed from the wave state's ticks since the heal), `SpriteSheet` (loads a
   classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).

@@ -151,4 +151,11 @@ class MixedWaveIntegrationTest {
         assertTrue(Main.ARCHER_RELEASE_TICKS < Main.ARCHER_SHOT_TICKS);
         assertEquals(3, sprites.size());
     }
+
+    @Test
+    void everyMobHasHurtAnimation() {
+        for (EnemySprite sprite : Main.createMobSprites().values()) {
+            assertTrue(sprite.getHurtAnimationTicks() > 0);
+        }
+    }
 }

@@ -144,7 +144,9 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 > `UpdateGameInteractor`. What changed from the proposal below:
 >
 > - **Waves, not one enemy.** A wave of 3 slimes appears on the player's *first movement*
->   (not at startup), near the left, right and top edges. Only one wave is active at a time;
+>   (not at startup), near the left, right and top edges. *(Changed 2026-12-03: the first wave
+>   now arrives on the arena's first update, without waiting for a movement, since waiting felt
+>   janky once the game had a menu.)* Only one wave is active at a time;
 >   the next wave starts once every enemy in the current one has been removed.
 > - **Removal seam for combat:** `EnemyWave.removeEnemy(enemy)`. Touching the player does not
 >   kill an enemy. (Since 2026-11-23, fireballs defeat enemies; see the update above.)

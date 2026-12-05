@@ -20,9 +20,10 @@ public class EnemyOutputData {
     private final String typeId;
     private final boolean attacking;
     private final int ticksIntoAttack;
+    private final Status status;
 
     /**
-     * Creates the enemy's output values.
+     * Creates the output values of an enemy that has never been hurt.
      *
      * @param left left edge, in pixels
      * @param top top edge, in pixels
@@ -42,6 +43,33 @@ public class EnemyOutputData {
                            boolean moving, boolean facingLeft, boolean defeated,
                            int ticksSinceDefeat, int health, int maxHealth, String typeId,
                            boolean attacking, int ticksIntoAttack) {
+        this(left, top, width, height, moving, facingLeft, defeated, ticksSinceDefeat, health,
+                maxHealth, typeId, attacking, ticksIntoAttack, Status.ordinary());
+    }
+
+    /**
+     * Creates the enemy's output values.
+     *
+     * @param left left edge, in pixels
+     * @param top top edge, in pixels
+     * @param width hitbox width, in pixels
+     * @param height hitbox height, in pixels
+     * @param moving whether the enemy moved this tick
+     * @param facingLeft whether the enemy's latest horizontal movement was to the left
+     * @param defeated whether the enemy has been defeated and is fading out
+     * @param ticksSinceDefeat ticks since the defeat, or 0 if not defeated
+     * @param health current health, between 0 and {@code maxHealth}
+     * @param maxHealth starting health, at least 1
+     * @param typeId which kind of mob it is, such as {@code "slime"}
+     * @param attacking whether it is in the middle of a timed attack
+     * @param ticksIntoAttack ticks since that attack started, or 0
+     * @param status when it was last hurt
+     */
+    public EnemyOutputData(double left, double top, double width, double height,
+                           boolean moving, boolean facingLeft, boolean defeated,
+                           int ticksSinceDefeat, int health, int maxHealth, String typeId,
+                           boolean attacking, int ticksIntoAttack, Status status) {
+        this.status = status;
         this.left = left;
         this.top = top;
         this.width = width;
@@ -172,5 +200,49 @@ public class EnemyOutputData {
      */
     public int getTicksIntoAttack() {
         return ticksIntoAttack;
+    }
+
+    /**
+     * Returns whether damage has ever hurt the enemy without defeating it.
+     *
+     * @return {@code true} once it has been hurt
+     */
+    public boolean hasBeenHurt() {
+        return status.hurt;
+    }
+
+    /**
+     * Returns how long ago the enemy was last hurt.
+     *
+     * @return ticks since that hurt; 0 if it has never been hurt
+     */
+    public int getTicksSinceHurt() {
+        return status.ticksSinceHurt;
+    }
+
+    /** The values that change how the enemy is drawn: when it was last hurt. */
+    public static final class Status {
+        private final boolean hurt;
+        private final int ticksSinceHurt;
+
+        /**
+         * Creates the status.
+         *
+         * @param hurt           whether damage has ever hurt it without defeating it
+         * @param ticksSinceHurt ticks since the latest such damage; 0 if never hurt
+         */
+        public Status(boolean hurt, int ticksSinceHurt) {
+            this.hurt = hurt;
+            this.ticksSinceHurt = ticksSinceHurt;
+        }
+
+        /**
+         * Returns the status of an enemy that has never been hurt.
+         *
+         * @return that status
+         */
+        public static Status ordinary() {
+            return new Status(false, 0);
+        }
     }
 }

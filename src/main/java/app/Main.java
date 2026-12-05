@@ -4,6 +4,7 @@ import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.TerrainLineOfSightDataAccessObject;
 import entity.ChainLightningSettings;
 import entity.ChainLightningSpell;
 import entity.CrystalBurstSpell;
@@ -119,7 +120,7 @@ public class Main {
     private static final int PLAYER_MAX_HEALTH = 10;
 
     // Provisional targeting defaults; damage starts at 1 for the combat teammate to tune.
-    private static final int LIGHTNING_MAX_TARGETS = 4;
+    private static final int LIGHTNING_MAX_TARGETS = 3;
     private static final double LIGHTNING_INITIAL_REACH = 320;
     private static final double LIGHTNING_AIM_TOLERANCE = 64;
     private static final double LIGHTNING_JUMP_RANGE = 192;
@@ -451,7 +452,9 @@ public class Main {
             handlers.put(id, projectileCaster);
         }
         ChainLightningSpell lightning = new ChainLightningSpell();
-        handlers.put(lightning.getId(), new ChainLightningCastInteractor(data, presenter, lightning,
+        // Lightning stops at walls and water, as mobs do.
+        handlers.put(lightning.getId(), new ChainLightningCastInteractor(data,
+                new TerrainLineOfSightDataAccessObject(terrain), presenter, lightning,
                 new ChainLightningSettings(LIGHTNING_MAX_TARGETS, LIGHTNING_INITIAL_REACH,
                         LIGHTNING_AIM_TOLERANCE, LIGHTNING_JUMP_RANGE, LIGHTNING_DAMAGE)));
         MeteorShowerSpell meteor = new MeteorShowerSpell();
@@ -511,7 +514,8 @@ public class Main {
     /**
      * Loads the artwork for each kind of mob, by type ID.
      *
-     * @return the sprites for the slime, the armored orc and the skeleton archer
+     * @return the sprites for the slime, the armored orc and the skeleton archer; every one
+     *     flinches with its hurt animation when hurt
      * @throws IllegalStateException if a sheet is missing or has an unexpected layout
      */
     static Map<String, EnemySprite> createMobSprites() {
@@ -520,9 +524,10 @@ public class Main {
         return Map.of(
                 SLIME, new SlimeSprite(),
                 ORC, new EnemySprite(orc + "idle.png", orc + "walk.png", orc + "attack.png",
-                        orc + "death.png", ORC_TICKS_PER_FRAME),
+                        orc + "hurt.png", orc + "death.png", ORC_TICKS_PER_FRAME),
                 ARCHER, new EnemySprite(archer + "idle.png", archer + "walk.png",
-                        archer + "attack.png", archer + "death.png", ARCHER_TICKS_PER_FRAME));
+                        archer + "attack.png", archer + "hurt.png", archer + "death.png",
+                        ARCHER_TICKS_PER_FRAME));
     }
 
     /**

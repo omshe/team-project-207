@@ -21,9 +21,11 @@ import java.util.Map;
  * <p>Otherwise, each tick it does these things, in order:
  * <ol>
  *   <li><b>Clear finished defeats.</b> Each defeated enemy counts one more tick; once it has
- *       been shown for the configured defeat duration, it is removed from the wave.</li>
- *   <li><b>Start a wave if one is due.</b> The first wave is due on the first tick where the
- *       player asks to move (a non-zero direction). After that, a new wave is due only once
+ *       been shown for the configured defeat duration, it is removed from the wave. Each living
+ *       enemy that has been hurt counts one more tick since its latest hurt, so the view can
+ *       show it flinch.</li>
+ *   <li><b>Start a wave if one is due.</b> The first wave is due from the run's first tick,
+ *       whether or not the player moves. After that, a new wave is due only once
  *       the current wave has been cleared. Each wave's size comes from
  *       {@link MobWaveSettings#getEnemiesInWave(int)}, so later waves can be bigger, and the
  *       {@link WaveRoster} decides what kind of mob each one is. A wave starts only if
@@ -182,7 +184,7 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     public void execute(GenerateMobWavesInputData inputData) {
         EnemyWave wave = dataAccess.getEnemyWave();
         Player player = dataAccess.getPlayer();
-        Hitbox playerHitbox = hitboxOf(player);
+        final Hitbox playerHitbox = hitboxOf(player);
 
         // A defeated player ends the game: freeze the wave and only show where it stands.
         if (!player.isAlive()) {
@@ -190,12 +192,14 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             return;
         }
 
-        // Step 1: remove defeated enemies that have finished fading out.
+        // Step 1: remove defeated enemies that have finished fading out, and count the time
+        // since each living enemy was last hurt.
         clearFinishedDefeats(wave);
+        advanceHurtTimers(wave);
 
         // Step 2: start a wave if one is due. Clearing a wave earns the player some health back.
         int healed = 0;
-        if (isWaveDue(wave, inputData)) {
+        if (isWaveDue(wave)) {
             boolean waveStarted = tryStartWave(wave, playerHitbox);
             if (waveStarted && wave.getWaveNumber() > 1) {
                 healed = player.heal(settings.getHealPerWave());
@@ -333,6 +337,13 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         }
     }
 
+    /** Counts one more tick since its latest hurt for every living enemy that has been hurt. */
+    private static void advanceHurtTimers(EnemyWave wave) {
+        for (Enemy enemy : wave.getActiveEnemies()) {
+            enemy.advanceHurtTimer();
+        }
+    }
+
     /**
      * Builds the movement rules for one enemy for this tick.
      *
@@ -381,24 +392,17 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     /**
      * Decides whether a wave should start this tick.
      *
-     * <p>Before the first wave, the trigger is the player's first movement request (use-case
-     * step 1; extension 1a covers no request). That trigger is remembered, so if the first wave
-     * cannot be placed, it stays due and is retried on every later tick, even while the player
-     * stands still (extension 2a). After the first wave, a new wave is due only when the current
-     * one is cleared (step 8; extension 8a covers enemies remaining, alive or dying).
+     * <p>The first wave is due from the run's first update, as soon as the player is in the
+     * arena (use-case step 1), whether or not they move. If it cannot be placed, it stays due and
+     * is retried on every later tick (extension 2a). After the first wave, a new wave is due only
+     * when the current one is cleared (step 8; extension 8a covers enemies remaining, alive or
+     * dying).
      */
-    private boolean isWaveDue(EnemyWave wave, GenerateMobWavesInputData inputData) {
+    private boolean isWaveDue(EnemyWave wave) {
         if (!wave.hasStarted()) {
-            if (isMovementRequested(inputData)) {
-                wave.triggerEncounter();
-            }
-            return wave.isEncounterTriggered();
+            return true;
         }
         return wave.isCleared();
-    }
-
-    private boolean isMovementRequested(GenerateMobWavesInputData inputData) {
-        return inputData.getMoveX() != 0 || inputData.getMoveY() != 0;
     }
 
     /**
@@ -504,11 +508,13 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
     private static GenerateMobWavesOutputData buildOutputData(EnemyWave wave, int healed) {
         List<EnemyOutputData> enemyData = new ArrayList<>();
         for (Enemy enemy : wave.getRemainingEnemies()) {
+            EnemyOutputData.Status status = new EnemyOutputData.Status(enemy.hasBeenHurt(),
+                    enemy.getTicksSinceHurt());
             enemyData.add(new EnemyOutputData(enemy.getX(), enemy.getY(), enemy.getWidth(),
                     enemy.getHeight(), enemy.isMoving(), enemy.isFacingLeft(),
                     enemy.isDefeated(), enemy.getTicksSinceDefeat(), enemy.getHealth(),
                     enemy.getMaxHealth(), enemy.getTypeId(), enemy.isAttacking(),
-                    enemy.getTicksIntoAttack()));
+                    enemy.getTicksIntoAttack(), status));
         }
         List<EnemyProjectileOutputData> missiles = new ArrayList<>();
         for (EnemyProjectile missile : wave.getEnemyProjectiles()) {

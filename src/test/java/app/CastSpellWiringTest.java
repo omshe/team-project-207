@@ -139,6 +139,8 @@ class CastSpellWiringTest {
     /** Flight passes its original aim point and eventually exits without an impact. */
     @Test
     void flightContinuesPastAimUntilWorldExit() throws Exception {
+        // Waves now start on the first tick; keep the only mob in a corner, out of the shot.
+        wave.startNextWave(List.of(new Enemy("slime", 16, 16, 56, 34, 0, 1)));
         press(500, 320);
 
         for (int i = 0; i < 5; i++) {

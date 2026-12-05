@@ -59,6 +59,9 @@ package entity;
  * the use case can decide then whether the strike lands. While the swing lasts the enemy is
  * {@linkplain #isAttacking() attacking}; defeat cancels it.
  *
+ * <p><b>Hurt.</b> Damage that leaves the enemy alive marks it as hurt and restarts a hurt
+ * timer, counted by {@link #advanceHurtTimer()}, so outer layers can show it flinch.
+ *
  * <p><b>Type.</b> Each enemy carries a type ID (for example {@code "slime"}) naming which kind
  * of mob it is, so the use case can look up its behaviour and the view its artwork.
  */
@@ -101,6 +104,8 @@ public class Enemy {
     private int attackTick;
     private int attackStrikeTick;
     private int attackDurationTicks;
+    private boolean hurt;
+    private int ticksSinceHurt;
 
     /**
      * Creates an enemy with 1 health that starts still and facing right.
@@ -480,6 +485,37 @@ public class Enemy {
         health = Math.max(0, health - amount);
         if (health == 0) {
             defeat();
+            return;
+        }
+        if (amount > 0) {
+            hurt = true;
+            ticksSinceHurt = 0;
+        }
+    }
+
+    /**
+     * Returns whether damage has ever hurt this enemy without defeating it.
+     *
+     * @return {@code true} once a {@link #takeDamage(int)} call of more than 0 left it alive
+     */
+    public boolean hasBeenHurt() {
+        return hurt;
+    }
+
+    /**
+     * Returns how many ticks have been counted since the latest damage that left it alive.
+     *
+     * @return 0 right after that damage (or if it has never been hurt), then 1, 2, ... per
+     *     {@link #advanceHurtTimer()} call
+     */
+    public int getTicksSinceHurt() {
+        return ticksSinceHurt;
+    }
+
+    /** Counts one more tick since the latest hurt. Does nothing if it has never been hurt. */
+    public void advanceHurtTimer() {
+        if (hurt) {
+            ticksSinceHurt = ticksSinceHurt + 1;
         }
     }
 
