@@ -273,7 +273,7 @@ Main success scenario:
    - Crystal Burst removes 3 health from the first enemy hit and releases three shards in
      a forward fan. Each shard flies straight, passes through the enemy hit by the crystal,
      and removes 1 health from the next living enemy it reaches. Shards do not split again.
-   - Each enemy struck by Chain Lightning immediately loses 1 health, once per cast.
+   - Each enemy struck by Chain Lightning immediately loses 2 health, once per cast.
    - Each meteor landing removes 1 health from living enemies overlapping both its small
      3 × 3 tile area and the shower's circle. Later landings can hit a surviving enemy again.
 4. An enemy whose health reaches 0 is defeated (Use Case 2, step 7). The spell's flight,
@@ -691,7 +691,7 @@ pressing again. Pointer aim is converted through the displayed camera once befor
 Fireball and Crystal Burst fly across terrain in straight lines. Fireball deals 1 damage
 to its direct target and other living enemies overlapping its 96 × 96 impact square.
 Crystal's core deals 3, then splits into three 1-damage shards that pass through the core's
-target. Chain Lightning instantly hits up to three distinct living enemies for 1 each and
+target. Chain Lightning instantly hits up to three distinct living enemies for 2 each and
 shows angular gold-white bolts with an amber glow (Gold Snap). Every lightning segment
 needs a straight line clear of walls and water; blocked enemies are skipped for visible
 ones. Fireball, Crystal Burst and Meteor Shower pass over terrain. Meteor fixes a circle
@@ -873,7 +873,7 @@ them. Playback uses eight poses at two projectile-animation ticks per pose under
 painting; slow paints can extend the fade without changing damage.
 
 Current configurable defaults are **three targets**, 320-world-pixel initial reach,
-64-pixel aim tolerance, 192-pixel jump range and 1 damage per target. With 32-pixel tiles,
+64-pixel aim tolerance, 192-pixel jump range and 2 damage per target. With 32-pixel tiles,
 these are 10 tiles of initial reach, 2 tiles around the aim and 6 tiles per jump.
 
 ### Architecture (Meteor Shower, Omer)

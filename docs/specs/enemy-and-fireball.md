@@ -339,7 +339,7 @@ open. Thus walls and water can block the first strike or any later jump. Firebal
 Crystal Burst and Meteor Shower still pass over terrain.
 
 Current defaults in `Main` are up to **three distinct enemies**, 320-world-pixel initial
-reach, 64-pixel aim tolerance, 192-pixel jump range and 1 damage each (10, 2 and 6 tiles
+reach, 64-pixel aim tolerance, 192-pixel jump range and 2 damage each (10, 2 and 6 tiles
 respectively on the 32-pixel map). These are configurable combat values. No candidate in
 range reports the existing no-enemy-near-aim failure. If every nearby candidate is hidden,
 feedback says "Walls or water block the lightning." Both failures produce no damage/path.

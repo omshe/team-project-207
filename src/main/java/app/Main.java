@@ -119,12 +119,13 @@ public class Main {
     // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
 
-    // Provisional targeting defaults; damage starts at 1 for the combat teammate to tune.
+    // Targeting defaults. Each enemy in the chain loses 2 health, so lightning can finish an
+    // archer that one Fireball blast has already hurt.
     private static final int LIGHTNING_MAX_TARGETS = 3;
     private static final double LIGHTNING_INITIAL_REACH = 320;
     private static final double LIGHTNING_AIM_TOLERANCE = 64;
     private static final double LIGHTNING_JUMP_RANGE = 192;
-    private static final int LIGHTNING_DAMAGE = 1;
+    private static final int LIGHTNING_DAMAGE = 2;
 
     // Mob waves (tunable MVP defaults).
     private static final int ENEMIES_PER_WAVE = 3;

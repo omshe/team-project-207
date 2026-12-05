@@ -78,12 +78,12 @@ class RecognizedChainLightningIntegrationTest {
             assertTrue(enqueued.await(5, TimeUnit.SECONDS));
             assertEquals(10, target.getHealth());
             casting.getController().tick();
-            assertEquals(9, target.getHealth());
+            assertEquals(8, target.getHealth());
             assertEquals(1, model.drainPaths().size());
             assertTrue(model.getState().getProjectiles().isEmpty());
             assertEquals("Cast Chain Lightning.", model.getState().getStatusMessage());
             casting.getController().tick();
-            assertEquals(9, target.getHealth());
+            assertEquals(8, target.getHealth());
             assertTrue(model.drainPaths().isEmpty());
         } finally {
             SwingUtilities.invokeAndWait(() -> {

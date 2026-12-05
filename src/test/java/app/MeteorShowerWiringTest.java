@@ -64,7 +64,8 @@ class MeteorShowerWiringTest {
         controller.queueCast("crystal_burst", 25, 1900);
         controller.queueCast("starburst", 1000, 1000);
         controller.tick();
-        assertEquals(19, enemies.get(0).getHealth());
+        // The lightning chain's first target loses lightning's 2 damage straight away.
+        assertEquals(18, enemies.get(0).getHealth());
         assertEquals(20, meteorTarget.getHealth());
         assertEquals(2, model.getState().getProjectiles().size());
         assertEquals(1, model.getState().getMeteorShowers().size());

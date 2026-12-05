@@ -53,7 +53,7 @@ class ChainLightningWiringTest {
     }
 
     @Test
-    void queuedChainDealsOneDamageAndCoexistsWithBothProjectileSpells() {
+    void queuedChainDealsItsDamageAndCoexistsWithBothProjectileSpells() {
         final Player player = new Player(20, 20, 10, 4);
         EnemyWave wave = new EnemyWave();
         List<Enemy> enemies = new ArrayList<>();
@@ -76,11 +76,11 @@ class ChainLightningWiringTest {
         assertEquals("Cast Crystal Burst.", model.getState().getStatusMessage());
         // The game's chain stops after three mobs.
         for (int i = 0; i < 5; i++) {
-            assertEquals(i < 3 ? 9 : 10, enemies.get(i).getHealth());
+            assertEquals(i < 3 ? 8 : 10, enemies.get(i).getHealth());
         }
         controller.tick();
         assertTrue(model.drainPaths().isEmpty());
-        assertEquals(9, enemies.get(0).getHealth());
+        assertEquals(8, enemies.get(0).getHealth());
         assertEquals(10, enemies.get(4).getHealth());
     }
 
@@ -102,7 +102,7 @@ class ChainLightningWiringTest {
 
         controller.queueCast("chain_lightning", 65, 15);
         controller.tick();
-        assertEquals(9, near.getHealth());
+        assertEquals(8, near.getHealth());
         assertEquals(10, pastWall.getHealth());
 
         controller.queueCast("chain_lightning", 145, 15);
