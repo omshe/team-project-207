@@ -80,6 +80,12 @@ As a player, I want to pause in the middle of a run, so that I can step away wit
 ### User Story 10
 As a player, I want to resume a paused run exactly where I left it, so that pausing never costs me progress.
 
+### User Story 12
+As a player, I want music that fits where I am (the title screen, the fight, and my wizard's death), so that each part of the game has its own mood.
+
+### User Story 13
+As a player, I want each spell, mob attack, hit and defeat to make its own sound, so that I can tell what happened in a fight without watching every corner of the screen.
+
 ---
 
 ## Use Cases
@@ -950,6 +956,45 @@ health, 1 damage per slime hit at most every 60 ticks, a 32 px knockback over 12
 Fireball 1 damage in a 96 px blast, Crystal Burst core 3 and shards 1. The enemies use the same
 loaded `TileMap` that is drawn: `Main` reads the starting map once through a
 `CachingMapDataAccessObject`, and `MapBuilder` and the enemy terrain checks share it.
+
+### Architecture (Music and sound effects, Jordan)
+
+User Stories 12 and 13. Sound presents the results of existing use cases (Start a Run, Cast a
+Spell, Generate Mob Waves, the player's tick), the way sprites do, so it adds no use case,
+interactor or game rule. Each sound presenter wraps the presenter that draws a result: it passes
+every result on unchanged, then announces the moments worth hearing on a `SoundViewModel`, and
+two view classes play them.
+
+- `interface_adapter/sound`: `SoundEvent` (spell cast or refused, projectile impact, mob hurt,
+  defeated or attacking, wave started, player healed, hurt or defeated) and `SoundCue` (an event
+  plus the spell, projectile type or mob type it is about); `SoundViewModel` (announces each cue
+  to its listeners); `CastSoundPresenter`, `ImpactSoundPresenter`, `WaveSoundPresenter` and
+  `PlayerSoundPresenter` (wrap the cast, projectile, mob-wave and player presenters). The wave
+  presenter sounds a mob's hurt or defeat on the one tick its timer is first presented (1), an
+  attack on the tick the orc's axe lands or the archer's arrow flies, at most once per kind of
+  mob per tick, and nothing while the wave stands frozen after the player's defeat. The player
+  presenter sounds a hurt when health drops, or the defeat when it reaches 0.
+- `view`: `SoundEffect` and `MusicTrack` (what each player needs from a sound), `AudioClip` (a
+  classpath WAV in a Java Sound `Clip`; loading it returns empty when the computer has no audio
+  output, so the game runs silently, and fails at startup if the file is missing),
+  `SoundEffectPlayer` (cue -> sound, falling back to the event's general sound, plus a sound
+  when the arena or the pause menu appears) and `MusicPlayer` (the menu theme on the main menu,
+  the arena theme in the arena and quieter behind the pause menu, and the death theme on every
+  screen once the player falls; returning to the playing track only changes its volume, so
+  pausing keeps the music's place).
+- `app`: `AudioFeature` is the sound sheet (which file plays for each cue and screen, and the
+  orc's strike and archer's release ticks from `Main`); `install` loads the clips and starts the
+  players. `Main` wraps the presenters, calls `AudioFeature.install` before the window opens (a
+  missing sound file is reported like any other startup error), and starts the music once the
+  window shows.
+- Files: `src/main/resources/audio/music` and `audio/sfx`, CC0 chiptunes and 8-bit effects by
+  Juhani Junkala (sources and processing in `audio/CREDITS.md`). They are WAV because Java Sound
+  plays PCM WAV without extra libraries; MP3 or OGG would need a decoder dependency, and MP3
+  pads its start and end with silence, which breaks seamless loops. The music is stored as
+  22.05 kHz mono, 5.5 MB for all three tracks.
+- To change a sound, replace its file in `audio/sfx` (same name) or point its cue at another
+  file in `AudioFeature.soundEffectFiles()`. A new spell, projectile or mob uses its event's
+  general sound until it gets its own; `AudioFeatureTest` fails if a current one has none.
 
 ---
 
