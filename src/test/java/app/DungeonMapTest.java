@@ -15,6 +15,8 @@ import entity.TileMap;
 import entity.TileType;
 import entity.TileTypeRegistry;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.Arrays;
@@ -32,14 +34,75 @@ class DungeonMapTest {
     @Test
     void registersBothWalkingRulesAndRejectsUnusedIds() {
         TileTypeRegistry types = MapBuilder.standardTileTypes();
-        for (int id = 100; id <= 233; id++) {
+        for (int id = 100; id <= 244; id++) {
             assertTrue(types.fromId(id).isWalkable(), "Expected walkable tile " + id);
         }
-        for (int id = 500; id <= 756; id++) {
+        for (int id = 500; id <= 832; id++) {
             assertFalse(types.fromId(id).isWalkable(), "Expected blocked tile " + id);
         }
-        for (int id : List.of(99, 234, 499, 757)) {
+        for (int id : List.of(99, 245, 499, 833)) {
             assertThrows(IllegalArgumentException.class, () -> types.fromId(id));
+        }
+    }
+
+    @Test
+    void blocksBothTilesAcrossEachFormerGate() throws Exception {
+        TileMap map = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load(DUNGEON);
+        List<Point> gateFeet = List.of(new Point(15, 3), new Point(9, 6), new Point(78, 6),
+                new Point(35, 25), new Point(75, 25), new Point(7, 46));
+        for (Point left : gateFeet) {
+            assertFalse(map.getTile(left.x, left.y).isWalkable(), "Left side at " + left);
+            assertFalse(map.getTile(left.x + 1, left.y).isWalkable(), "Right side at " + left);
+        }
+    }
+
+    @Test
+    void partitionsBlockTwoColumnsWithWalkableGroundOnEachSide() throws Exception {
+        TileMap map = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load(DUNGEON);
+        List<Point> leftEdges = List.of(new Point(24, 12), new Point(67, 15), new Point(68, 33),
+                new Point(74, 33), new Point(85, 33), new Point(16, 48), new Point(14, 52),
+                new Point(47, 53), new Point(34, 55), new Point(86, 55), new Point(20, 58));
+        for (Point left : leftEdges) {
+            assertTrue(map.getTile(left.x - 1, left.y).isWalkable(), "West approach at " + left);
+            assertFalse(map.getTile(left.x, left.y).isWalkable(), "West wall tile at " + left);
+            assertFalse(map.getTile(left.x + 1, left.y).isWalkable(), "East wall tile at " + left);
+            assertTrue(map.getTile(left.x + 2, left.y).isWalkable(), "East approach at " + left);
+        }
+    }
+
+    @Test
+    void keepsPassageCornersOpenBesideTheSteppedWalls() throws Exception {
+        TileMap map = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load(DUNGEON);
+        for (Point corner : List.of(new Point(24, 27), new Point(64, 50), new Point(62, 51))) {
+            assertTrue(map.getTile(corner.x, corner.y).isWalkable(), "Passage corner " + corner);
+        }
+    }
+
+    @Test
+    void keepsWaterBlockedAndEveryAdjacentBankTileWalkable() throws Exception {
+        TileMap map = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
+                .load(DUNGEON);
+        assertPoolAndBank(map, new Rectangle(45, 8, 6, 2), new Rectangle(41, 10, 14, 4),
+                new Rectangle(45, 14, 6, 3));
+        assertPoolAndBank(map, new Rectangle(6, 33, 7, 5));
+        assertPoolAndBank(map, new Rectangle(66, 52, 5, 1), new Rectangle(64, 53, 9, 5),
+                new Rectangle(66, 58, 5, 1));
+    }
+
+    private void assertPoolAndBank(TileMap map, Rectangle... waterSections) {
+        for (Rectangle section : waterSections) {
+            for (int row = section.y - 1; row <= section.y + section.height; row++) {
+                for (int col = section.x - 1; col <= section.x + section.width; col++) {
+                    Point tile = new Point(col, row);
+                    boolean onBank = Arrays.stream(waterSections)
+                            .noneMatch(water -> water.contains(tile));
+                    assertEquals(onBank, map.getTile(col, row).isWalkable(),
+                            "Unexpected pool collision at (" + col + ", " + row + ")");
+                }
+            }
         }
     }
 

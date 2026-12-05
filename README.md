@@ -308,7 +308,7 @@ Enemy spawning, player collision and camera behaviour are outside this map MVP.
 
 #### Dungeon arena variant
 
-The player starts on walkable floor beside the central brazier. The wizard is centred in
+The player starts on walkable floor near the centre of the dungeon. The wizard is centred in
 a 960 × 640 window, with the surrounding dungeon visible at its original tile size.
 
 Main success scenario:
@@ -799,7 +799,7 @@ depend on the current working directory. Bundled maps live in `src/main/resource
 and small test maps live in `src/test/resources/maps/`.
 
 Each non-comment line is one row of integer tile IDs, separated by whitespace. ID `0` is water
-and `1` is dirt. Dungeon IDs 100–233 permit walking and IDs 500–756 block it.
+and `1` is dirt. Dungeon IDs 100–244 permit walking and IDs 500–832 block it.
 Blank lines and lines whose first non-whitespace
 character is `#` are skipped. Every tile row must have the same number of columns. The tile size
 is supplied when constructing the reader; the production arena uses 32-pixel tiles.
@@ -817,7 +817,7 @@ after startup, the panel displays the error above the previously rendered map.
 The centre and outer edges are dirt, with two water areas elsewhere. The placeholder sprites
 are `src/main/resources/tiles/dirt.png` (solid green, `#00FF00`) and
 `src/main/resources/tiles/water.png` (solid blue, `#0000FF`), both opaque 32 × 32 PNGs.
-`dungeon1.txt` uses 391 tile images at `/tiles/dungeon/<ID>.png`. Both maps load through the
+`dungeon1.txt` uses the tile images at `/tiles/dungeon/<ID>.png`. Both maps load through the
 same builder. `Main.STARTING_MAP` selects the map at startup.
 
 The renderer reads the IDs supplied by the map view model and places each image in its tile
@@ -849,7 +849,7 @@ it back. The original 960 × 640 arena uses a fixed view. When the selected map 
 than the window, the panel follows the wizard in both directions.
 
 `maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
-960 × 640 window. IDs 100–233 are walkable and 500–756 are blocked, with images at
+960 × 640 window. IDs 100–244 are walkable and 500–832 are blocked, with images at
 `tiles/dungeon/<ID>.png`. The wizard's top-left corner starts at tile (44, 36), world pixel
 (1408, 1152). Movement, knockback, wave spawning and projectile travel use the loaded map's
 pixel dimensions. The original arena uses its centred spawn when selected.
