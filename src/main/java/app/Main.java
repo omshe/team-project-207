@@ -152,9 +152,9 @@ public class Main {
     private static final int MAX_ENEMIES_PER_WAVE = 10;
     // Starting each new wave heals the player 1, never above max health.
     private static final int HEAL_PER_WAVE = 1;
-    // Every wave after the first makes all mobs 3% faster than their base speed, up to 30% faster
-    // from wave 11, so kiting them in circles gets harder as the run goes on.
-    private static final double SPEED_GAIN_PER_WAVE = 0.03;
+    // Every wave after the first makes all mobs 3.75% faster than their base speed, up to 30%
+    // faster from wave 9, so kiting them in circles gets harder as the run goes on.
+    private static final double SPEED_GAIN_PER_WAVE = 0.0375;
     private static final double MAX_SPEED_GAIN = 0.30;
     // Every hitbox matches its art at exactly 2x scale, which keeps the pixel art crisp.
     // Slime: speed 1.8 px per tick (10% under half the player's 4), 1 health, and a touch deals
@@ -269,13 +269,13 @@ public class Main {
     private static final double ENRAGED_SPEED_MULTIPLIER = 1.3;
     static final int ROAR_TICKS = 24;
     // From wave 4 on, each mob is an archer 35% of the time, an orc 25%, and otherwise a slime.
-    // Both chances then grow 2 points every wave until archers reach 50% and orcs 40% (from
-    // wave 12), so the game keeps getting harder while at least 10% of mobs stay slimes.
+    // Both chances then grow 2.5 points every wave until archers reach 50% and orcs 40% (from
+    // wave 10), so the game keeps getting harder while at least 10% of mobs stay slimes.
     private static final double ARCHER_START_CHANCE = 0.35;
     private static final double ARCHER_CAP_CHANCE = 0.50;
     private static final double ORC_START_CHANCE = 0.25;
     private static final double ORC_CAP_CHANCE = 0.40;
-    private static final double CHANCE_GROWTH_PER_WAVE = 0.02;
+    private static final double CHANCE_GROWTH_PER_WAVE = 0.025;
     // Waves spawn just off-screen: 1 to 5 tiles past the edge of the view centred on the player,
     // so they arrive quickly wherever the player is in the dungeon.
     private static final double SPAWN_OFFSCREEN_MARGIN = TILE_SIZE;

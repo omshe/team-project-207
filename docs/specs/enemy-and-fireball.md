@@ -148,8 +148,9 @@ earlier proposals; current spell targeting/damage is specified in Omer's section
 
 > **Update (2026-12-02, Aayaan): later waves are faster.** Playtesting showed the player
 > (4 px per tick, at least 2.2x any mob) could kite whole waves in circles. Every wave after the
-> first now multiplies each kind's base speed by `1 + min((n - 1) * 0.03, 0.30)`: +3% per wave,
-> capped at +30% from wave 11 (slime 2.34, archer 1.95, orc 1.56). `MobWaveSettings` holds the
+> first now multiplies each kind's base speed by `1 + min((n - 1) * 0.0375, 0.30)`: +3.75% per
+> wave, capped at +30% from wave 9 (slime 2.34, archer 1.95, orc 1.56; tuned 2026-12-05 from
+> +3% and wave 11). `MobWaveSettings` holds the
 > gain and cap and the interactor applies them when it builds a wave. Ramping speed was chosen
 > over a flat speed change (5-10% barely closes a 2.2x gap and makes wave 1 harsher) and over
 > slowing the player (feels sluggish, and the player is another teammate's code).
@@ -170,8 +171,9 @@ earlier proposals; current spell targeting/damage is specified in Omer's section
 >   wave; they hit the player (with knockback) or vanish at the world's edge.
 > - **Waves:** `ScriptedWaveRoster` makes wave 1 all slimes, wave 2 slimes plus one archer,
 >   wave 3 one orc, one archer and slimes, and from wave 4 on rolls each mob: archer 35%, orc
->   25%, slime otherwise. Both chances grow 2 points per wave (`MobOdds`) up to 50% and 40%,
->   reached from wave 12, so difficulty keeps rising while at least 10% of mobs stay slimes.
+>   25%, slime otherwise. Both chances grow 2.5 points per wave (`MobOdds`) up to 50% and 40%,
+>   reached from wave 10 (tuned 2026-12-05 from 2 points and wave 12), so difficulty keeps
+>   rising while at least 10% of mobs stay slimes.
 >   Wave sizes still grow 3, 4, 5, ... up to 10.
 > - **Wave-clear healing:** each wave after the first starts by healing the player 1
 >   (`MobWaveSettings.getHealPerWave`, capped at max health by `Player.heal`). The amount

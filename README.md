@@ -167,14 +167,14 @@ Success outcome: A wave of mobs appears inside the world, away from the player, 
 
 Main Success Scenario:
 1. The player enters the arena. The first wave is due straight away, whether or not the player moves.
-2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime. Every fifth wave (5, 10, 15, ...) is a boss wave: it is made exactly like any other wave, except that one of its slimes is replaced by a werebear boss (if the wave rolled no slimes, one other mob is replaced instead). The boss has 20 health in wave 5 and 5 more in each later boss wave.
+2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2.5 percentage points every wave until archers reach 50% and orcs 40% (from wave 10), so later waves keep getting harder while at least 1 in 10 mobs stays a slime. Every fifth wave (5, 10, 15, ...) is a boss wave: it is made exactly like any other wave, except that one of its slimes is replaced by a werebear boss (if the wave rolled no slimes, one other mob is replaced instead). The boss has 20 health in wave 5 and 5 more in each later boss wave.
 3. The game shows the current wave number. During a boss wave, the boss's health also appears in the top-right corner until the boss is defeated: a mirror image of the player's health panel, with the boss's portrait, its health on the bar and its name underneath. The bar is marked in quarters, and each hit's lost health shows pale for a moment before it drains away. The boss gets no small health bar over its head.
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
 7. When a spell hurts a mob without defeating it, the mob flinches: it plays its short hurt animation, which flashes red, while it carries on moving (a mob in the middle of an attack keeps showing that attack instead). Its health bar appears above it.
    When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
-8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 11), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health (3 after a boss wave), never above their maximum, a green "+1 HP" (or "+3 HP") briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
+8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3.75% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 9), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health (3 after a boss wave), never above their maximum, a green "+1 HP" (or "+3 HP") briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
    - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
@@ -222,7 +222,7 @@ Extensions:
   2. A temporary "You died" screen covers the game. (The real death screen, with a restart, is planned.)
 
 Current numbers: the player starts with 10 health and moves 4 px per tick. The speeds below are
-for wave 1; each later wave adds 3% of them, up to +30% from wave 11 (a slime then moves 2.34).
+for wave 1; each later wave adds 3.75% of them, up to +30% from wave 9 (a slime then moves 2.34).
 
 | Mob | Health | Speed (px per tick) | Attack |
 | --- | --- | --- | --- |
@@ -753,7 +753,7 @@ distance and shoots dodgeable arrows (2 damage); wave 3 adds an armored orc, a s
 brute whose telegraphed axe swing hits for 3 from one tile away (step back during the wind-up to
 dodge it). From wave 4 on, each mob is an archer 35% of the time and an orc 25% of the time,
 and those chances grow every wave up to 50% and 40%, so the game keeps getting harder. Every
-wave is also 3% faster than the one before, up to 30% faster than wave 1 from wave 11 on.
+wave is also 3.75% faster than the one before, up to 30% faster than wave 1 from wave 9 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
 beside your health bar.
 Every fifth wave, one slime is replaced by a werebear boss (63 x 57, 20 health, 5 more each
@@ -1122,7 +1122,7 @@ Runs every tick right after the player moves, as its own use case.
   the other mobs), chase, hit, shove, fire a missile, and whether a straight path along the
   ground is clear), the
   `WaveRoster` interface (Strategy) with `ScriptedWaveRoster` (the wave 1-3 script, then random
-  rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2 points per wave up
+  rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2.5 points per wave up
   to 50% and 40%, with an injected `Random`), `BossWaveRoster` (Decorator: every fifth wave of
   another roster, one slime, or the last mob if there are none, becomes the boss, with 5 more
   health each time it returns) and `SingleKindRoster`, `Knockback`, and
