@@ -123,7 +123,7 @@ public class Main {
     // archer that one Fireball blast has already hurt.
     private static final int LIGHTNING_MAX_TARGETS = 3;
     private static final double LIGHTNING_INITIAL_REACH = 320;
-    private static final double LIGHTNING_AIM_TOLERANCE = 64;
+    private static final double LIGHTNING_AIM_TOLERANCE = 128;
     private static final double LIGHTNING_JUMP_RANGE = 192;
     private static final int LIGHTNING_DAMAGE = 2;
 
