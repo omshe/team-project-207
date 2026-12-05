@@ -27,6 +27,7 @@ public class GamePanel extends JPanel {
     private final HealEffectSprite healEffect;
     private DrawingLayer drawingLayer;
     private SpellPathLayer spellPathLayer;
+    private MeteorShowerLayer meteorShowerLayer;
     private boolean followPlayer;
     private CameraViewport displayedViewport;
     private final PropertyChangeListener mapListener = event -> repaint();
@@ -81,6 +82,16 @@ public class GamePanel extends JPanel {
      */
     public void setSpellPathLayer(SpellPathLayer layer) {
         spellPathLayer = layer;
+        repaint();
+    }
+
+    /**
+     * Installs meteor-only playback alongside the existing projectile and path renderers.
+     *
+     * @param layer meteor renderer, or null to remove it
+     */
+    public void setMeteorShowerLayer(MeteorShowerLayer layer) {
+        meteorShowerLayer = layer;
         repaint();
     }
 
@@ -145,6 +156,9 @@ public class GamePanel extends JPanel {
             spells = projectileLayer.paintWorld(world);
             if (spellPathLayer != null) {
                 spellPathLayer.paintWorld(world);
+            }
+            if (meteorShowerLayer != null) {
+                meteorShowerLayer.paintWorld(world);
             }
         } finally {
             world.dispose();

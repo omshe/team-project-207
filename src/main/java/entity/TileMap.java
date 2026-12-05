@@ -2,6 +2,12 @@ package entity;
 
 /** An immutable rectangular grid of TileType implementations with tile and pixel lookups. */
 public final class TileMap {
+    /**
+     * How close, as a fraction of a line's length, two boundary crossings must be to count as
+     * the same point: a tile corner. Rounding can separate crossings that are really equal.
+     */
+    private static final double CORNER_TOLERANCE = 1e-9;
+
     private final TileType[][] tiles;
     private final int tileSize;
 
@@ -116,6 +122,109 @@ public final class TileMap {
      */
     public boolean isWalkable(double x, double y) {
         return containsPixel(x, y) && tileAtPixel(x, y).isWalkable();
+    }
+
+    /**
+     * Checks whether a straight line between two pixel positions crosses only walkable tiles,
+     * the terrain mobs and the player can stand on. Walls and water block the line; the
+     * positions themselves are checked too.
+     *
+     * <p>Every tile the line passes through is checked, tile by tile from the start. Where the
+     * line passes exactly through a tile corner, both tiles beside that corner must be
+     * walkable, so a line never slips diagonally between two touching walls. This is a query
+     * only; it does not move any entity.
+     *
+     * @param fromX horizontal start position in pixels
+     * @param fromY vertical start position in pixels
+     * @param toX   horizontal end position in pixels
+     * @param toY   vertical end position in pixels
+     * @return true if every tile on the line is walkable; false if any is not, or if either
+     *         position is outside the map or not finite
+     */
+    public boolean isLineWalkable(double fromX, double fromY, double toX, double toY) {
+        if (!isWalkable(fromX, fromY) || !isWalkable(toX, toY)) {
+            return false;
+        }
+        int column = (int) (fromX / tileSize);
+        int row = (int) (fromY / tileSize);
+        final int endColumn = (int) (toX / tileSize);
+        final int endRow = (int) (toY / tileSize);
+        final int columnStep = stepToward(column, endColumn);
+        final int rowStep = stepToward(row, endRow);
+
+        // How far along the line (0 at the start, 1 at the end) the next column and row
+        // boundaries are crossed, and how much further each later boundary is.
+        double nextColumnCrossing = firstCrossing(fromX, toX, column, columnStep);
+        double nextRowCrossing = firstCrossing(fromY, toY, row, rowStep);
+        final double columnGap = crossingGap(fromX, toX);
+        final double rowGap = crossingGap(fromY, toY);
+
+        while (column != endColumn || row != endRow) {
+            // Once one axis has reached its end tile, only the other one may still change.
+            boolean crossesColumn;
+            boolean crossesRow;
+            if (column == endColumn) {
+                crossesColumn = false;
+                crossesRow = true;
+            } else if (row == endRow) {
+                crossesColumn = true;
+                crossesRow = false;
+            } else if (Math.abs(nextColumnCrossing - nextRowCrossing) <= CORNER_TOLERANCE) {
+                // Both boundaries are crossed at once: the line passes through a corner.
+                crossesColumn = true;
+                crossesRow = true;
+            } else {
+                crossesColumn = nextColumnCrossing < nextRowCrossing;
+                crossesRow = !crossesColumn;
+            }
+
+            if (crossesColumn && crossesRow
+                    && (!getTile(column + columnStep, row).isWalkable()
+                    || !getTile(column, row + rowStep).isWalkable())) {
+                return false;
+            }
+            if (crossesColumn) {
+                column += columnStep;
+                nextColumnCrossing += columnGap;
+            }
+            if (crossesRow) {
+                row += rowStep;
+                nextRowCrossing += rowGap;
+            }
+            if (!getTile(column, row).isWalkable()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int stepToward(int index, int endIndex) {
+        if (endIndex > index) {
+            return 1;
+        }
+        if (endIndex < index) {
+            return -1;
+        }
+        return 0;
+    }
+
+    /** Returns the line fraction at which it first leaves its starting tile along one axis. */
+    private double firstCrossing(double from, double to, int index, int step) {
+        if (step > 0) {
+            return ((index + 1.0) * tileSize - from) / (to - from);
+        }
+        if (step < 0) {
+            return (index * (double) tileSize - from) / (to - from);
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /** Returns the line fraction between two tile boundaries along one axis. */
+    private double crossingGap(double from, double to) {
+        if (from == to) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return tileSize / Math.abs(to - from);
     }
 
     private boolean containsPixel(double x, double y) {

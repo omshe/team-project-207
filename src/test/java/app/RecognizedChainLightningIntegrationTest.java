@@ -58,7 +58,6 @@ class RecognizedChainLightningIntegrationTest {
                             casting.getController().queueCast(id, x, y);
                             enqueued.countDown();
                         }).orElseThrow();
-                DrawingCaptureIntegrationTest.shift(panel, true, 1);
                 DrawingCaptureIntegrationTest.mouse(panel, true,
                         (int) trace[0][0], (int) trace[0][1], 2);
                 for (int i = 1; i < trace.length; i++) {
@@ -69,7 +68,10 @@ class RecognizedChainLightningIntegrationTest {
                         listener.mouseDragged(drag);
                     }
                 }
-                DrawingCaptureIntegrationTest.shift(panel, false, 30);
+                assertEquals(1, enqueued.getCount());
+                final double[] lastPoint = trace[trace.length - 1];
+                DrawingCaptureIntegrationTest.mouse(panel, false,
+                        (int) lastPoint[0], (int) lastPoint[1], trace.length + 2L);
                 game.setState(DrawingCaptureIntegrationTest.playerAt(500, 300));
                 DrawingCaptureIntegrationTest.paintFrame(panel);
             });
