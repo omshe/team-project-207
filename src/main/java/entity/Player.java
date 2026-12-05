@@ -4,7 +4,8 @@ package entity;
  * The player character. Holds only data and rules (position, size, speed, facing, health).
  * Knows nothing about Swing, threads or the screen.
  *
- * <p><b>Health.</b> The player starts with its maximum health. {@link #takeDamage(int)} lowers
+ * <p><b>Health.</b> New players start at maximum health; continued players use saved living health.
+ * {@link #takeDamage(int)} lowers
  * it, never below 0, and {@link #heal(int)} restores it, never above the maximum. At 0 the
  * player is defeated: {@link #isAlive()} turns false for good, and a defeated player no longer
  * moves, takes damage or heals.
@@ -56,16 +57,34 @@ public class Player {
      * @throws IllegalArgumentException if {@code maxHealth} is below 1
      */
     public Player(double x, double y, int size, double speed, int maxHealth) {
+        this(x, y, size, speed, maxHealth, maxHealth);
+    }
+
+    /**
+     * Creates a fresh living player with saved health and no movement or knockback state.
+     *
+     * @param x normal starting x position in pixels
+     * @param y normal starting y position in pixels
+     * @param size width and height of the player box in pixels
+     * @param speed movement distance per tick in pixels
+     * @param maxHealth positive maximum health
+     * @param initialHealth saved health, from one through maxHealth
+     * @throws IllegalArgumentException if maximum or initial health is out of range
+     */
+    public Player(double x, double y, int size, double speed, int maxHealth, int initialHealth) {
         if (maxHealth < 1) {
             throw new IllegalArgumentException("Player health must be at least 1, got "
                     + maxHealth);
+        }
+        if (initialHealth < 1 || initialHealth > maxHealth) {
+            throw new IllegalArgumentException("Initial health must be within the living range.");
         }
         this.positionX = x;
         this.positionY = y;
         this.size = size;
         this.speed = speed;
         this.maxHealth = maxHealth;
-        this.health = maxHealth;
+        this.health = initialHealth;
     }
 
     /**

@@ -12,6 +12,7 @@ import entity.FireballSpell;
 import entity.Hitbox;
 import entity.Player;
 import entity.ProjectileDefinition;
+import entity.RunProgress;
 import entity.ShardFan;
 import entity.Spell;
 import entity.TileMap;
@@ -23,9 +24,7 @@ import interface_adapter.enemy_wave.EnemyWavePresenter;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
 import interface_adapter.game.GameController;
 import interface_adapter.game.GamePresenter;
-import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
-import interface_adapter.game.PlayerAnimation;
 import interface_adapter.main_menu.MainMenuController;
 import interface_adapter.main_menu.QuitGamePresenter;
 import interface_adapter.main_menu.StartRunPresenter;
@@ -38,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import javax.swing.SwingUtilities;
 import use_case.cast_spell.CastSpellInputBoundary;
@@ -67,6 +67,7 @@ import use_case.load_map.MapLoadingException;
 import use_case.pause_game.PauseGameInteractor;
 import use_case.quit_game.QuitGameInteractor;
 import use_case.resume_game.ResumeGameInteractor;
+import use_case.shared.MonotonicTimeSource;
 import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
 import view.ArrowSprite;
@@ -247,15 +248,6 @@ public class Main {
             GameWindow.showStartupError(error.getMessage());
             return;
         }
-        Player player = session.getPlayer();
-
-        // Interface adapters + use case
-        GameViewModel viewModel = new GameViewModel(
-                new GameState((int) player.getX(), (int) player.getY(), player.getSize(),
-                        PlayerAnimation.IDLE, player.isFacingLeft(), 0, player.getHealth(),
-                        player.getMaxHealth()));
-        final GameController controller = createMovementController(player, terrain, viewModel);
-
         // Generate Mob Waves: shares the same player object, so enemies chase where it really is.
         // A defeated mob stays exactly as long as the longest death animation takes to play once.
         Map<String, EnemySprite> mobSprites = createMobSprites();
@@ -263,12 +255,7 @@ public class Main {
         for (EnemySprite sprite : mobSprites.values()) {
             defeatTicks = Math.max(defeatTicks, sprite.getDeathAnimationTicks());
         }
-        EnemyWaveViewModel enemyWaveViewModel = new EnemyWaveViewModel();
-        final EnemyWaveController enemyWaveController = createWaveController(session, terrain,
-                enemyWaveViewModel, defeatTicks, new Random(), createWaveRoster(new Random()));
-
         // Cast a Spell: shares the same player and enemy wave.
-        CastSpellViewModel castSpellViewModel = new CastSpellViewModel();
         FireballSpell fireball = new FireballSpell();
         CrystalBurstSpell crystal = new CrystalBurstSpell();
         ProjectileConfiguration projectiles;
@@ -278,8 +265,13 @@ public class Main {
             GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
             return;
         }
-        final CastSpellConfiguration casting = createCastConfiguration(
-                player, session.getEnemyWave(), terrain, castSpellViewModel, projectiles);
+        RunConfiguration run = new RunConfiguration(UUID.randomUUID().toString(), 0,
+                session, terrain, projectiles, defeatTicks, new Random(),
+                createWaveRoster(new Random()), () -> System.nanoTime());
+        GameViewModel viewModel = run.getGameViewModel();
+        EnemyWaveViewModel enemyWaveViewModel = run.getWaveViewModel();
+        CastSpellViewModel castSpellViewModel = run.getCastViewModel();
+        final CastSpellConfiguration casting = run.getCasting();
         final CastSpellController castSpellController = casting.getController();
         ChainLightningSpell lightning = new ChainLightningSpell();
 
@@ -317,8 +309,7 @@ public class Main {
         window.setVisible(true);
         deck.showActiveScreen();
 
-        GameLoop loop = new GameLoop(controller, enemyWaveController, castSpellController,
-                keyboard, panel);
+        GameLoop loop = run.createLoop(keyboard, panel);
         runLoopOnlyInArena(screens, loop);
     }
 
@@ -369,6 +360,11 @@ public class Main {
 
     /** Prepares the shared entities and checks the configured spawn before opening the window. */
     static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain) {
+        return createSession(mapName, terrain, PLAYER_MAX_HEALTH, new EnemyWave());
+    }
+
+    private static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain,
+                                                                  int health, EnemyWave wave) {
         double x;
         double y;
         if (DUNGEON_MAP.equals(mapName)) {
@@ -378,14 +374,33 @@ public class Main {
             x = (terrain.getWidthInPixels() - PLAYER_SIZE) / 2.0;
             y = (terrain.getHeightInPixels() - PLAYER_SIZE) / 2.0;
         }
-        Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH);
+        Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH, health);
         InMemoryEnemyWaveDataAccessObject session =
-                new InMemoryEnemyWaveDataAccessObject(player, new EnemyWave(), terrain);
+                new InMemoryEnemyWaveDataAccessObject(player, wave, terrain);
         if (!session.isWalkable(new Hitbox(x, y, PLAYER_SIZE, PLAYER_SIZE))) {
             throw new IllegalArgumentException("The wizard's starting position in " + mapName
                     + " must fit entirely on walkable ground.");
         }
         return session;
+    }
+
+    /** Builds fresh entities at the normal spawn with saved health and a pending saved wave. */
+    static InMemoryEnemyWaveDataAccessObject createRestoredSession(String mapName,
+                                                                  TileMap terrain,
+                                                                  RunProgress progress) {
+        return createSession(mapName, terrain, progress.getHealth(),
+                new EnemyWave(progress.getWaveNumber()));
+    }
+
+    /** Assembles a continued run without starting its loop or replacing the current screen. */
+    static RunConfiguration createContinuedRun(String mapName, TileMap terrain,
+                                               RunProgress progress,
+                                               ProjectileConfiguration projectiles, int defeatTicks,
+                                               Random spawnRandom, WaveRoster roster,
+                                               MonotonicTimeSource clock) {
+        return new RunConfiguration(progress.getRunId(), progress.getElapsedMillis(),
+                createRestoredSession(mapName, terrain, progress), terrain, projectiles,
+                defeatTicks, spawnRandom, roster, clock);
     }
 
     static GameController createMovementController(Player player, TileMap terrain,

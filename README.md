@@ -778,8 +778,26 @@ Press F3 to show or hide the mobs' hitboxes.
   `elapsedMillis`. Numeric fields use whole decimal integers. Missing, repeated, unknown, or
   incorrectly typed fields, out-of-range values, and unsupported versions are rejected.
   Generated saves and temporary files in `saves/` are excluded from Git.
-- Active-time measurement, gameplay restoration, and window/menu integration are not
-  connected yet.
+- `entity/RunTimer`: accumulates actual active time from monotonic timestamps, preserving
+  submillisecond fractions between samples. Pause/resume excludes stopped intervals; defeat
+  permanently freezes the total. Continued runs retain previously accumulated milliseconds.
+- `use_case/shared/RunTimingInteractor` and `interface_adapter/run/RunTimingController`:
+  supporting timing notifications for the run lifecycle. `GameLoop` sends resume, pause, and
+  completed-tick notifications. Pause waits for the current tick to finish before returning.
+  `use_case/save_run/CurrentRunProgress` captures the shared player, wave, identity, and timer;
+  unused menu state produces no snapshot, and a run awaiting its first spawn saves wave one.
+- `use_case/load_run/ContinueRunInteractor`: validates saved progress, then requests a fresh
+  session through `RunRestorationInterface` before reporting success. Availability inspection
+  still uses `LoadRunInteractor` without preparing gameplay. Preparation failures leave the
+  current run unchanged.
+- `app/RunConfiguration` assembles each run's movement, waves, casting, display state, and timing
+  around the same player and wave. `Main.createRestoredSession` uses the normal spawn and saved
+  health; `RunRestoration` stages complete replacements. Each replacement owns fresh cast queues
+  and projectile storage, so callbacks targeting an old controller cannot cast into the new run.
+- `entity/EnemyWave` retains the saved number while a restart awaits spawning. The existing
+  wave interactor uses that number for the roster, size, and speed, retries incomplete spawns,
+  and awards healing only after clearing a wave. Restoration itself grants no healing.
+- Automatic exit saving and Continue menu controls are not connected yet.
 
 ### Architecture (Screens: Start, Pause, Resume and Quit, Jordan)
 

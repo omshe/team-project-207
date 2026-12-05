@@ -1,0 +1,86 @@
+package app;
+
+import data_access.InMemoryEnemyWaveDataAccessObject;
+import entity.Player;
+import entity.RunTimer;
+import entity.TileMap;
+import interface_adapter.cast_spell.CastSpellViewModel;
+import interface_adapter.enemy_wave.EnemyWaveController;
+import interface_adapter.enemy_wave.EnemyWavePresenter;
+import interface_adapter.enemy_wave.EnemyWaveViewModel;
+import interface_adapter.game.GameController;
+import interface_adapter.game.GameState;
+import interface_adapter.game.GameViewModel;
+import interface_adapter.game.PlayerAnimation;
+import interface_adapter.run.RunTimingController;
+import java.util.List;
+import java.util.Random;
+import javax.swing.JPanel;
+import use_case.generate_mob_waves.GenerateMobWavesOutputData;
+import use_case.generate_mob_waves.WaveRoster;
+import use_case.save_run.CurrentRunProgress;
+import use_case.save_run.SaveRunProgressAccessInterface;
+import use_case.shared.MonotonicTimeSource;
+import use_case.shared.RunTimingInteractor;
+import view.KeyboardInput;
+
+/** Assembles isolated controllers, presentation, and timing around one shared player and wave. */
+final class RunConfiguration {
+    private final InMemoryEnemyWaveDataAccessObject session;
+    private final GameViewModel gameViewModel;
+    private final EnemyWaveViewModel waveViewModel = new EnemyWaveViewModel();
+    private final CastSpellViewModel castViewModel = new CastSpellViewModel();
+    private final GameController movement;
+    private final EnemyWaveController waves;
+    private final CastSpellConfiguration casting;
+    private final RunTimingController timing;
+    private final SaveRunProgressAccessInterface progress;
+
+    RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
+                     TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
+                     Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock) {
+        this.session = session;
+        Player player = session.getPlayer();
+        gameViewModel = new GameViewModel(new GameState((int) player.getX(), (int) player.getY(),
+                player.getSize(), PlayerAnimation.IDLE, player.isFacingLeft(), 0,
+                player.getHealth(), player.getMaxHealth()));
+        RunTimer timer = new RunTimer(elapsedMillis);
+        timing = new RunTimingController(new RunTimingInteractor(player, timer, clock));
+        progress = new CurrentRunProgress(runId, player, session.getEnemyWave(), timer);
+        movement = Main.createMovementController(player, terrain, gameViewModel);
+        waves = Main.createWaveController(session, terrain, waveViewModel,
+                defeatTicks, spawnRandom, roster);
+        casting = Main.createCastConfiguration(player, session.getEnemyWave(), terrain,
+                castViewModel, projectiles);
+        new EnemyWavePresenter(waveViewModel).prepareSuccessView(new GenerateMobWavesOutputData(
+                session.getEnemyWave().getWaveNumber(), List.of(), List.of(), 0));
+    }
+
+    GameLoop createLoop(KeyboardInput keyboard, JPanel panel) {
+        return new GameLoop(movement, waves, casting.getController(), keyboard, panel, timing);
+    }
+
+    InMemoryEnemyWaveDataAccessObject getSession() {
+        return session;
+    }
+
+    GameViewModel getGameViewModel() {
+        return gameViewModel;
+    }
+
+    EnemyWaveViewModel getWaveViewModel() {
+        return waveViewModel;
+    }
+
+    CastSpellViewModel getCastViewModel() {
+        return castViewModel;
+    }
+
+    CastSpellConfiguration getCasting() {
+        return casting;
+    }
+
+    SaveRunProgressAccessInterface getProgress() {
+        return progress;
+    }
+}

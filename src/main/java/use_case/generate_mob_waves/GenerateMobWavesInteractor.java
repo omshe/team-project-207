@@ -200,12 +200,13 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         // Step 2: start a wave if one is due. Clearing a wave earns the player some health back.
         int healed = 0;
         if (isWaveDue(wave)) {
+            boolean clearedWave = wave.isCleared();
             boolean waveStarted = tryStartWave(wave, playerHitbox);
-            if (waveStarted && wave.getWaveNumber() > 1) {
+            if (waveStarted && clearedWave) {
                 healed = player.heal(settings.getHealPerWave());
             }
             if (!waveStarted) {
-                int dueWaveNumber = wave.getWaveNumber() + 1;
+                int dueWaveNumber = wave.getNextWaveNumber();
                 presenter.prepareFailView(buildOutputData(wave),
                         "Wave " + dueWaveNumber + " could not start: not enough free space. "
                                 + "Trying again.");
@@ -412,7 +413,7 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
      *     case the wave state is unchanged (no partial wave)
      */
     private boolean tryStartWave(EnemyWave wave, Hitbox playerHitbox) {
-        int waveNumber = wave.getWaveNumber() + 1;
+        int waveNumber = wave.getNextWaveNumber();
         List<EnemyKind> kinds = roster.chooseKinds(waveNumber,
                 settings.getEnemiesInWave(waveNumber));
         List<Hitbox> spawnSpots = chooseSpawnSpots(playerHitbox, kinds);
