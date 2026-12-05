@@ -34,25 +34,34 @@ import interface_adapter.pause.PauseMenuController;
 import interface_adapter.pause.ResumeGamePresenter;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
+import interface_adapter.sound.CastSoundPresenter;
+import interface_adapter.sound.ImpactSoundPresenter;
+import interface_adapter.sound.PlayerSoundPresenter;
+import interface_adapter.sound.SoundViewModel;
+import interface_adapter.sound.WaveSoundPresenter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.function.BiConsumer;
 import javax.swing.SwingUtilities;
 import use_case.cast_spell.CastSpellInputBoundary;
 import use_case.cast_spell.CastSpellInteractor;
+import use_case.cast_spell.CastSpellOutputBoundary;
 import use_case.cast_spell.ChainLightningCastInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
+import use_case.cast_spell.UpdateProjectilesOutputBoundary;
 import use_case.generate_mob_waves.ArrowShot;
 import use_case.generate_mob_waves.ContactBehavior;
 import use_case.generate_mob_waves.EnemyKind;
 import use_case.generate_mob_waves.FirstAvailableSpawnPositionStrategy;
 import use_case.generate_mob_waves.FlowFieldChase;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
+import use_case.generate_mob_waves.GenerateMobWavesOutputBoundary;
 import use_case.generate_mob_waves.Knockback;
 import use_case.generate_mob_waves.MobOdds;
 import use_case.generate_mob_waves.MobWaveSettings;
@@ -69,6 +78,7 @@ import use_case.quit_game.QuitGameInteractor;
 import use_case.resume_game.ResumeGameInteractor;
 import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
+import use_case.update_game.UpdateGameOutputBoundary;
 import view.ArrowSprite;
 import view.ChainLightningCastInput;
 import view.CrystalCastInput;
@@ -86,6 +96,7 @@ import view.KeyboardInput;
 import view.MainMenuPanel;
 import view.MapLayer;
 import view.MouseCastInput;
+import view.MusicPlayer;
 import view.PauseKey;
 import view.PausePanel;
 import view.PlayerHealthHud;
@@ -212,9 +223,9 @@ public class Main {
     private static final double FIREBALL_BLAST_SIZE = 3 * TILE_SIZE;
     private static final int CRYSTAL_CORE_DAMAGE = 3;
     private static final int CRYSTAL_SHARD_DAMAGE = 1;
-    private static final String FIREBALL_TYPE = "fireball";
-    private static final String CRYSTAL_CORE_TYPE = "crystal_core";
-    private static final String CRYSTAL_SHARD_TYPE = "crystal_shard";
+    static final String FIREBALL_TYPE = "fireball";
+    static final String CRYSTAL_CORE_TYPE = "crystal_core";
+    static final String CRYSTAL_SHARD_TYPE = "crystal_shard";
 
     /**
      * Starts the game.
@@ -249,12 +260,15 @@ public class Main {
         }
         Player player = session.getPlayer();
 
-        // Interface adapters + use case
+        // Interface adapters + use case. Each sound presenter passes results on to the presenter
+        // that draws them and announces what should be heard (see AudioFeature).
+        SoundViewModel sounds = new SoundViewModel();
         GameViewModel viewModel = new GameViewModel(
                 new GameState((int) player.getX(), (int) player.getY(), player.getSize(),
                         PlayerAnimation.IDLE, player.isFacingLeft(), 0, player.getHealth(),
                         player.getMaxHealth()));
-        final GameController controller = createMovementController(player, terrain, viewModel);
+        final GameController controller = createMovementController(player, terrain,
+                new PlayerSoundPresenter(new GamePresenter(viewModel), sounds));
 
         // Generate Mob Waves: shares the same player object, so enemies chase where it really is.
         // A defeated mob stays exactly as long as the longest death animation takes to play once.
@@ -265,7 +279,9 @@ public class Main {
         }
         EnemyWaveViewModel enemyWaveViewModel = new EnemyWaveViewModel();
         final EnemyWaveController enemyWaveController = createWaveController(session, terrain,
-                enemyWaveViewModel, defeatTicks, new Random(), createWaveRoster(new Random()));
+                new WaveSoundPresenter(new EnemyWavePresenter(enemyWaveViewModel), sounds,
+                        AudioFeature.attackSoundTicks()),
+                defeatTicks, new Random(), createWaveRoster(new Random()));
 
         // Cast a Spell: shares the same player and enemy wave.
         CastSpellViewModel castSpellViewModel = new CastSpellViewModel();
@@ -278,8 +294,11 @@ public class Main {
             GameWindow.showStartupError("Unable to configure projectiles: " + error.getMessage());
             return;
         }
+        CastSpellPresenter castPresenter = new CastSpellPresenter(castSpellViewModel);
         final CastSpellConfiguration casting = createCastConfiguration(
-                player, session.getEnemyWave(), terrain, castSpellViewModel, projectiles);
+                player, session.getEnemyWave(), terrain,
+                new CastSoundPresenter(castPresenter, sounds),
+                new ImpactSoundPresenter(castPresenter, sounds), projectiles);
         final CastSpellController castSpellController = casting.getController();
         ChainLightningSpell lightning = new ChainLightningSpell();
 
@@ -305,6 +324,13 @@ public class Main {
         // Screens: the window opens on the main menu.
         ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
         ScreenDeck deck = buildScreens(screens, panel);
+        Optional<MusicPlayer> music;
+        try {
+            music = AudioFeature.install(screens, sounds);
+        } catch (IllegalStateException error) {
+            GameWindow.showStartupError("Unable to load sounds: " + error.getMessage());
+            return;
+        }
         GameWindow window = new GameWindow(deck);
         DrawingFeature.installRecognition(panel,
                         new MouseCastInput(pointerCast(panel, castSpellController,
@@ -316,6 +342,7 @@ public class Main {
                 });
         window.setVisible(true);
         deck.showActiveScreen();
+        music.ifPresent(musicPlayer -> musicPlayer.playForActiveScreen());
 
         GameLoop loop = new GameLoop(controller, enemyWaveController, castSpellController,
                 keyboard, panel);
@@ -390,16 +417,30 @@ public class Main {
 
     static GameController createMovementController(Player player, TileMap terrain,
                                                   GameViewModel viewModel) {
+        return createMovementController(player, terrain, new GamePresenter(viewModel));
+    }
+
+    static GameController createMovementController(Player player, TileMap terrain,
+                                                  UpdateGameOutputBoundary presenter) {
         return new GameController(new UpdateGameInteractor(player, terrain.getWidthInPixels(),
-                terrain.getHeightInPixels(), new GamePresenter(viewModel)));
+                terrain.getHeightInPixels(), presenter));
     }
 
     static EnemyWaveController createWaveController(InMemoryEnemyWaveDataAccessObject session,
                                                     TileMap terrain, EnemyWaveViewModel viewModel,
                                                     int defeatTicks, Random spawnRandom,
                                                     WaveRoster roster) {
+        return createWaveController(session, terrain, new EnemyWavePresenter(viewModel),
+                defeatTicks, spawnRandom, roster);
+    }
+
+    static EnemyWaveController createWaveController(InMemoryEnemyWaveDataAccessObject session,
+                                                    TileMap terrain,
+                                                    GenerateMobWavesOutputBoundary presenter,
+                                                    int defeatTicks, Random spawnRandom,
+                                                    WaveRoster roster) {
         GenerateMobWavesInteractor generateMobWaves = new GenerateMobWavesInteractor(
-                session, new EnemyWavePresenter(viewModel),
+                session, presenter,
                 new FirstAvailableSpawnPositionStrategy(
                         new NearPlayerSpawnPositionStrategy(spawnRandom, SCREEN_WIDTH,
                                 SCREEN_HEIGHT, SPAWN_OFFSCREEN_MARGIN, SPAWN_OFFSCREEN_BAND,
@@ -428,6 +469,16 @@ public class Main {
     static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
             TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles) {
         CastSpellPresenter presenter = new CastSpellPresenter(viewModel);
+        return createCastConfiguration(player, wave, terrain, presenter, presenter, projectiles);
+    }
+
+    /**
+     * Builds the common registry, sending cast results to {@code presenter} and each tick's
+     * projectiles and impacts to {@code flightPresenter}.
+     */
+    static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
+            TileMap terrain, CastSpellOutputBoundary presenter,
+            UpdateProjectilesOutputBoundary flightPresenter, ProjectileConfiguration projectiles) {
         InMemoryCastSpellDataAccessObject data =
                 new InMemoryCastSpellDataAccessObject(player, wave);
         CastSpellInputBoundary projectileCaster =
@@ -441,7 +492,7 @@ public class Main {
                 new ChainLightningSettings(LIGHTNING_MAX_TARGETS, LIGHTNING_INITIAL_REACH,
                         LIGHTNING_AIM_TOLERANCE, LIGHTNING_JUMP_RANGE, LIGHTNING_DAMAGE)));
         return new CastSpellConfiguration(handlers, presenter,
-                new UpdateProjectilesInteractor(data, presenter, terrain.getWidthInPixels(),
+                new UpdateProjectilesInteractor(data, flightPresenter, terrain.getWidthInPixels(),
                         terrain.getHeightInPixels(), projectiles.getImpactBehaviors()));
     }
 
