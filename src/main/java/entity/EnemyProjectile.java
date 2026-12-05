@@ -104,6 +104,22 @@ public final class EnemyProjectile {
     }
 
     /**
+     * Returns how much of its next step it can still fly before its range runs out, as a share
+     * of a whole step: it never reaches anything beyond that share of the step.
+     *
+     * @return 1 when a whole step fits in the range left (always, for an unlimited range or a
+     *     projectile that does not move); otherwise from 0 up to, but not including, 1
+     */
+    public double getNextStepReach() {
+        double stepLength = Math.hypot(velocityX, velocityY);
+        double rangeLeft = Math.max(0, range - distanceTravelled);
+        if (stepLength == 0 || rangeLeft >= stepLength) {
+            return 1;
+        }
+        return rangeLeft / stepLength;
+    }
+
+    /**
      * Returns whether it has flown its whole range and should fade out.
      *
      * @return {@code true} once the distance travelled reaches the range

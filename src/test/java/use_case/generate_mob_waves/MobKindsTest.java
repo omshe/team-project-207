@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class MobKindsTest {
     private final Shield shield = new Shield();
 
-    private final EnemyBehavior idle = (enemy, context) -> enemy.standStill();
+    private final EnemyBehavior<CombatContext> idle = (enemy, context) -> enemy.standStill();
     private final EnemyKind small = new EnemyKind("small", 20, 10, 1, 1, idle);
     private final EnemyKind big = new EnemyKind("big", 50, 42, 1.2, 5, idle);
     private final Player player = new Player(456, 296, 48, 4, 10);

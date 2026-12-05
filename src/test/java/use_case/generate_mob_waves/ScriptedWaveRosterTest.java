@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /** Checks the scripted first three waves and the random mix after them. */
 class ScriptedWaveRosterTest {
-    private final EnemyBehavior idle = (enemy, context) -> enemy.standStill();
+    private final EnemyBehavior<CombatContext> idle = (enemy, context) -> enemy.standStill();
     private final EnemyKind slime = new EnemyKind("slime", 56, 34, 1.8, 1, idle);
     private final EnemyKind archer = new EnemyKind("archer", 42, 46, 1.5, 3, idle);
     private final EnemyKind orc = new EnemyKind("orc", 50, 42, 1.2, 5, idle);

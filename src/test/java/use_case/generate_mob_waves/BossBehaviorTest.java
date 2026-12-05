@@ -161,6 +161,20 @@ class BossBehaviorTest {
     }
 
     @Test
+    void chasesInsteadWhenSomethingBlocksTheSidestep() {
+        // The same player off to one side, but the sidestep is blocked: rather than stand
+        // still, the boss chases, which can route around the obstacle.
+        context.player = new Hitbox(320, 20, 48, 48);
+        Enemy boss = bossWithGap(0);
+        pinInPlace();
+
+        behavior.act(boss, context);
+
+        assertFalse(boss.isAttacking());
+        assertEquals(1, context.chaseSteps);
+    }
+
+    @Test
     void pausesAfterEveryMoveBeforeStartingAnother() {
         Enemy boss = bossWithGap(200);
         behavior.act(boss, context);

@@ -22,9 +22,13 @@ import org.junit.jupiter.api.Test;
 class BossCombatFlowTest {
     private final Shield shield = new Shield();
 
-    /** A wall fills x 600 to 640 from top to bottom; everything else is open ground. */
+    /**
+     * A wall fills x 600 to 640 from top to bottom, and one wall tile fills x 800 to 832, y 500
+     * to 532; everything else is open ground.
+     */
     private static final double WALL_LEFT = 600;
     private static final double WALL_RIGHT = 640;
+    private static final Hitbox CORNER_TILE = new Hitbox(800, 500, 32, 32);
     private static final double TOLERANCE = 1e-9;
 
     private final Player player = new Player(456, 296, 48, 4, 10);
@@ -32,7 +36,7 @@ class BossCombatFlowTest {
     private final List<GenerateMobWavesOutputData> outputs = new ArrayList<>();
     private final List<Boolean> pathChecks = new ArrayList<>();
     /** What the test mob does on its turn; each test sets it. */
-    private EnemyBehavior action = (enemy, context) -> enemy.standStill();
+    private EnemyBehavior<BossCombatContext> action = (enemy, context) -> enemy.standStill();
 
     private final GenerateMobWavesInteractor interactor = new GenerateMobWavesInteractor(
             new GenerateMobWavesDataAccessInterface() {
@@ -48,7 +52,9 @@ class BossCombatFlowTest {
 
                 @Override
                 public boolean isWalkable(Hitbox area) {
-                    return area.getRight() <= WALL_LEFT || area.getX() >= WALL_RIGHT;
+                    boolean clearOfWall = area.getRight() <= WALL_LEFT
+                            || area.getX() >= WALL_RIGHT;
+                    return clearOfWall && !area.overlaps(CORNER_TILE);
                 }
 
                 @Override
@@ -116,6 +122,41 @@ class BossCombatFlowTest {
         tick();
 
         assertEquals(List.of(arrow), wave.getEnemyProjectiles());
+    }
+
+    @Test
+    void shockwaveCannotSlipDiagonallyThroughWallCorner() {
+        // Up and to the right past the tile's top-left corner (800, 500): clear of the tile at
+        // both ends of the step, but its bottom-right corner cuts 1 px into it halfway.
+        wave.addEnemyProjectile(new EnemyProjectile("shockwave", new Hitbox(758, 464, 40, 40),
+                4, -4, 4, 320, true));
+
+        tick();
+
+        assertTrue(wave.getEnemyProjectiles().isEmpty(), "the wall corner stopped it");
+    }
+
+    @Test
+    void missileCannotHitBeyondItsRemainingRange() {
+        // A 10 px step toward a player 8 px away, with only 3 px of range left.
+        wave.addEnemyProjectile(new EnemyProjectile("arrow", new Hitbox(438, 300, 10, 10), 10,
+                0, 2, 3, false));
+
+        tick();
+
+        assertEquals(10, player.getHealth());
+        assertTrue(wave.getEnemyProjectiles().isEmpty(), "it faded out at the end of its range");
+    }
+
+    @Test
+    void missileWithEnoughRangeLeftStillHits() {
+        // The same shot with 9 px of range left reaches the player 8 px away.
+        wave.addEnemyProjectile(new EnemyProjectile("arrow", new Hitbox(438, 300, 10, 10), 10,
+                0, 2, 9, false));
+
+        tick();
+
+        assertEquals(8, player.getHealth());
     }
 
     @Test
