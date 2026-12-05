@@ -5,7 +5,12 @@ import entity.MeteorShowerSettings;
 import entity.Spell;
 import java.util.Objects;
 
-/** Accepts one fixed-position shower, leaving every impact to the scheduled updater. */
+/**
+ * Accepts one fixed-position shower, leaving every impact to the scheduled updater.
+ *
+ * <p>Only one shower may fall at a time: a cast while one is still falling is refused, so
+ * Meteor Shower stays a single big play rather than something to stack.
+ */
 public final class CastMeteorShowerInteractor implements CastSpellInputBoundary {
     private final CastMeteorShowerDataAccessInterface dataAccess;
     private final CastSpellOutputBoundary presenter;
@@ -47,6 +52,10 @@ public final class CastMeteorShowerInteractor implements CastSpellInputBoundary 
         }
         if (!dataAccess.getPlayer().isAlive()) {
             presenter.prepareFailView("You cannot cast while defeated.");
+            return;
+        }
+        if (dataAccess.hasActiveMeteorShower()) {
+            presenter.prepareFailView("A meteor shower is already falling.");
             return;
         }
         dataAccess.addMeteorShower(new MeteorShower(nextId, centerX, centerY, settings));

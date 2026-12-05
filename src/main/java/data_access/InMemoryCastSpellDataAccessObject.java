@@ -82,6 +82,12 @@ public final class InMemoryCastSpellDataAccessObject
 
     /** {@inheritDoc} */
     @Override
+    public boolean hasActiveMeteorShower() {
+        return !meteorShowers.isEmpty();
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void addMeteorShower(MeteorShower shower) {
         meteorShowers.add(Objects.requireNonNull(shower));
     }

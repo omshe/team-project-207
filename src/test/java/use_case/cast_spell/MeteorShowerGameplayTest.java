@@ -147,7 +147,8 @@ class MeteorShowerGameplayTest {
         caster.execute(new CastSpellInputData("starburst", 500, 500));
         update.execute();
         update.execute();
-        caster.execute(new CastSpellInputData("starburst", 700, 500));
+        // Casting refuses a second shower, but the updater still tracks every stored one.
+        session.showers.add(new MeteorShower(1, 700, 500, settings(1)));
         update.execute();
         assertEquals(2, last().getShowers().size());
         assertEquals(0, last().getShowers().get(1).getAgeTicks());
@@ -164,6 +165,33 @@ class MeteorShowerGameplayTest {
         long before = last().getTick();
         update.execute();
         assertEquals(before + 1, last().getTick());
+    }
+
+    @Test
+    void secondCastWhileShowerFallsIsRefusedAndChangesNothing() {
+        CastMeteorShowerInteractor caster = caster(settings(1));
+        caster.execute(new CastSpellInputData("starburst", 500, 500));
+        update.execute();
+        caster.execute(new CastSpellInputData("starburst", 700, 500));
+        assertEquals(1, successes.size());
+        assertEquals(List.of("A meteor shower is already falling."), failures);
+        assertEquals(1, session.showers.size());
+        assertEquals(500, session.showers.get(0).getCenterX());
+    }
+
+    @Test
+    void newShowerCanBeCastOnceThePreviousOneEnds() {
+        CastMeteorShowerInteractor caster = caster(settings(1));
+        caster.execute(new CastSpellInputData("starburst", 500, 500));
+        // The test settings last 6 ticks; the first update starts the shower at age 0.
+        for (int i = 0; i < 7; i++) {
+            update.execute();
+        }
+        assertTrue(session.showers.isEmpty());
+        caster.execute(new CastSpellInputData("starburst", 700, 500));
+        assertEquals(2, successes.size());
+        assertTrue(failures.isEmpty());
+        assertEquals(700, session.showers.get(0).getCenterX());
     }
 
     @Test
@@ -239,12 +267,15 @@ class MeteorShowerGameplayTest {
         InMemoryCastSpellDataAccessObject dao =
                 new InMemoryCastSpellDataAccessObject(session.player, wave);
         MeteorShower shower = new MeteorShower(1, 500, 500, settings(1));
+        assertFalse(dao.hasActiveMeteorShower());
         dao.addMeteorShower(shower);
+        assertTrue(dao.hasActiveMeteorShower());
         assertEquals(session.player, dao.getPlayer());
         assertEquals(enemy, dao.getEnemies().get(0));
         assertThrows(UnsupportedOperationException.class, () -> dao.getMeteorShowers().clear());
         assertThrows(NullPointerException.class, () -> dao.addMeteorShower(null));
         assertTrue(dao.removeMeteorShower(shower));
+        assertFalse(dao.hasActiveMeteorShower());
         assertFalse(dao.removeMeteorShower(shower));
     }
 
@@ -293,6 +324,11 @@ class MeteorShowerGameplayTest {
         @Override
         public Player getPlayer() {
             return player;
+        }
+
+        @Override
+        public boolean hasActiveMeteorShower() {
+            return !showers.isEmpty();
         }
 
         @Override
