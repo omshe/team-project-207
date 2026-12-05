@@ -3,6 +3,7 @@ package app;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import data_access.InMemoryEnemyWaveDataAccessObject;
@@ -32,6 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import use_case.cast_spell.ShieldCastGuard;
 import use_case.generate_mob_waves.EdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.EnemyKind;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
@@ -39,7 +41,6 @@ import use_case.generate_mob_waves.Knockback;
 import use_case.generate_mob_waves.MobWaveSettings;
 import use_case.generate_mob_waves.SingleKindRoster;
 import use_case.raise_shield.RaiseShieldInteractor;
-import use_case.raise_shield.ShieldCastGuard;
 import use_case.update_game.UpdateGameInteractor;
 import view.KeyboardInput;
 import view.ShieldKey;
@@ -53,8 +54,9 @@ class ShieldWiringTest {
     private final Player player = new Player(456, 296, 48, 4, 10);
     private final EnemyWave wave = new EnemyWave();
     private final Shield shield = new Shield();
-    private final InMemoryShieldDataAccessObject shieldData =
-            new InMemoryShieldDataAccessObject(player, shield);
+    private final InMemoryEnemyWaveDataAccessObject session =
+            new InMemoryEnemyWaveDataAccessObject(player, wave, null, shield);
+    private final InMemoryShieldDataAccessObject shieldData = Main.createShieldData(session);
     private final ShieldViewModel shieldViewModel = new ShieldViewModel();
     private final GameViewModel gameViewModel = new GameViewModel(
             new GameState(456, 296, 48, PlayerAnimation.IDLE, false, 0, 10, 10));
@@ -71,7 +73,7 @@ class ShieldWiringTest {
         ShieldController shieldController = new ShieldController(
                 new RaiseShieldInteractor(shieldData, new ShieldPresenter(shieldViewModel)));
         EnemyWaveController enemies = new EnemyWaveController(new GenerateMobWavesInteractor(
-                new InMemoryEnemyWaveDataAccessObject(player, wave, null, shield),
+                session,
                 new EnemyWavePresenter(new EnemyWaveViewModel()),
                 new EdgeSpawnPositionStrategy(16), new MobWaveSettings(1, 56, 34, 0),
                 new SingleKindRoster(new EnemyKind("slime", 56, 34, 0, 1,
@@ -84,6 +86,13 @@ class ShieldWiringTest {
         SwingUtilities.invokeAndWait(() -> surface = new JPanel());
         loop = new GameLoop(movement, shieldController, shieldKey, enemies, casting,
                 new KeyboardInput(), surface);
+    }
+
+    @Test
+    void shieldingAndCastingShareTheRunsOneShield() {
+        // The shield the mobs ask to absorb blows is the one the cast guard asks about.
+        assertSame(session.getShield(), shieldData.getShield());
+        assertSame(session.getPlayer(), shieldData.getPlayer());
     }
 
     private void space(int eventId) throws Exception {

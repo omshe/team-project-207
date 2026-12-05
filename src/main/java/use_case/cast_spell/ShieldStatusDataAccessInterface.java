@@ -1,4 +1,4 @@
-package use_case.raise_shield;
+package use_case.cast_spell;
 
 /**
  * Answers whether the player's shield is up, for rules that the shield blocks, such as

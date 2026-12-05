@@ -55,6 +55,8 @@ import use_case.cast_spell.CastSpellInteractor;
 import use_case.cast_spell.ChainLightningCastInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
+import use_case.cast_spell.ShieldCastGuard;
+import use_case.cast_spell.ShieldStatusDataAccessInterface;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateMeteorShowersInteractor;
 import use_case.cast_spell.UpdateProjectilesInteractor;
@@ -91,8 +93,6 @@ import use_case.load_map.MapLoadingException;
 import use_case.pause_game.PauseGameInteractor;
 import use_case.quit_game.QuitGameInteractor;
 import use_case.raise_shield.RaiseShieldInteractor;
-import use_case.raise_shield.ShieldCastGuard;
-import use_case.raise_shield.ShieldStatusDataAccessInterface;
 import use_case.resume_game.ResumeGameInteractor;
 import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
@@ -367,9 +367,9 @@ public class Main {
                         player.getMaxHealth()));
         final GameController controller = createMovementController(player, terrain, viewModel);
 
-        // Raise a Shield: the same shield the mob waves ask to absorb their missiles.
-        InMemoryShieldDataAccessObject shieldData =
-                new InMemoryShieldDataAccessObject(player, session.getShield());
+        // Raise a Shield: the same shield the mob waves ask to absorb their blows and missiles,
+        // and the cast guard asks before every cast.
+        InMemoryShieldDataAccessObject shieldData = createShieldData(session);
         ShieldViewModel shieldViewModel = new ShieldViewModel();
         final ShieldController shieldController = new ShieldController(
                 new RaiseShieldInteractor(shieldData, new ShieldPresenter(shieldViewModel)));
@@ -497,6 +497,19 @@ public class Main {
         });
     }
 
+    /**
+     * Gives the shield use case, and the cast guard, the run's one shield: the same one the
+     * mob waves ask to absorb their blows. Every run (new or continued) must build its shield
+     * storage here, from its own session, or casting would not see the shield it blocks with.
+     *
+     * @param session the run's shared player, wave and shield
+     * @return storage over the session's player and shield
+     */
+    static InMemoryShieldDataAccessObject createShieldData(
+            InMemoryEnemyWaveDataAccessObject session) {
+        return new InMemoryShieldDataAccessObject(session.getPlayer(), session.getShield());
+    }
+
     /** Prepares the shared entities and checks the configured spawn before opening the window. */
     static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain) {
         double x;
@@ -555,7 +568,11 @@ public class Main {
                 .getController();
     }
 
-    /** Builds the cast registry for a player whose shield is never raised. */
+    /**
+     * Builds the cast registry for a player whose shield is never raised, such as in tests of
+     * the spells alone. A real run passes its shield storage from {@link #createShieldData}
+     * instead, so the shield it blocks with also stops casting.
+     */
     static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
             TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles) {
         return createCastConfiguration(player, wave, terrain, viewModel, projectiles,

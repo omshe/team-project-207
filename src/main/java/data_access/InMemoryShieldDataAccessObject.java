@@ -3,8 +3,8 @@ package data_access;
 import entity.Player;
 import entity.Shield;
 import java.util.Objects;
+import use_case.cast_spell.ShieldStatusDataAccessInterface;
 import use_case.raise_shield.RaiseShieldDataAccessInterface;
-import use_case.raise_shield.ShieldStatusDataAccessInterface;
 
 /**
  * Keeps the player's shield in memory for the length of one game.

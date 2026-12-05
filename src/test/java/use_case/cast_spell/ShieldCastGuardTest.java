@@ -1,4 +1,4 @@
-package use_case.raise_shield;
+package use_case.cast_spell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,9 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import use_case.cast_spell.CastSpellInputData;
-import use_case.cast_spell.CastSpellOutputBoundary;
-import use_case.cast_spell.CastSpellOutputData;
 
 /** Checks that no spell is cast while the shield is up (Use Case 11, extension 2a). */
 class ShieldCastGuardTest {

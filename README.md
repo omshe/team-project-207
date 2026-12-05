@@ -1015,10 +1015,13 @@ reaches the player passes through one hit method in `GenerateMobWavesInteractor`
 shield to absorb it before taking health. A missile's side comes from its flight, and a blow's
 from where the attacker stands. A blow that lands calls `Player.takeHit` (health lost plus a
 push, during which `isHurt()` plays the red hurt animation); a blocked one is only a harmless
-`Player.knockBack` push, so the wizard is pushed back without the hurt flash. `ShieldCastGuard` wraps each spell's cast handler behind
-`CastSpellInputBoundary` and refuses the cast while `ShieldStatusDataAccessInterface` reports the
-shield up, so the spells' own interactors are unchanged. `InMemoryShieldDataAccessObject` (data
-access) implements both shield interfaces. `ShieldController`, `ShieldPresenter` and
+`Player.knockBack` push, so the wizard is pushed back without the hurt flash. Casting with the
+shield up is a Cast a Spell rule, so it lives in `use_case/cast_spell`: `ShieldCastGuard`
+(Decorator) wraps each spell's cast handler behind `CastSpellInputBoundary` and refuses the cast
+while `ShieldStatusDataAccessInterface`, an interface that package owns, reports the shield up.
+The spells' own interactors are unchanged, and neither use case imports the other.
+`InMemoryShieldDataAccessObject` (data access) implements both `RaiseShieldDataAccessInterface`
+and `ShieldStatusDataAccessInterface` over the one `Shield` the mob waves also use. `ShieldController`, `ShieldPresenter` and
 `ShieldViewModel` (`interface_adapter/shield`) carry the state to `ShieldLayer` (view), which
 draws the Knight Templar's shield on the wizard (at 4 screen pixels per art pixel, a third larger than the wizard's 3), the
 absorb flash and the recharge icon; `ShieldKey` records Space. `GameLoop` ticks the shield after the player moves and before the

@@ -1,16 +1,16 @@
-package use_case.raise_shield;
+package use_case.cast_spell;
 
 import java.util.Objects;
-import use_case.cast_spell.CastSpellInputBoundary;
-import use_case.cast_spell.CastSpellInputData;
-import use_case.cast_spell.CastSpellOutputBoundary;
 
 /**
- * Refuses every cast while the player's shield is up (Use Case 11, extension 2a), and passes
- * every other cast on unchanged.
+ * Refuses every cast while the player's shield is up (Use Case 4, extension 1e; Use Case 11,
+ * extension 2a), and passes every other cast on unchanged.
  *
- * <p>It wraps an existing cast handler behind the same input boundary, so the spells' own
- * casting rules do not change and need not know that shields exist.
+ * <p>It wraps an existing cast handler behind the same input boundary (Decorator), so the
+ * spells' own casting rules do not change and need not know that shields exist. It lives with
+ * Cast a Spell because it is part of that use case's rules; it learns whether the shield is up
+ * only through {@link ShieldStatusDataAccessInterface}, which this package owns, so Cast a Spell
+ * never depends on the Raise a Shield use case.
  */
 public final class ShieldCastGuard implements CastSpellInputBoundary {
     /** The feedback shown when a cast is refused because the shield is up. */
