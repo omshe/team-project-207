@@ -407,7 +407,7 @@ open. Thus walls and water can block the first strike or any later jump. Firebal
 Crystal Burst and Meteor Shower still pass over terrain.
 
 Current defaults in `Main` are up to **three distinct enemies**, 320-world-pixel initial
-reach, 64-pixel aim tolerance, 192-pixel jump range and 2 damage each (10, 2 and 6 tiles
+reach, 128-pixel aim tolerance, 192-pixel jump range and 2 damage each (10, 4 and 6 tiles
 respectively on the 32-pixel map). These are configurable combat values. No candidate in
 range reports the existing no-enemy-near-aim failure. If every nearby candidate is hidden,
 feedback says "Walls or water block the lightning." Both failures produce no damage/path.
@@ -434,6 +434,10 @@ The `Main` wiring supplies validated immutable `MeteorShowerSettings`: radius 24
 local splash 96 × 96 world pixels, initial damage 1 and lifetime 360 ticks (6 seconds at 60 Hz).
 The splash is an independent setting initially matching Fireball's 3 × 3 tile footprint;
 future Fireball tuning does not automatically change it.
+
+Only one shower falls at a time. While a shower is active, another Meteor cast is refused
+with "A meteor shower is already falling." and changes nothing; a cast succeeds again once
+the active shower expires at age 360.
 
 `referenceLandings()` stores the approved offsets, including intentionally repeated
 positions. Current landing ages, in simulation ticks at 60 Hz, are:
@@ -531,6 +535,7 @@ These are maintenance criteria, not a report of a test run performed for this do
   failure. No visible next candidate ends a valid shorter chain.
 - Meteor preserves the 240-radius/24-landing schedule, resolves fresh targets per landing,
   permits survivor/late-entry hits, protects wholly outside targets and animates misses.
+  Only one shower falls at a time; a second cast is refused until the first expires.
 - Descending/standing/fading Meteor visuals cause no damage. Pause/defeat freeze clocks.
 - Mixed spell feedback, snapshots, event queues and rendering retain independent state.
 - Balance changes use the existing configuration and health API; teammate ownership remains

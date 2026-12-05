@@ -298,7 +298,7 @@ Main success scenario:
    - **Fireball:** a fireball flies straight from the wizard toward the aim point.
    - **Crystal Burst:** a crystal flies straight from the wizard toward the aim point.
    - **Chain Lightning:** lightning instantly strikes the living enemy nearest the aim
-     point, within 2 tiles of it and 10 tiles of the wizard, that can be reached along a
+     point, within 4 tiles of it and 10 tiles of the wizard, that can be reached along a
      straight line clear of walls and water. It jumps to the nearest enemy not yet hit
      within 6 tiles of the last one, again along a clear straight line, up to 3 enemies.
    - **Meteor Shower:** 24 meteors land over about five seconds within 7.5 tiles of the
@@ -323,6 +323,9 @@ Extensions:
 - 1c. Fireball or Crystal Burst is aimed exactly at the wizard's centre: the game asks
   for a different aim point and nothing launches. Meteor Shower can be centred on the
   wizard; Chain Lightning can still strike a nearby enemy.
+- 1d. A Meteor Shower is still falling when the player casts another: the game says
+  "A meteor shower is already falling." and nothing changes. Meteor Shower can be cast
+  again once the falling shower ends.
 - 2a. No living enemy is close enough to the Chain Lightning aim point and within the
   wizard's reach: the game shows feedback and nothing is struck.
 - 2b. Walls or water hide every enemy near the lightning aim: the game says
@@ -916,8 +919,8 @@ them. Playback uses eight poses at two projectile-animation ticks per pose under
 painting; slow paints can extend the fade without changing damage.
 
 Current configurable defaults are **three targets**, 320-world-pixel initial reach,
-64-pixel aim tolerance, 192-pixel jump range and 2 damage per target. With 32-pixel tiles,
-these are 10 tiles of initial reach, 2 tiles around the aim and 6 tiles per jump.
+128-pixel aim tolerance, 192-pixel jump range and 2 damage per target. With 32-pixel tiles,
+these are 10 tiles of initial reach, 4 tiles around the aim and 6 tiles per jump.
 
 ### Architecture (Meteor Shower, Omer)
 
@@ -928,7 +931,10 @@ glyph and model label mapping. `CastMeteorShowerInteractor` stores one fixed wor
 and immutable `MeteorShowerSettings`. `UpdateMeteorShowersInteractor` resolves the schedule
 on the game-loop thread through narrow insertion/update and enemy-targeting ports on the
 shared DAO. Each cast owns an independent age and next-landing index; meteor descents do
-not enter the Fireball/Crystal projectile list.
+not enter the Fireball/Crystal projectile list. Only one shower falls at a time:
+`CastMeteorShowerInteractor` asks `CastMeteorShowerDataAccessInterface.hasActiveMeteorShower()`
+and refuses another cast with "A meteor shower is already falling." until the active shower
+expires.
 
 The medium-v3 pattern contains 24 staggered landings in a 240-world-pixel-radius circle.
 Each due landing takes fresh living-enemy targets with strict overlap of its 96 × 96 splash
