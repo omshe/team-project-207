@@ -1,6 +1,7 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import interface_adapter.enemy_wave.EnemyDisplayData;
@@ -127,6 +128,17 @@ class HealthBarsTest {
                 assertEquals(0, new Color(canvas.getRGB(x, y), true).getAlpha());
             }
         }
+    }
+
+    @Test
+    void damagedBossHasNoBarOverItsHead() {
+        EnemyDisplayData.Status boss = new EnemyDisplayData.Status("", true, 5, false, 0, null,
+                true);
+        EnemyDisplayData damagedBoss = new EnemyDisplayData(0, 0, 63, 57, false, false, false, 0,
+                12, 20, "werebear", false, 0, boss);
+
+        assertTrue(damagedBoss.isBoss());
+        assertFalse(EnemyHealthBar.showsBar(damagedBoss));
     }
 
     @Test

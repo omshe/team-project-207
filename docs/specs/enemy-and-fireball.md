@@ -78,6 +78,74 @@ earlier proposals; current spell targeting/damage is specified in Omer's section
 > spawn 385 to 811 px away and 23 of 30 reach a still player within 60 s (previously about 1 in
 > 3). Mobs trapped behind room walls were left for grid pathfinding (see the pathfinding note).
 
+> **Update (2026-12-03, Aayaan): werebear rework after playtesting.** The first version was
+> lopsided: too strong up close (360-degree swipes and an unbroken chain of moves) and harmless
+> at range (it only walked at 1.46 px per tick against the player's 4, and the slam fired on its
+> timer from anywhere, so it usually hit nothing).
+>
+> - **Aimed claws:** swipe and combo blows hit a `StrikeZone`, a 28 px strip running 40 px
+>   past the boss's edge on the side nearest the aim, centred across on the aim point (kept
+>   within the boss's extent). The aim is locked when the blow starts and the strip is shaded on
+>   the ground, so a sidestep or getting behind the boss dodges it. Too close but off to one
+>   side, the boss sidesteps to line up instead of swiping.
+> - **Combo:** after the first claw it locks on the player's position and dashes in a straight
+>   line there at 3x speed (was a 2x chase that followed the player), from up to 4 tiles (was 3).
+> - **Slam:** now sends a ground-bound 40 px shockwave (`GroundWave`) at 5 px per tick for up to
+>   10 tiles, 4 damage; walls and water stop it. It is only started when the player is beyond
+>   swipe reach and the wave would reach them along clear ground (`CombatContext.hasGroundPath`),
+>   so it no longer whiffs. Cooldown 5 s calm, 3.5 s enraged (was 6 s and 4 s).
+> - **Leap** (new): for a player 5 to 10 tiles away, every 6 s (4 s enraged). It marks a landing
+>   spot beside the player (padded 16 px), crouches 0.2 s, flies over anything for 0.6 s along a
+>   48 px arc, and deals 2 if the player is still there. It plays the walk sheet, since the pack
+>   has no jump.
+> - **Lockout:** 0.5 s (0.3 s enraged) after every move before another may start.
+> - **Shove:** `ShovingBehavior` wraps the boss; a touching player is knocked back with no damage.
+> - **Health:** 20, plus 5 per return (was 25 + 10).
+>
+> **Follow-up (2026-12-03, Aayaan): review fixes and boss bar.** An independent review found
+> three edge cases, now fixed: a shockwave could hurt the player through a wall corner within a
+> single step (a ground-bound missile now has to reach the player without crossing a wall or
+> water); another mob could walk onto the leap's landing spot mid-flight (the spot is now
+> claimed until touchdown and counts as occupied for spacing); and the combo dash could slide
+> along a wall and curve back (it now charges in a straight line and stops when blocked). The
+> boss bar's per-point segments were uneven (20 health into 224 px on a 4 px grid), so it now
+> shows quarter notches and a pale stretch of lost health after each hit; the boss gets no
+> small bar over its head.
+>
+> The straight dash then turned out to be stopped dead by the boss's own mobs, which crowd the
+> player: on the real map, 64 of 70 measured dashes were cut short, most without moving at all.
+> The dash now barges through other mobs (`CombatContext.getGroundSpace()`, which checks only
+> the world and walkable ground); in the same measurement only 2 of 24 dashes failed to move,
+> both against a wall. After playtesting, the user preferred the dash sliding along walls
+> ("wall dashing was pretty cool"), so the review's no-slide fix was reverted and the dash
+> slides along walls again, still heading for its locked point.
+
+> **Update (2026-12-03, Aayaan): werebear boss and hit feedback.**
+>
+> - **Flinch:** `Enemy.takeDamage` now marks a surviving enemy as hurt and restarts a hurt
+>   timer, which the interactor advances each tick. Each mob's sprite plays its pack Hurt sheet
+>   (four frames with a built-in red flash) once from that hit, unless an attack is playing, so
+>   wind-ups stay readable. The flinch is only visual: it does not interrupt movement or
+>   attacks, because the game was already too easy to kite.
+> - **Boss waves:** `BossWaveRoster` wraps the normal roster. Every fifth wave is built exactly
+>   as usual, then its first slime (or its last mob, if it rolled none) becomes the werebear.
+>   The boss has 20 health, plus 5 per earlier boss wave (lowered from 25 + 10 after playtesting), and clearing its wave heals 3 (the
+>   wave records its heal as it starts, so the interactor stays stateless).
+> - **Size:** the werebear's idle and walk art spans 21 x 19 sheet pixels. Drawn at exactly 3x,
+>   its hitbox is 63 x 57, which still fits the dungeon's 2-tile corridors: route cells are
+>   tile-aligned, so any box up to 64 px routes like the orc. In a 12-spot probe (3 mobs each,
+>   40 s, still player), werebear-sized mobs got within 2 tiles 32/36 times, the same as
+>   orc-sized ones.
+> - **Moves** (`TimedMove` Strategy, picked by `BossBehavior`, timed to the art at 6 ticks per
+>   frame): slam (Attack03, spikes on frame 5, 4 damage within 2 tiles) whenever its own
+>   cooldown is over, wherever the player is, the first one coming a whole cooldown after the
+>   boss appears; swipe (Attack01, claw on frame 5, 3 damage within 40 px); lunge combo
+>   (Attack02, blows on frames 4 and 9, 2 damage each, chasing at twice its speed in between),
+>   started from up to 3 tiles away. Swipe and combo share one cooldown.
+> - **Enraged:** at half health (and not mid-move) it plays a roar (its Hurt sheet), speeds up
+>   by 30% for good and switches from the calm pace (2 s attacks, 6 s slams) to the enraged one
+>   (1.2 s and 4 s). It is drawn tinted red, and its health panel's fill turns orange and its portrait red.
+
 > **Update (2026-12-02, Aayaan): later waves are faster.** Playtesting showed the player
 > (4 px per tick, at least 2.2x any mob) could kite whole waves in circles. Every wave after the
 > first now multiplies each kind's base speed by `1 + min((n - 1) * 0.03, 0.30)`: +3% per wave,

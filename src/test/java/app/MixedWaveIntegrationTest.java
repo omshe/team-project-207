@@ -149,7 +149,24 @@ class MixedWaveIntegrationTest {
                 sprites.get(Main.ARCHER).getAttackAnimationTicks());
         assertTrue(Main.ORC_STRIKE_TICKS < Main.ORC_SWING_TICKS);
         assertTrue(Main.ARCHER_RELEASE_TICKS < Main.ARCHER_SHOT_TICKS);
-        assertEquals(3, sprites.size());
+        assertEquals(4, sprites.size());
+    }
+
+    @Test
+    void werebearMovesMatchTheirArtwork() {
+        EnemySprite werebear = Main.createMobSprites().get(Main.WEREBEAR);
+
+        assertEquals(Main.SWIPE_TICKS, werebear.getAttackAnimationTicks(Main.WEREBEAR_SWIPE));
+        assertEquals(Main.COMBO_TICKS, werebear.getAttackAnimationTicks(Main.WEREBEAR_COMBO));
+        assertEquals(Main.SLAM_TICKS, werebear.getAttackAnimationTicks(Main.WEREBEAR_SLAM));
+        assertEquals(Main.ROAR_TICKS, werebear.getAttackAnimationTicks(Main.WEREBEAR_ROAR));
+        assertTrue(werebear.getAttackAnimationTicks(Main.WEREBEAR_LEAP) > 0);
+        // Each blow lands on the frame where the art shows it: frames 5, 4 and 9, and 5.
+        int frame = Main.WEREBEAR_TICKS_PER_FRAME;
+        assertEquals(5 * frame, Main.SWIPE_STRIKE_TICKS);
+        assertEquals(4 * frame, Main.COMBO_FIRST_STRIKE_TICKS);
+        assertEquals(9 * frame, Main.COMBO_SECOND_STRIKE_TICKS);
+        assertEquals(5 * frame, Main.SLAM_STRIKE_TICKS);
     }
 
     @Test

@@ -10,15 +10,19 @@ import java.awt.Graphics2D;
 import java.util.Map;
 
 /**
- * Draws the mob-wave part of the screen: every enemy, their arrows, health bars, the wave heading
- * (below the player's health HUD), and any status message. {@code GamePanel} calls it while
- * painting. It only reads the {@link EnemyWaveViewModel}; it never changes the game.
+ * Draws the mob-wave part of the screen: the danger zones of blows being wound up, every
+ * enemy, their missiles (arrows, shockwaves), health bars, the wave heading (below the
+ * player's health HUD), the boss health bar while a boss is alive, and any status message.
+ * {@code GamePanel} calls it while painting. It only reads the {@link EnemyWaveViewModel}; it
+ * never changes the game.
  *
  * <p>For checking collisions by eye, it can also outline each living enemy's hitbox (see
  * {@link #toggleHitboxOverlay()}). Defeated enemies have no hitbox, so they get no outline.
  */
 public class EnemyWaveLayer {
     private static final int TEXT_MARGIN = 12;
+    /** The game window's width, used when no boss bar is passed in. */
+    static final int DEFAULT_SCREEN_WIDTH = 960;
     /** The heading sits under the player's health HUD, which ends at y = 108. */
     private static final int HEADING_TOP = 120;
     private static final Font HEADING_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 16);
@@ -33,11 +37,15 @@ public class EnemyWaveLayer {
     private static final Font HEAL_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 18);
     private static final Color HEAL_COLOR = new Color(110, 230, 110);
     private static final Color HEAL_OUTLINE_COLOR = new Color(31, 26, 26);
+    // A danger zone is a see-through red patch with a firmer red edge, drawn on the ground.
+    static final Color DANGER_FILL = new Color(220, 40, 30, 70);
+    private static final Color DANGER_EDGE = new Color(235, 60, 45, 170);
 
     private final EnemyWaveViewModel viewModel;
     private final Map<String, EnemySprite> sprites;
     private final EnemyHealthBar healthBar;
-    private final ArrowSprite arrowSprite;
+    private final Map<String, MissileSprite> projectileSprites;
+    private final BossHealthBar bossBar;
     private volatile boolean showHitboxes;
 
     /**
@@ -50,10 +58,47 @@ public class EnemyWaveLayer {
      */
     public EnemyWaveLayer(EnemyWaveViewModel viewModel, Map<String, EnemySprite> sprites,
                           EnemyHealthBar healthBar, ArrowSprite arrowSprite) {
+        this(viewModel, sprites, healthBar, arrowSprite,
+                new BossHealthBar(DEFAULT_SCREEN_WIDTH));
+    }
+
+    /**
+     * Creates the layer for several kinds of mob, with a boss bar.
+     *
+     * @param viewModel   the mob-wave view model to read
+     * @param sprites     how to draw each kind of mob, by type ID
+     * @param healthBar   how to draw each damaged enemy's health
+     * @param arrowSprite how to draw the mobs' arrows
+     * @param bossBar     how to draw a living boss's health along the top of the screen
+     */
+    public EnemyWaveLayer(EnemyWaveViewModel viewModel, Map<String, EnemySprite> sprites,
+                          EnemyHealthBar healthBar, ArrowSprite arrowSprite,
+                          BossHealthBar bossBar) {
+        this(viewModel, sprites, healthBar,
+                Map.<String, MissileSprite>of(EnemyProjectileDisplayData.ARROW, arrowSprite),
+                bossBar);
+    }
+
+    /**
+     * Creates the layer for several kinds of mob and missile, with a boss bar.
+     *
+     * @param viewModel         the mob-wave view model to read
+     * @param sprites           how to draw each kind of mob, by type ID
+     * @param healthBar         how to draw each damaged enemy's health
+     * @param projectileSprites how to draw each kind of missile, by type ID; a missile of a
+     *                          kind not listed is drawn as an arrow if arrows are listed, and
+     *                          not drawn otherwise
+     * @param bossBar           how to draw a living boss's health at the top of the screen
+     */
+    public EnemyWaveLayer(EnemyWaveViewModel viewModel, Map<String, EnemySprite> sprites,
+                          EnemyHealthBar healthBar,
+                          Map<String, MissileSprite> projectileSprites,
+                          BossHealthBar bossBar) {
+        this.bossBar = bossBar;
         this.viewModel = viewModel;
         this.sprites = Map.copyOf(sprites);
         this.healthBar = healthBar;
-        this.arrowSprite = arrowSprite;
+        this.projectileSprites = Map.copyOf(projectileSprites);
     }
 
     /**
@@ -94,11 +139,20 @@ public class EnemyWaveLayer {
     EnemyWaveState paintWorld(Graphics2D graphics) {
         EnemyWaveState state = viewModel.getState();
 
+        // Danger zones lie on the ground, under every mob and missile.
+        for (EnemyDisplayData enemy : state.getEnemies()) {
+            if (enemy.hasDangerZone()) {
+                paintDangerZone(graphics, enemy.getDangerZone());
+            }
+        }
         for (EnemyDisplayData enemy : state.getEnemies()) {
             spriteFor(enemy).draw(graphics, enemy, state.getAnimationTick());
         }
-        for (EnemyProjectileDisplayData arrow : state.getProjectiles()) {
-            arrowSprite.draw(graphics, arrow);
+        for (EnemyProjectileDisplayData missile : state.getProjectiles()) {
+            MissileSprite sprite = projectileSpriteFor(missile);
+            if (sprite != null) {
+                sprite.draw(graphics, missile);
+            }
         }
         for (EnemyDisplayData enemy : state.getEnemies()) {
             healthBar.draw(graphics, enemy);
@@ -109,6 +163,24 @@ public class EnemyWaveLayer {
         return state;
     }
 
+    /** The sprite for a missile's kind, falling back to the arrow; {@code null} if neither. */
+    private MissileSprite projectileSpriteFor(EnemyProjectileDisplayData missile) {
+        MissileSprite sprite = projectileSprites.get(missile.getTypeId());
+        if (sprite == null) {
+            sprite = projectileSprites.get(EnemyProjectileDisplayData.ARROW);
+        }
+        return sprite;
+    }
+
+    /** Shades the area a blow being wound up will hit, so the player can step out of it. */
+    private static void paintDangerZone(Graphics2D graphics, EnemyDisplayData.Area zone) {
+        graphics.setColor(DANGER_FILL);
+        graphics.fillRect(zone.getLeft(), zone.getTop(), zone.getWidth(), zone.getHeight());
+        graphics.setColor(DANGER_EDGE);
+        graphics.drawRect(zone.getLeft(), zone.getTop(), zone.getWidth() - 1,
+                zone.getHeight() - 1);
+    }
+
     void paintHud(Graphics2D graphics, EnemyWaveState state) {
         graphics.setColor(Color.WHITE);
         graphics.setFont(HEADING_FONT);
@@ -116,6 +188,9 @@ public class EnemyWaveLayer {
         graphics.drawString(state.getWaveLabel(), TEXT_MARGIN, headingBaseline);
 
         paintHealPopup(graphics, state);
+        if (state.hasBossBar()) {
+            bossBar.draw(graphics, state.getBossBar());
+        }
 
         graphics.setColor(Color.ORANGE);
         graphics.setFont(MESSAGE_FONT);

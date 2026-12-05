@@ -16,9 +16,10 @@ public class EnemyWaveState {
     private final String healText;
     private final long ticksSinceHeal;
     private final long animationTick;
+    private final BossBarDisplayData bossBar;
 
     /**
-     * Creates a snapshot.
+     * Creates a snapshot with no boss bar.
      *
      * @param waveLabel     heading such as "Wave 1", or an empty string before the first wave
      * @param statusMessage a message for the player, or an empty string when there is none
@@ -34,6 +35,29 @@ public class EnemyWaveState {
                           List<EnemyDisplayData> enemies, long animationTick,
                           List<EnemyProjectileDisplayData> projectiles, String healText,
                           long ticksSinceHeal) {
+        this(waveLabel, statusMessage, enemies, animationTick, projectiles, healText,
+                ticksSinceHeal, null);
+    }
+
+    /**
+     * Creates a snapshot.
+     *
+     * @param waveLabel     heading such as "Wave 1", or an empty string before the first wave
+     * @param statusMessage a message for the player, or an empty string when there is none
+     * @param enemies       the enemies to draw; the list is copied defensively
+     * @param animationTick number of simulation ticks presented so far, used by the view to
+     *                      pick animation frames
+     * @param projectiles   the mob missiles to draw; the list is copied defensively
+     * @param healText      the latest wave-clear reward, such as "+1 HP", or an empty string if
+     *                      the player has not been healed yet
+     * @param ticksSinceHeal ticks since that reward, so the view can fade it out
+     * @param bossBar       the living boss's bar, or {@code null} when no boss is alive
+     */
+    public EnemyWaveState(String waveLabel, String statusMessage,
+                          List<EnemyDisplayData> enemies, long animationTick,
+                          List<EnemyProjectileDisplayData> projectiles, String healText,
+                          long ticksSinceHeal, BossBarDisplayData bossBar) {
+        this.bossBar = bossBar;
         this.waveLabel = waveLabel;
         this.statusMessage = statusMessage;
         this.enemies = Collections.unmodifiableList(new ArrayList<>(enemies));
@@ -113,5 +137,23 @@ public class EnemyWaveState {
      */
     public long getTicksSinceHeal() {
         return ticksSinceHeal;
+    }
+
+    /**
+     * Returns whether a boss is alive, so a boss health bar should be drawn.
+     *
+     * @return {@code true} if {@link #getBossBar()} has a bar to draw
+     */
+    public boolean hasBossBar() {
+        return bossBar != null;
+    }
+
+    /**
+     * Returns the living boss's health bar values.
+     *
+     * @return the bar, or {@code null} when no boss is alive (see {@link #hasBossBar()})
+     */
+    public BossBarDisplayData getBossBar() {
+        return bossBar;
     }
 }
