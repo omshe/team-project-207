@@ -109,8 +109,8 @@ public class Main {
     private static final int TILE_SIZE = 32;
     private static final String DUNGEON_MAP = "dungeon1.txt";
     private static final String STARTING_MAP = DUNGEON_MAP;
-    private static final int DUNGEON_START_COLUMN = 44;
-    private static final int DUNGEON_START_ROW = 36;
+    private static final int DUNGEON_START_COLUMN = 59;
+    private static final int DUNGEON_START_ROW = 46;
     // The main menu shows the same wizard twice as large as in the arena.
     private static final int MENU_WIZARD_SCALE = 6;
     // The player starts with 10 health; each slime hit takes 1.

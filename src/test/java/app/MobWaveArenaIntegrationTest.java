@@ -342,9 +342,9 @@ class MobWaveArenaIntegrationTest {
     /** Chases a lone dungeon slime at a still player; returns whether it ever touches them. */
     private static boolean dungeonSlimeReaches(double slimeX, double slimeY, double playerX,
                                                double playerY, int maxTicks) throws Exception {
-        Hitbox target = new Hitbox(playerX, playerY, 48, 48);
-        return dungeonSlimeTicksToReach(dungeonChase(), dungeonTerrain(), slimeX, slimeY,
-                target, maxTicks) >= 0;
+        Hitbox target = new Hitbox(playerX + 480, playerY + 320, 48, 48);
+        return dungeonSlimeTicksToReach(dungeonChase(), dungeonTerrain(),
+                slimeX + 480, slimeY + 320, target, maxTicks) >= 0;
     }
 
     @Test
@@ -374,11 +374,11 @@ class MobWaveArenaIntegrationTest {
         // tiles count as next to the player can change within one tile.
         StandableArea terrain = dungeonTerrain();
         FlowFieldChase reused = dungeonChase();
-        reused.chase(new Enemy(2560, 1472, 56, 34, 1.8), new Hitbox(2512, 1569, 48, 48),
+        reused.chase(new Enemy(3040, 1792, 56, 34, 1.8), new Hitbox(2992, 1889, 48, 48),
                 (current, next) -> terrain.isStandable(next), terrain);
-        Hitbox moved = new Hitbox(2496, 1599, 48, 48);
-        int fresh = dungeonSlimeTicksToReach(dungeonChase(), terrain, 2560, 1536, moved, 2000);
-        int afterReuse = dungeonSlimeTicksToReach(reused, terrain, 2560, 1536, moved, 2000);
+        Hitbox moved = new Hitbox(2976, 1919, 48, 48);
+        int fresh = dungeonSlimeTicksToReach(dungeonChase(), terrain, 3040, 1856, moved, 2000);
+        int afterReuse = dungeonSlimeTicksToReach(reused, terrain, 3040, 1856, moved, 2000);
         assertTrue(fresh >= 0, "a fresh route never reached the player");
         assertEquals(fresh, afterReuse);
     }

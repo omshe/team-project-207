@@ -52,8 +52,8 @@ class DungeonMapTest {
         List<Point> gateFeet = List.of(new Point(15, 3), new Point(9, 6), new Point(78, 6),
                 new Point(35, 25), new Point(75, 25), new Point(7, 46));
         for (Point left : gateFeet) {
-            assertFalse(map.getTile(left.x, left.y).isWalkable(), "Left side at " + left);
-            assertFalse(map.getTile(left.x + 1, left.y).isWalkable(), "Right side at " + left);
+            assertFalse(dungeonTile(map, left.x, left.y).isWalkable(), "Left side at " + left);
+            assertFalse(dungeonTile(map, left.x + 1, left.y).isWalkable(), "Right side at " + left);
         }
     }
 
@@ -65,10 +65,13 @@ class DungeonMapTest {
                 new Point(74, 33), new Point(85, 33), new Point(16, 48), new Point(14, 52),
                 new Point(47, 53), new Point(34, 55), new Point(86, 55), new Point(20, 58));
         for (Point left : leftEdges) {
-            assertTrue(map.getTile(left.x - 1, left.y).isWalkable(), "West approach at " + left);
-            assertFalse(map.getTile(left.x, left.y).isWalkable(), "West wall tile at " + left);
-            assertFalse(map.getTile(left.x + 1, left.y).isWalkable(), "East wall tile at " + left);
-            assertTrue(map.getTile(left.x + 2, left.y).isWalkable(), "East approach at " + left);
+            assertTrue(dungeonTile(map, left.x - 1, left.y).isWalkable(),
+                    "West approach at " + left);
+            assertFalse(dungeonTile(map, left.x, left.y).isWalkable(), "West wall tile at " + left);
+            assertFalse(dungeonTile(map, left.x + 1, left.y).isWalkable(),
+                    "East wall tile at " + left);
+            assertTrue(dungeonTile(map, left.x + 2, left.y).isWalkable(),
+                    "East approach at " + left);
         }
     }
 
@@ -77,7 +80,8 @@ class DungeonMapTest {
         TileMap map = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
                 .load(DUNGEON);
         for (Point corner : List.of(new Point(24, 27), new Point(64, 50), new Point(62, 51))) {
-            assertTrue(map.getTile(corner.x, corner.y).isWalkable(), "Passage corner " + corner);
+            assertTrue(dungeonTile(map, corner.x, corner.y).isWalkable(),
+                    "Passage corner " + corner);
         }
     }
 
@@ -88,8 +92,8 @@ class DungeonMapTest {
         assertPoolAndBank(map, new Rectangle(45, 8, 6, 2), new Rectangle(41, 10, 14, 4),
                 new Rectangle(45, 14, 6, 3));
         assertPoolAndBank(map, new Rectangle(6, 33, 7, 5));
-        assertPoolAndBank(map, new Rectangle(66, 52, 5, 1), new Rectangle(64, 53, 9, 5),
-                new Rectangle(66, 58, 5, 1));
+        assertPoolAndBank(map, new Rectangle(67, 53, 3, 1), new Rectangle(65, 54, 7, 3),
+                new Rectangle(67, 57, 3, 1));
     }
 
     private void assertPoolAndBank(TileMap map, Rectangle... waterSections) {
@@ -99,7 +103,7 @@ class DungeonMapTest {
                     Point tile = new Point(col, row);
                     boolean onBank = Arrays.stream(waterSections)
                             .noneMatch(water -> water.contains(tile));
-                    assertEquals(onBank, map.getTile(col, row).isWalkable(),
+                    assertEquals(onBank, dungeonTile(map, col, row).isWalkable(),
                             "Unexpected pool collision at (" + col + ", " + row + ")");
                 }
             }
@@ -111,8 +115,8 @@ class DungeonMapTest {
         CachingMapDataAccessObject maps = new CachingMapDataAccessObject(
                 new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE));
         TileMap map = maps.load(DUNGEON);
-        assertEquals(3072, map.getWidthInPixels());
-        assertEquals(2048, map.getHeightInPixels());
+        assertEquals(4032, map.getWidthInPixels());
+        assertEquals(2688, map.getHeightInPixels());
 
         BufferedImage canvas = new BufferedImage(map.getWidthInPixels(), map.getHeightInPixels(),
                 BufferedImage.TYPE_INT_ARGB);
@@ -136,11 +140,11 @@ class DungeonMapTest {
         TileMap map = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), TILE_SIZE)
                 .load(DUNGEON);
         Player player = Main.createSession(DUNGEON, map).getPlayer();
-        assertEquals(1408, player.getX());
-        assertEquals(1152, player.getY());
+        assertEquals(1888, player.getX());
+        assertEquals(1472, player.getY());
         assertEquals(48, player.getSize());
-        for (int row = 36; row <= 37; row++) {
-            for (int col = 44; col <= 45; col++) {
+        for (int row = 46; row <= 47; row++) {
+            for (int col = 59; col <= 60; col++) {
                 assertTrue(map.getTile(col, row).isWalkable());
             }
         }
@@ -149,13 +153,13 @@ class DungeonMapTest {
     @Test
     void rejectsSpawnThatOverlapsOneBlockedTileOrTheMapEdge() {
         TileTypeRegistry types = MapBuilder.standardTileTypes();
-        TileType[][] tiles = new TileType[38][46];
+        TileType[][] tiles = new TileType[48][61];
         for (TileType[] row : tiles) {
             Arrays.fill(row, types.fromId(100));
         }
-        tiles[37][45] = types.fromId(500);
+        tiles[47][60] = types.fromId(500);
         TileMap blocked = new TileMap(tiles, TILE_SIZE);
-        TileMap tooShort = new TileMap(Arrays.copyOf(tiles, 37), TILE_SIZE);
+        TileMap tooShort = new TileMap(Arrays.copyOf(tiles, 47), TILE_SIZE);
 
         for (TileMap invalid : List.of(blocked, tooShort)) {
             IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
@@ -171,6 +175,10 @@ class DungeonMapTest {
         Player player = Main.createSession("level1.txt", arena).getPlayer();
         assertEquals(456, player.getX());
         assertEquals(296, player.getY());
+    }
+
+    private TileType dungeonTile(TileMap map, int column, int row) {
+        return map.getTile(column + 15, row + 10);
     }
 
     private void assertTileArtwork(TileMap map, BufferedImage canvas, int col, int row)

@@ -1431,14 +1431,15 @@ world position at the top-left of the window. Drawing subtracts this origin and 
 it back. The original 960 × 640 arena uses a fixed view. When the selected map is larger
 than the window, the panel follows the wizard in both directions.
 
-`maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
+`maps/dungeon1.txt` is 126 × 84 tiles at 32 × 32 pixels, giving a 4032 × 2688 world in the
 960 × 640 window. IDs 100–244 are walkable and 500–832 are blocked, with images at
-`tiles/dungeon/<ID>.png`. The wizard's top-left corner starts at tile (44, 36), world pixel
-(1408, 1152). Movement, knockback, wave spawning and projectile travel use the loaded map's
+`tiles/dungeon/<ID>.png`. The wizard's top-left corner starts at tile (59, 46), world pixel
+(1888, 1472). Movement, knockback, wave spawning and projectile travel use the loaded map's
 pixel dimensions. The original arena uses its centred spawn when selected.
 
-The camera can extend beyond the map; uncovered space is black. The dungeon has no added
-padding. One camera snapshot follows the same player display state used to draw the frame:
+The dungeon includes tile 500 padding: 15 columns on each side and 10 rows at the top and
+bottom. This covers half the 960 × 640 viewport beyond each original dungeon edge.
+One camera snapshot follows the same player display state used to draw the frame:
 
 ```text
 cameraX = playerCentreX - viewportWidth / 2
