@@ -106,6 +106,10 @@ public class Main {
     private static final int SCREEN_WIDTH = 960;
     private static final int SCREEN_HEIGHT = 640;
     private static final int PLAYER_SIZE = 48;
+    // Walls and water stop only a 32 x 16 box at the wizard's feet, so its head and body can
+    // overlap them and the dungeon's 64 px corridors leave 32 px of room to spare across.
+    static final int PLAYER_FEET_WIDTH = 32;
+    static final int PLAYER_FEET_HEIGHT = 16;
     private static final double PLAYER_SPEED = 4;
     private static final int TILE_SIZE = 32;
     private static final String DUNGEON_MAP = "dungeon1.txt";
@@ -378,7 +382,8 @@ public class Main {
             x = (terrain.getWidthInPixels() - PLAYER_SIZE) / 2.0;
             y = (terrain.getHeightInPixels() - PLAYER_SIZE) / 2.0;
         }
-        Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH, health);
+        Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH, health,
+                PLAYER_FEET_WIDTH, PLAYER_FEET_HEIGHT);
         InMemoryEnemyWaveDataAccessObject session =
                 new InMemoryEnemyWaveDataAccessObject(player, wave, terrain, new Shield());
         if (!session.isWalkable(new Hitbox(x, y, PLAYER_SIZE, PLAYER_SIZE))) {

@@ -2,6 +2,7 @@ package entity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -157,5 +158,61 @@ class PlayerTest {
         assertEquals(20, box.getY(), 0);
         assertEquals(48, box.getWidth(), 0);
         assertEquals(48, box.getHeight(), 0);
+    }
+
+    @Test
+    void feetAreCentredAlongTheBottomOfTheBox() {
+        Hitbox feet = new Player(100, 100, 48, 4, 10, 10, 32, 16).getFeetHitbox();
+
+        assertEquals(108, feet.getX(), DELTA);
+        assertEquals(132, feet.getY(), DELTA);
+        assertEquals(32, feet.getWidth(), DELTA);
+        assertEquals(16, feet.getHeight(), DELTA);
+    }
+
+    @Test
+    void withoutFeetSizeTheWholeBoxIsTheFeet() {
+        Player player = new Player(100, 100, 48, 4);
+
+        assertEquals(player.getHitbox().getX(), player.getFeetHitbox().getX(), DELTA);
+        assertEquals(player.getHitbox().getY(), player.getFeetHitbox().getY(), DELTA);
+        assertEquals(48, player.getFeetHitbox().getWidth(), DELTA);
+        assertEquals(48, player.getFeetHitbox().getHeight(), DELTA);
+    }
+
+    @Test
+    void onlyTheFeetStopAtWaterAbove() {
+        // Water fills row 0 (y 0..32).
+        TileMap waterAbove = TestTerrain.fromRows("0000", "1111", "1111", "1111");
+        Player player = new Player(16, 40, 48, 4, 10, 10, 32, 16);
+
+        for (int tick = 0; tick < 20; tick++) {
+            player.move(0, -1, waterAbove);
+        }
+
+        // The feet (y + 32 .. y + 48) stop at y = 32, so the body overlaps the water.
+        assertEquals(0, player.getY(), DELTA);
+    }
+
+    @Test
+    void onlyTheFeetStopAtWaterBeside() {
+        Player player = new Player(0, 40, 48, 4, 10, 10, 32, 16);
+
+        for (int tick = 0; tick < 20; tick++) {
+            player.move(1, 0, WATER_COLUMN);
+        }
+
+        // The feet (x + 8 .. x + 40) stop at the water's edge, x = 64.
+        assertEquals(24, player.getX(), DELTA);
+    }
+
+    @Test
+    void rejectsFeetThatDoNotFitTheBox() {
+        assertThrows(IllegalArgumentException.class, () -> new Player(0, 0, 48, 4, 10, 10, 0, 16));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Player(0, 0, 48, 4, 10, 10, 49, 16));
+        assertThrows(IllegalArgumentException.class, () -> new Player(0, 0, 48, 4, 10, 10, 32, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Player(0, 0, 48, 4, 10, 10, 32, 49));
     }
 }

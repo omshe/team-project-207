@@ -1,6 +1,7 @@
 package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -12,6 +13,7 @@ import data_access.InMemoryUpdateGameDataAccessObject;
 import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
+import entity.Hitbox;
 import entity.Player;
 import entity.TileMap;
 import interface_adapter.camera.CameraViewport;
@@ -251,27 +253,30 @@ class MapMovementIntegrationTest {
             boolean right = direction[0] > 0;
             for (int tick = 0; tick < walkTicks; tick++) {
                 movement.tick(up, down, left, right);
-                assertTrue(session.isWalkable(player.getHitbox()),
-                        "The wizard walked onto a wall or water at " + player.getX() + ", "
-                                + player.getY());
+                assertTrue(session.isWalkable(player.getFeetHitbox()),
+                        "The wizard's feet walked onto a wall or water at " + player.getX()
+                                + ", " + player.getY());
             }
-            double stoppedX = player.getX();
-            double stoppedY = player.getY();
+            Hitbox stopped = player.getFeetHitbox();
             movement.tick(up, down, left, right);
-            assertEquals(stoppedX, player.getX(), 0);
-            assertEquals(stoppedY, player.getY(), 0);
-            // Stopped flush against the wall: the wizard's leading edge sits on a tile border.
-            double leadingEdge = stoppedY;
+            assertEquals(stopped.getX(), player.getFeetHitbox().getX(), 0);
+            assertEquals(stopped.getY(), player.getFeetHitbox().getY(), 0);
+            // Stopped flush against the wall: the feet's leading edge sits on a tile border.
+            double leadingEdge = stopped.getY();
             if (down) {
-                leadingEdge = stoppedY + player.getSize();
+                leadingEdge = stopped.getBottom();
             }
             if (left) {
-                leadingEdge = stoppedX;
+                leadingEdge = stopped.getX();
             }
             if (right) {
-                leadingEdge = stoppedX + player.getSize();
+                leadingEdge = stopped.getRight();
             }
             assertEquals(0, leadingEdge % 32, 0);
+            if (up) {
+                assertFalse(session.isWalkable(player.getHitbox()),
+                        "Only the feet stop, so the body overlaps the wall above");
+            }
         }
     }
 
