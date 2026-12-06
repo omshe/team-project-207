@@ -49,7 +49,7 @@ final class RunSurface {
         this.run = run;
         final KeyboardInput keyboard = new KeyboardInput();
         final ShieldKey shieldKey = new ShieldKey();
-        EnemyWaveLayer enemies = Main.createEnemyWaveLayer(run.getWaveViewModel(), sprites, width);
+        EnemyWaveLayer enemies = Main.createEnemyWaveLayer(run.getWaveViewModel(), sprites);
         ProjectileLayer flight = new ProjectileLayer(run.getCastViewModel(),
                 projectiles.getSprites());
         panel = new GamePanel(run.getGameViewModel(), PlayerSprite.wizard(), map, enemies,

@@ -9,6 +9,7 @@ import interface_adapter.enemy_wave.BossBarDisplayData;
 import interface_adapter.enemy_wave.EnemyDisplayData;
 import interface_adapter.enemy_wave.EnemyWaveState;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
@@ -17,14 +18,15 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the boss HUD: a mirror of the player's in the top-right corner, with a fill that
- * drains away from the portrait and turns orange while the boss is enraged, even quarter
- * notches, and a pale stretch of lost health that holds and then drains after a hit.
+ * Checks the boss bar along the bottom of the screen: centred with its medallion, clear of the
+ * feedback toast, charging up when the boss appears, with a fill that drains away from the
+ * portrait and burns orange while the boss is enraged, even quarter notches, and a pale stretch
+ * of lost health that holds and then drains after a hit while the bar shakes.
  */
 class BossHealthBarTest {
-    private static final int SCREEN_WIDTH = 960;
-    private final BossHealthBar bar = new BossHealthBar(SCREEN_WIDTH,
-            Map.of("werebear", "werebear-face.png"));
+    private static final int WIDTH = 960;
+    private static final int HEIGHT = 640;
+    private final BossHealthBar bar = new BossHealthBar(Map.of("werebear", "werebear-face.png"));
 
     private static BossBarDisplayData boss(int health, boolean enraged) {
         return new BossBarDisplayData("werebear", "Werebear", health, 20, enraged);
@@ -35,170 +37,255 @@ class BossHealthBarTest {
     }
 
     private static BufferedImage draw(BossHealthBar bar, BossBarDisplayData values) {
-        BufferedImage canvas = new BufferedImage(SCREEN_WIDTH, 140, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage canvas = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
         try {
-            bar.draw(graphics, values);
+            bar.draw(graphics, values, WIDTH, HEIGHT);
         } finally {
             graphics.dispose();
         }
         return canvas;
     }
 
-    /** A pixel in the fill's middle row, the given distance left of the fill's right end. */
-    private int fillPixel(BufferedImage canvas, int fromRight) {
-        int middleRow = BossHealthBar.HUD_MARGIN + BossHealthBar.FILL_TOP + 10;
-        return canvas.getRGB(bar.fillRight() - fromRight, middleRow);
+    /** Draws the bar until its charge-up is over, and returns the last frame. */
+    private static BufferedImage settle(BossHealthBar bar, BossBarDisplayData values) {
+        BufferedImage canvas = null;
+        for (int frame = 0; frame < BossHealthBar.INTRO_FRAMES; frame++) {
+            canvas = draw(bar, values);
+        }
+        return canvas;
+    }
+
+    /** A pixel in the fill's middle row, the given distance right of the fill's left end. */
+    private static int fillPixel(BufferedImage canvas, int fromLeft) {
+        int fillLeft = BossHealthBar.barLeft(WIDTH) + BossHealthBar.FILL_INSET;
+        int middleRow = BossHealthBar.barTop(HEIGHT) + BossHealthBar.FILL_INSET
+                + BossHealthBar.FILL_HEIGHT / 2;
+        return canvas.getRGB(fillLeft + fromLeft, middleRow);
+    }
+
+    private static int green(int argb) {
+        return (argb >> 8) & 0xFF;
     }
 
     @Test
-    void hudMirrorsThePlayersInTheTopRightCorner() {
-        assertEquals(SCREEN_WIDTH - 12 - 96, bar.panelLeft());
-        assertEquals(bar.panelLeft() + 16 - BossHealthBar.FRAME_WIDTH, bar.frameLeft());
-        assertTrue(bar.frameLeft() > EnemyWaveLayer.HEAL_POPUP_LEFT + 100);
-        assertEquals(bar.frameLeft() + 8 + 232 - 4, bar.fillRight());
+    void barIsCentredAlongTheBottomWithTheMedallionOverlappingItsLeftEnd() {
+        int left = BossHealthBar.medallionLeft(WIDTH);
+        int barRight = BossHealthBar.barLeft(WIDTH) + BossHealthBar.BAR_WIDTH;
+        assertEquals(left, WIDTH - barRight, 1);
+        assertTrue(BossHealthBar.barLeft(WIDTH) < left + BossHealthBar.MEDALLION_SIZE);
+        assertEquals(HEIGHT - BossHealthBar.BOTTOM_MARGIN,
+                BossHealthBar.barTop(HEIGHT) + BossHealthBar.BAR_HEIGHT);
+    }
+
+    @Test
+    void wholeHudStaysBelowTheFeedbackToast() {
+        BufferedImage canvas = settle(bar, boss(20, true));
+        int toastBottom = HEIGHT - FeedbackToast.BOTTOM_GAP;
+        for (int y = 0; y < toastBottom; y++) {
+            for (int x = 0; x < WIDTH; x++) {
+                assertEquals(0, canvas.getRGB(x, y) >>> 24, "painted at " + x + ", " + y);
+            }
+        }
+    }
+
+    @Test
+    void barChargesUpWhenTheBossAppears() {
+        BossHealthBar fresh = new BossHealthBar();
+        int farEnd = BossHealthBar.FILL_FULL_WIDTH - 4;
+        BufferedImage firstFrame = draw(fresh, boss(20, false));
+        BufferedImage settled = settle(fresh, boss(20, false));
+
+        assertNotEquals(fillPixel(settled, farEnd), fillPixel(firstFrame, farEnd));
+        assertEquals(fillPixel(settled, 6), fillPixel(firstFrame, 6));
+        assertEquals(BossHealthBar.fillWidth(20, 20),
+                fresh.advance(boss(20, false), BossHealthBar.fillWidth(20, 20)));
     }
 
     @Test
     void fillIsAnchoredAtThePortraitAndDrainsAwayFromIt() {
-        BufferedImage half = draw(bar, boss(10, false));
-        int nearPortrait = fillPixel(half, 5);
-        int farEnd = fillPixel(half, PlayerHealthHud.FILL_FULL_WIDTH - 5);
-        BufferedImage full = draw(bar, boss(20, false));
+        BufferedImage half = settle(new BossHealthBar(), boss(10, false));
+        BufferedImage full = settle(new BossHealthBar(), boss(20, false));
+        int farEnd = BossHealthBar.FILL_FULL_WIDTH - 5;
 
-        assertNotEquals(nearPortrait, farEnd);
-        assertEquals(nearPortrait, fillPixel(full, 5));
-        assertNotEquals(farEnd, fillPixel(full, PlayerHealthHud.FILL_FULL_WIDTH - 5));
+        assertNotEquals(fillPixel(half, 5), fillPixel(half, farEnd));
+        assertEquals(fillPixel(full, 5), fillPixel(half, 5));
+        assertNotEquals(fillPixel(half, farEnd), fillPixel(full, farEnd));
+    }
+
+    @Test
+    void fillWidthKeepsToTheGridAndShowsAnyHealthLeft() {
+        assertEquals(BossHealthBar.FILL_FULL_WIDTH, BossHealthBar.fillWidth(20, 20));
+        assertEquals(BossHealthBar.FILL_FULL_WIDTH / 2, BossHealthBar.fillWidth(10, 20));
+        assertEquals(2, BossHealthBar.fillWidth(1, 1000));
+        assertEquals(0, BossHealthBar.fillWidth(0, 20));
+        assertEquals(0, BossHealthBar.fillWidth(7, 25) % 2);
     }
 
     @Test
     void notchesSplitTheBarIntoEqualQuartersOnThePixelGrid() {
-        int fillRight = bar.fillRight();
+        int fillLeft = BossHealthBar.barLeft(WIDTH) + BossHealthBar.FILL_INSET;
+        int previous = fillLeft;
         for (int part = 1; part < BossHealthBar.NOTCH_PARTS; part++) {
-            int gap = BossHealthBar.notchX(fillRight, part - 1)
-                    - BossHealthBar.notchX(fillRight, part);
-            assertEquals(56, gap);
-            assertEquals(0, gap % PlayerHealthHud.FILL_STEP);
+            int notch = BossHealthBar.notchX(fillLeft, part);
+            assertEquals(BossHealthBar.FILL_FULL_WIDTH / BossHealthBar.NOTCH_PARTS,
+                    notch - previous);
+            assertEquals(0, (notch - fillLeft) % 2);
+            previous = notch;
         }
     }
 
     @Test
     void fullBarLooksTheSameWhateverTheMaximumHealth() {
-        // No segment per point of health, so 20, 25 and 30 health draw the same bar (only the
-        // "n / n" text in the middle differs). Compare the quarter nearest the far end.
-        BufferedImage twenty = draw(new BossHealthBar(SCREEN_WIDTH), boss(20, 20));
-        BufferedImage thirty = draw(new BossHealthBar(SCREEN_WIDTH), boss(30, 30));
-        int middleRow = BossHealthBar.HUD_MARGIN + BossHealthBar.FILL_TOP + 10;
-        int farEnd = bar.fillRight() - PlayerHealthHud.FILL_FULL_WIDTH;
+        // No segment per point of health, so 20 and 30 health draw the same fill (only the
+        // "n / n" text above it differs).
+        BufferedImage twenty = settle(new BossHealthBar(), boss(20, 20));
+        BufferedImage thirty = settle(new BossHealthBar(), boss(30, 30));
 
-        for (int x = farEnd; x < farEnd + PlayerHealthHud.FILL_FULL_WIDTH / 4; x++) {
-            assertEquals(twenty.getRGB(x, middleRow), thirty.getRGB(x, middleRow), "x " + x);
+        for (int x = 0; x < BossHealthBar.FILL_FULL_WIDTH; x++) {
+            assertEquals(fillPixel(twenty, x), fillPixel(thirty, x), "x " + x);
         }
     }
 
     @Test
     void lostHealthHoldsAfterHitThenDrainsToTheFill() {
-        BossHealthBar fresh = new BossHealthBar(SCREEN_WIDTH);
-        int full = PlayerHealthHud.fillWidth(20, 20);
-        int afterHit = PlayerHealthHud.fillWidth(14, 20);
-        assertEquals(full, fresh.updateTrail(boss(20, false), full), 1e-9);
+        BossHealthBar fresh = new BossHealthBar();
+        int full = BossHealthBar.fillWidth(20, 20);
+        int afterHit = BossHealthBar.fillWidth(14, 20);
+        fresh.advance(boss(20, false), full);
+        assertEquals(full, fresh.trailWidth(), 1e-9);
 
-        assertEquals(full, fresh.updateTrail(boss(14, false), afterHit), 1e-9);
+        fresh.advance(boss(14, false), afterHit);
+        assertEquals(full, fresh.trailWidth(), 1e-9);
         for (int frame = 0; frame < BossHealthBar.TRAIL_HOLD_FRAMES; frame++) {
-            assertEquals(full, fresh.updateTrail(boss(14, false), afterHit), 1e-9);
+            fresh.advance(boss(14, false), afterHit);
+            assertEquals(full, fresh.trailWidth(), 1e-9);
         }
-        assertEquals(full - BossHealthBar.TRAIL_DRAIN_PER_FRAME,
-                fresh.updateTrail(boss(14, false), afterHit), 1e-9);
+        fresh.advance(boss(14, false), afterHit);
+        assertEquals(full - BossHealthBar.TRAIL_DRAIN_PER_FRAME, fresh.trailWidth(), 1e-9);
         for (int frame = 0; frame < 100; frame++) {
-            fresh.updateTrail(boss(14, false), afterHit);
+            fresh.advance(boss(14, false), afterHit);
         }
-        assertEquals(afterHit, fresh.updateTrail(boss(14, false), afterHit), 1e-9);
+        assertEquals(afterHit, fresh.trailWidth(), 1e-9);
     }
 
     @Test
     void anotherHitRestartsTheHoldWithoutMovingTheStretch() {
-        BossHealthBar fresh = new BossHealthBar(SCREEN_WIDTH);
-        int full = PlayerHealthHud.fillWidth(20, 20);
-        fresh.updateTrail(boss(20, false), full);
-        fresh.updateTrail(boss(14, false), PlayerHealthHud.fillWidth(14, 20));
+        BossHealthBar fresh = new BossHealthBar();
+        int full = BossHealthBar.fillWidth(20, 20);
+        fresh.advance(boss(20, false), full);
+        fresh.advance(boss(14, false), BossHealthBar.fillWidth(14, 20));
         for (int frame = 0; frame < BossHealthBar.TRAIL_HOLD_FRAMES - 1; frame++) {
-            fresh.updateTrail(boss(14, false), PlayerHealthHud.fillWidth(14, 20));
+            fresh.advance(boss(14, false), BossHealthBar.fillWidth(14, 20));
         }
 
-        fresh.updateTrail(boss(11, false), PlayerHealthHud.fillWidth(11, 20));
+        fresh.advance(boss(11, false), BossHealthBar.fillWidth(11, 20));
         for (int frame = 0; frame < BossHealthBar.TRAIL_HOLD_FRAMES; frame++) {
-            assertEquals(full, fresh.updateTrail(boss(11, false),
-                    PlayerHealthHud.fillWidth(11, 20)), 1e-9);
+            fresh.advance(boss(11, false), BossHealthBar.fillWidth(11, 20));
+            assertEquals(full, fresh.trailWidth(), 1e-9);
         }
     }
 
     @Test
     void healingOrNewBossResetsTheStretchToTheFill() {
-        BossHealthBar fresh = new BossHealthBar(SCREEN_WIDTH);
-        fresh.updateTrail(boss(20, false), PlayerHealthHud.fillWidth(20, 20));
-        fresh.updateTrail(boss(10, false), PlayerHealthHud.fillWidth(10, 20));
+        BossHealthBar fresh = new BossHealthBar();
+        fresh.advance(boss(20, false), BossHealthBar.fillWidth(20, 20));
+        fresh.advance(boss(10, false), BossHealthBar.fillWidth(10, 20));
 
         // The boss returns with more health: a new bar, nothing lost yet.
-        int returned = PlayerHealthHud.fillWidth(25, 25);
-        assertEquals(returned, fresh.updateTrail(boss(25, 25), returned), 1e-9);
-        int lower = PlayerHealthHud.fillWidth(5, 25);
-        fresh.updateTrail(boss(5, 25), lower);
-        assertEquals(returned, fresh.updateTrail(boss(5, 25), lower), 1e-9);
+        int returned = BossHealthBar.fillWidth(25, 25);
+        fresh.advance(boss(25, 25), returned);
+        assertEquals(returned, fresh.trailWidth(), 1e-9);
+        int lower = BossHealthBar.fillWidth(5, 25);
+        fresh.advance(boss(5, 25), lower);
+        assertEquals(returned, fresh.trailWidth(), 1e-9);
+    }
+
+    @Test
+    void hitShakesTheBarBriefly() {
+        BossHealthBar fresh = new BossHealthBar();
+        fresh.advance(boss(20, false), BossHealthBar.fillWidth(20, 20));
+        assertEquals(0, fresh.shakeOffset());
+
+        fresh.advance(boss(15, false), BossHealthBar.fillWidth(15, 20));
+        assertNotEquals(0, fresh.shakeOffset());
+        for (int frame = 0; frame < BossHealthBar.SHAKE_FRAMES; frame++) {
+            fresh.advance(boss(15, false), BossHealthBar.fillWidth(15, 20));
+        }
+        assertEquals(0, fresh.shakeOffset());
     }
 
     @Test
     void lostHealthIsDrawnPaleBetweenTheFillAndWhereItWas() {
-        BossHealthBar fresh = new BossHealthBar(SCREEN_WIDTH);
-        draw(fresh, boss(20, false));
+        BossHealthBar fresh = new BossHealthBar();
+        settle(fresh, boss(20, false));
         BufferedImage afterHit = draw(fresh, boss(10, false));
-        BufferedImage settled = draw(new BossHealthBar(SCREEN_WIDTH), boss(10, false));
-        int middleRow = BossHealthBar.HUD_MARGIN + BossHealthBar.FILL_TOP + 10;
-        int inLostPart = bar.fillRight() - PlayerHealthHud.FILL_FULL_WIDTH + 10;
+        BufferedImage settled = settle(new BossHealthBar(), boss(10, false));
+        int inLostPart = BossHealthBar.fillWidth(10, 20) + 10;
 
-        int pale = afterHit.getRGB(inLostPart, middleRow);
-        assertTrue(((pale >> 8) & 0xFF) > 150, "pale, not dark trough");
-        assertNotEquals(pale, settled.getRGB(inLostPart, middleRow));
-        assertTrue(BossHealthBar.toPale(BossHealthBar.toOrange(new BufferedImage(1, 1,
-                BufferedImage.TYPE_INT_ARGB))).getRGB(0, 0) >>> 24 == 0, "keeps alpha");
+        int pale = fillPixel(afterHit, inLostPart);
+        assertTrue(green(pale) > 150, "pale, not dark trough");
+        assertNotEquals(pale, fillPixel(settled, inLostPart));
     }
 
     @Test
-    void enragedFillIsOrangeAndPortraitIsTinted() {
-        BufferedImage calm = draw(bar, boss(20, false));
-        BufferedImage enraged = draw(bar, boss(20, true));
-        int calmFill = fillPixel(calm, 5);
-        int enragedFill = fillPixel(enraged, 5);
+    void paleColourMovesMostOfTheWayToWhiteAndKeepsAlpha() {
+        Color pale = BossHealthBar.toPale(new Color(100, 0, 255, 128));
 
-        // Orange keeps the red but gains green.
-        assertEquals((calmFill >> 16) & 0xFF, (enragedFill >> 16) & 0xFF);
-        assertTrue(((enragedFill >> 8) & 0xFF) > ((calmFill >> 8) & 0xFF));
-        int portraitX = bar.panelLeft() + 48;
-        assertNotEquals(calm.getRGB(portraitX, 60), enraged.getRGB(portraitX, 60));
+        assertEquals(Math.round(100 + 155 * 0.6), pale.getRed());
+        assertEquals(Math.round(255 * 0.6), pale.getGreen());
+        assertEquals(255, pale.getBlue());
+        assertEquals(128, pale.getAlpha());
     }
 
     @Test
-    void bossWithoutPortraitShowsAnEmptyPanel() {
-        BossHealthBar noPortraits = new BossHealthBar(SCREEN_WIDTH);
-        int portraitX = noPortraits.panelLeft() + 48;
+    void enragedFillBurnsOrangeAndPortraitIsTinted() {
+        BufferedImage calm = settle(new BossHealthBar(Map.of("werebear", "werebear-face.png")),
+                boss(20, false));
+        BufferedImage enraged = settle(new BossHealthBar(Map.of("werebear",
+                "werebear-face.png")), boss(20, true));
+
+        assertTrue(green(fillPixel(enraged, 20)) > green(fillPixel(calm, 20)) + 30);
+        int portraitX = BossHealthBar.medallionLeft(WIDTH) + BossHealthBar.MEDALLION_SIZE / 2;
+        int portraitY = BossHealthBar.barTop(HEIGHT) + BossHealthBar.BAR_HEIGHT / 2;
+        assertNotEquals(calm.getRGB(portraitX, portraitY), enraged.getRGB(portraitX, portraitY));
+    }
+
+    @Test
+    void enragedBossIsLabelledEnragedAfterItsName() {
+        BufferedImage calm = settle(new BossHealthBar(), boss(20, false));
+        BufferedImage enraged = settle(new BossHealthBar(), boss(20, true));
+
+        assertFalse(hasLabelOrange(calm));
+        assertTrue(hasLabelOrange(enraged));
+    }
+
+    /** Whether the strip just above the bar holds the orange "Enraged" lettering. */
+    private static boolean hasLabelOrange(BufferedImage canvas) {
+        int top = BossHealthBar.barTop(HEIGHT);
+        for (int y = top - 24; y < top; y++) {
+            for (int x = BossHealthBar.barLeft(WIDTH); x < WIDTH; x++) {
+                Color color = new Color(canvas.getRGB(x, y), true);
+                if (color.getAlpha() == 255 && color.getRed() > 230
+                        && color.getGreen() > 90 && color.getGreen() < 140
+                        && color.getBlue() < 100) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Test
+    void bossWithoutPortraitShowsAnEmptyMedallion() {
+        int portraitX = BossHealthBar.medallionLeft(WIDTH) + BossHealthBar.MEDALLION_SIZE / 2;
+        int portraitY = BossHealthBar.barTop(HEIGHT) + BossHealthBar.BAR_HEIGHT / 2;
 
         BufferedImage withPortrait = draw(bar, boss(20, false));
-        BufferedImage without = draw(noPortraits, boss(20, false));
+        BufferedImage without = draw(new BossHealthBar(), boss(20, false));
 
-        assertNotEquals(withPortrait.getRGB(portraitX, 60), without.getRGB(portraitX, 60));
-    }
-
-    @Test
-    void orangeFillKeepsAlphaAndRed() {
-        BufferedImage red = new BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB);
-        red.setRGB(0, 0, 0xFFEE4049);
-        red.setRGB(1, 0, 0x00000000);
-
-        BufferedImage orange = BossHealthBar.toOrange(red);
-
-        assertEquals(0xFF, orange.getRGB(0, 0) >>> 24);
-        assertEquals(0xEE, (orange.getRGB(0, 0) >> 16) & 0xFF);
-        assertEquals(Math.round(0xEE * 0.55), (orange.getRGB(0, 0) >> 8) & 0xFF);
-        assertEquals(0, orange.getRGB(1, 0) >>> 24);
+        assertNotEquals(withPortrait.getRGB(portraitX, portraitY),
+                without.getRGB(portraitX, portraitY));
     }
 
     @Test
@@ -213,7 +300,8 @@ class BossHealthBarTest {
         BufferedImage withBoss = paintHud(layer, bossAlive);
 
         assertFalse(Arrays.equals(pixels(withoutBoss), pixels(withBoss)));
-        assertEquals(fillPixel(draw(bar, boss(20, false)), 5), fillPixel(withBoss, 5));
+        assertEquals(fillPixel(draw(new BossHealthBar(), boss(20, false)), 8),
+                fillPixel(withBoss, 8));
     }
 
     private static int[] pixels(BufferedImage image) {
@@ -222,10 +310,10 @@ class BossHealthBarTest {
     }
 
     private static BufferedImage paintHud(EnemyWaveLayer layer, EnemyWaveState state) {
-        BufferedImage canvas = new BufferedImage(SCREEN_WIDTH, 140, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage canvas = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
         try {
-            layer.paintHud(graphics, state);
+            layer.paintHud(graphics, state, WIDTH, HEIGHT);
         } finally {
             graphics.dispose();
         }

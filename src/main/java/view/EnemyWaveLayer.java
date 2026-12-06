@@ -12,17 +12,18 @@ import java.util.Map;
 /**
  * Draws the mob-wave part of the screen: the danger zones of blows being wound up, every
  * enemy, their missiles (arrows, shockwaves), health bars, the wave heading (below the
- * player's health HUD), the boss health bar while a boss is alive, and any status message.
- * {@code GamePanel} calls it while painting. It only reads the {@link EnemyWaveViewModel}; it
- * never changes the game.
+ * player's health HUD), the boss health bar along the bottom while a boss is alive, and any
+ * status message. {@code GamePanel} calls it while painting. It only reads the
+ * {@link EnemyWaveViewModel}; it never changes the game.
  *
  * <p>For checking collisions by eye, it can also outline each living enemy's hitbox (see
  * {@link #toggleHitboxOverlay()}). Defeated enemies have no hitbox, so they get no outline.
  */
 public class EnemyWaveLayer {
     private static final int TEXT_MARGIN = 12;
-    /** The game window's width, used when no boss bar is passed in. */
+    /** The game window's size, used by {@link #paint(Graphics2D)}. */
     static final int DEFAULT_SCREEN_WIDTH = 960;
+    static final int DEFAULT_SCREEN_HEIGHT = 640;
     /** The heading sits under the player's health HUD, which ends at y = 108. */
     private static final int HEADING_TOP = 120;
     private static final Font HEADING_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 16);
@@ -58,8 +59,7 @@ public class EnemyWaveLayer {
      */
     public EnemyWaveLayer(EnemyWaveViewModel viewModel, Map<String, EnemySprite> sprites,
                           EnemyHealthBar healthBar, ArrowSprite arrowSprite) {
-        this(viewModel, sprites, healthBar, arrowSprite,
-                new BossHealthBar(DEFAULT_SCREEN_WIDTH));
+        this(viewModel, sprites, healthBar, arrowSprite, new BossHealthBar());
     }
 
     /**
@@ -69,7 +69,7 @@ public class EnemyWaveLayer {
      * @param sprites     how to draw each kind of mob, by type ID
      * @param healthBar   how to draw each damaged enemy's health
      * @param arrowSprite how to draw the mobs' arrows
-     * @param bossBar     how to draw a living boss's health along the top of the screen
+     * @param bossBar     how to draw a living boss's health along the bottom of the screen
      */
     public EnemyWaveLayer(EnemyWaveViewModel viewModel, Map<String, EnemySprite> sprites,
                           EnemyHealthBar healthBar, ArrowSprite arrowSprite,
@@ -88,7 +88,7 @@ public class EnemyWaveLayer {
      * @param projectileSprites how to draw each kind of missile, by type ID; a missile of a
      *                          kind not listed is drawn as an arrow if arrows are listed, and
      *                          not drawn otherwise
-     * @param bossBar           how to draw a living boss's health at the top of the screen
+     * @param bossBar           how to draw a living boss's health at the bottom of the screen
      */
     public EnemyWaveLayer(EnemyWaveViewModel viewModel, Map<String, EnemySprite> sprites,
                           EnemyHealthBar healthBar,
@@ -126,13 +126,13 @@ public class EnemyWaveLayer {
     }
 
     /**
-     * Paints the latest snapshot.
+     * Paints the latest snapshot on a screen the size of the game window.
      *
      * @param graphics where to draw
      */
     public void paint(Graphics2D graphics) {
         EnemyWaveState state = paintWorld(graphics);
-        paintHud(graphics, state);
+        paintHud(graphics, state, DEFAULT_SCREEN_WIDTH, DEFAULT_SCREEN_HEIGHT);
     }
 
     /** Returns the snapshot drawn in world space so its heading can be drawn above the scene. */
@@ -181,7 +181,16 @@ public class EnemyWaveLayer {
                 zone.getHeight() - 1);
     }
 
-    void paintHud(Graphics2D graphics, EnemyWaveState state) {
+    /**
+     * Paints the wave's HUD over the scene, in screen coordinates.
+     *
+     * @param graphics     where to draw
+     * @param state        the snapshot to show
+     * @param screenWidth  the screen's width, in pixels
+     * @param screenHeight the screen's height, in pixels
+     */
+    void paintHud(Graphics2D graphics, EnemyWaveState state, int screenWidth,
+                  int screenHeight) {
         graphics.setColor(Color.WHITE);
         graphics.setFont(HEADING_FONT);
         int headingBaseline = HEADING_TOP + graphics.getFontMetrics().getAscent();
@@ -189,7 +198,7 @@ public class EnemyWaveLayer {
 
         paintHealPopup(graphics, state);
         if (state.hasBossBar()) {
-            bossBar.draw(graphics, state.getBossBar());
+            bossBar.draw(graphics, state.getBossBar(), screenWidth, screenHeight);
         }
 
         graphics.setColor(Color.ORANGE);

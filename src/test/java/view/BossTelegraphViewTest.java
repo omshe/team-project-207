@@ -94,7 +94,7 @@ class BossTelegraphViewTest {
         EnemyWaveViewModel viewModel = new EnemyWaveViewModel();
         EnemyWaveLayer layer = new EnemyWaveLayer(viewModel, Map.of("werebear", bear),
                 new EnemyHealthBar(), Map.of("arrow", new ArrowSprite(), "shockwave", shockwave),
-                new BossHealthBar(SIZE));
+                new BossHealthBar());
         EnemyProjectileDisplayData wave =
                 new EnemyProjectileDisplayData("shockwave", 60, 60, 0, 0);
         viewModel.setState(new EnemyWaveState("Wave 5", "",
