@@ -417,6 +417,27 @@ class DevMiniToolsRunCardRendererTest {
                 "The image service sent back an unusable image.");
         assertDownloadFails(new Reply(200, "image/png", new byte[0]),
                 "The image service sent back an unusable image.");
+        assertDownloadFails(new Reply(200, "image/png", TestPng.withImageData(
+                TestPng.CARD_WIDTH, TestPng.CARD_HEIGHT, TestPng.NOT_ZLIB)),
+                "The image service sent back an unusable image.");
+    }
+
+    @Test
+    void undecodableCardIsNeverReturnedAndTheRetryRendersAgain() throws Exception {
+        script(SUBMIT_PATH, json(200, submitted(JOB)));
+        script(STATUS_PATH, json(200, completed(JOB)));
+        script(DOWNLOAD_PATH, new Reply(200, "image/png", TestPng.withImageData(
+                TestPng.CARD_WIDTH, TestPng.CARD_HEIGHT, TestPng.NOT_ZLIB)));
+        DevMiniToolsRunCardRenderer renderer = renderer(LIMITS);
+        RunCardException error = assertThrows(RunCardException.class,
+                () -> renderer.render(SUMMARY, BACKGROUND));
+        assertEquals("The image service sent back an unusable image.", error.getMessage());
+
+        byte[] card = TestPng.card();
+        script(DOWNLOAD_PATH, new Reply(200, "image/png", card));
+
+        assertArrayEquals(card, renderer.render(SUMMARY, BACKGROUND));
+        assertEquals(List.of(SUBMIT, CHECK, DOWNLOAD, SUBMIT, CHECK, DOWNLOAD), requests);
     }
 
     @Test

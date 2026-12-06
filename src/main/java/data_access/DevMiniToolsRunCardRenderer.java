@@ -49,7 +49,8 @@ import use_case.save_run_card.RunCardRenderer;
  *
  * <p>Status and image addresses are followed only on the same origin (scheme, host and port)
  * as the submission endpoint. An image only counts as a card if it is HTTP 200, says it is
- * {@code image/png}, and is a complete PNG of exactly 1200 x 630 pixels.
+ * {@code image/png}, and is a whole PNG of exactly 1200 x 630 pixels whose image data decodes
+ * ({@link RunCardPng}). Anything else fails the render, so it is never saved or kept.
  *
  * <p>Calls must not overlap. The Save Run Card use case runs one save at a time.
  */
@@ -277,9 +278,9 @@ public class DevMiniToolsRunCardRenderer implements RunCardRenderer {
             throw new RunCardException(NOT_PNG, diagnostic("Downloading", response));
         }
         byte[] png = response.body();
-        if (!RunCardPng.isComplete(png, RunCardHtml.WIDTH, RunCardHtml.HEIGHT)) {
+        if (!RunCardPng.isUsable(png, RunCardHtml.WIDTH, RunCardHtml.HEIGHT)) {
             throw new RunCardException(UNUSABLE, new IOException("Downloaded "
-                    + png.length + " bytes that are not a complete 1200 x 630 PNG"));
+                    + png.length + " bytes that are not a decodable 1200 x 630 PNG"));
         }
         return png;
     }
