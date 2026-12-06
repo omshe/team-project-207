@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import entity.ChainLightningSpell;
 import entity.CrystalBurstSpell;
+import entity.EnemyWave;
 import entity.FireballSpell;
+import entity.Player;
+import interface_adapter.cast_spell.CastSpellViewModel;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
 import interface_adapter.sound.SoundCue;
@@ -29,6 +31,11 @@ import org.junit.jupiter.api.Test;
  * spell, projectile and mob in the game has a sound of its own.
  */
 class AudioFeatureTest {
+    // A wizard standing on the test terrain, to build the game's real cast registry.
+    private static final double PLAYER_START = 20;
+    private static final int PLAYER_SIZE = 10;
+    private static final double PLAYER_SPEED = 4;
+
     private final Map<SoundCue, String> files = AudioFeature.soundEffectFiles();
 
     @Test
@@ -65,8 +72,13 @@ class AudioFeatureTest {
 
     @Test
     void everySpellHasItsOwnCastSound() {
-        for (String spellId : List.of(new FireballSpell().getId(), new CrystalBurstSpell().getId(),
-                new ChainLightningSpell().getId())) {
+        // Every spell the game can cast, so a newly registered spell fails here until it has one.
+        Player player = new Player(PLAYER_START, PLAYER_START, PLAYER_SIZE, PLAYER_SPEED);
+        Set<String> spellIds = Main.createCastConfiguration(player, new EnemyWave(),
+                ChainLightningWiringTest.terrain(), new CastSpellViewModel(),
+                Main.createProjectileConfiguration(new FireballSpell(), new CrystalBurstSpell()))
+                .getAvailableSpellIds();
+        for (String spellId : spellIds) {
             assertTrue(files.containsKey(SoundCue.of(SoundEvent.SPELL_CAST, spellId)), spellId);
         }
     }

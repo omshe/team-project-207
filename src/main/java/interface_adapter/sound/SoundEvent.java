@@ -11,6 +11,8 @@ public enum SoundEvent {
     SPELL_FAILED,
     /** A projectile hit an enemy. The subject is the projectile's type ID. */
     PROJECTILE_IMPACT,
+    /** A meteor from a meteor shower struck the ground, hitting enemies or not. No subject. */
+    METEOR_IMPACT,
     /** A spell hurt an enemy without defeating it. The subject is the enemy's type ID. */
     ENEMY_HURT,
     /** An enemy was defeated. The subject is the enemy's type ID. */

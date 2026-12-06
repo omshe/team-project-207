@@ -23,6 +23,7 @@ import interface_adapter.shield.ShieldPresenter;
 import interface_adapter.shield.ShieldViewModel;
 import interface_adapter.sound.CastSoundPresenter;
 import interface_adapter.sound.ImpactSoundPresenter;
+import interface_adapter.sound.MeteorSoundPresenter;
 import interface_adapter.sound.PlayerSoundPresenter;
 import interface_adapter.sound.SoundViewModel;
 import interface_adapter.sound.WaveSoundPresenter;
@@ -101,7 +102,8 @@ final class RunConfiguration {
         CastSpellPresenter castPresenter = new CastSpellPresenter(castViewModel);
         casting = Main.createCastConfiguration(player, session.getEnemyWave(), terrain,
                 new CastPresenters(new CastSoundPresenter(castPresenter, sounds),
-                        new ImpactSoundPresenter(castPresenter, sounds), castPresenter),
+                        new ImpactSoundPresenter(castPresenter, sounds),
+                        new MeteorSoundPresenter(castPresenter, sounds)),
                 projectiles, shieldData);
         new EnemyWavePresenter(waveViewModel).prepareSuccessView(new GenerateMobWavesOutputData(
                 session.getEnemyWave().getWaveNumber(), List.of(), List.of(), 0));

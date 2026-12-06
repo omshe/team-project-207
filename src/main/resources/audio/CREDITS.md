@@ -37,6 +37,8 @@ Copied unchanged (44.1 kHz mono 16-bit WAV at -6 dB peak), renamed for the momen
 | `spell-crystal-shatter.wav` | A crystal core hits and shatters | `General Sounds/Impacts/sfx_sounds_impact12.wav` |
 | `spell-crystal-shard-impact.wav` | A crystal shard hits; also any projectile without its own sound | `General Sounds/Simple Damage Sounds/sfx_damage_hit4.wav` |
 | `spell-lightning-cast.wav` | Chain Lightning is cast | `Explosions/Clusters/sfx_exp_cluster4.wav` |
+| `spell-meteor-cast.wav` | Meteor Shower is cast | `Weapons/Grenade Whistles/sfx_wpn_grenadewhistle1.wav` |
+| `spell-meteor-impact.wav` | Each meteor of a shower strikes the ground | `Explosions/Shortest/sfx_exp_shortest_hard5.wav` |
 | `spell-fizzle.wav` | A cast is refused | `Weapons/Out of Ammo/sfx_wpn_noammo3.wav` |
 | `enemy-hurt.wav` | A mob survives a hit | `General Sounds/Simple Damage Sounds/sfx_damage_hit2.wav` |
 | `slime-defeated.wav` | A slime is defeated; also any mob without its own sound | `Death Screams/Alien/sfx_deathscream_alien6.wav` |

@@ -3,6 +3,7 @@ package app;
 import entity.ChainLightningSpell;
 import entity.CrystalBurstSpell;
 import entity.FireballSpell;
+import entity.MeteorShowerSpell;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
 import interface_adapter.sound.SoundCue;
@@ -69,6 +70,8 @@ final class AudioFeature {
                 SFX + "spell-crystal-cast.wav");
         files.put(SoundCue.of(SoundEvent.SPELL_CAST, new ChainLightningSpell().getId()),
                 SFX + "spell-lightning-cast.wav");
+        files.put(SoundCue.of(SoundEvent.SPELL_CAST, new MeteorShowerSpell().getId()),
+                SFX + "spell-meteor-cast.wav");
         files.put(SoundCue.of(SoundEvent.SPELL_CAST), SFX + "spell-crystal-cast.wav");
         files.put(SoundCue.of(SoundEvent.SPELL_FAILED), SFX + "spell-fizzle.wav");
         // Projectiles hitting an enemy: the fireball blast, the crystal core shattering, a shard.
@@ -80,6 +83,8 @@ final class AudioFeature {
                 SFX + "spell-crystal-shard-impact.wav");
         files.put(SoundCue.of(SoundEvent.PROJECTILE_IMPACT),
                 SFX + "spell-crystal-shard-impact.wav");
+        // Each meteor of a shower striking the ground.
+        files.put(SoundCue.of(SoundEvent.METEOR_IMPACT), SFX + "spell-meteor-impact.wav");
         // Mobs: one hurt sound for all, a defeat sound per kind, and the orc's and archer's
         // attacks (the slime only bumps into the player, which the player's hurt sound covers).
         files.put(SoundCue.of(SoundEvent.ENEMY_HURT), SFX + "enemy-hurt.wav");
