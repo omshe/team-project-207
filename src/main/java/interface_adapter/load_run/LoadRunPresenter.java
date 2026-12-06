@@ -46,7 +46,7 @@ public final class LoadRunPresenter implements LoadRunOutputBoundary {
     @Override
     public void prepareFailView(String message) {
         viewModel.setState(new LoadRunState(false, 0, 0, "",
-                "Unable to load progress: " + message));
+                "Unable to load progress: " + message, true));
         viewModel.firePropertyChanged();
     }
 }
