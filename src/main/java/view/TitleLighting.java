@@ -175,8 +175,19 @@ final class TitleLighting {
         graphics.drawImage(vignette, 0, 0, null);
     }
 
-    private static void paintPool(Graphics2D blocks, int x, int y, float radius, Color core,
-                                  Color edge, double brightness) {
+    /**
+     * Paints one round pool of light into a block-sized buffer.
+     *
+     * @param blocks     graphics of an image one pixel per {@link #BLOCK} screen pixels
+     * @param x          the pool's centre, in screen pixels
+     * @param y          the pool's centre, in screen pixels
+     * @param radius     how far the light reaches, in screen pixels
+     * @param core       the colour at the centre
+     * @param edge       the colour at the rim, usually fully see-through
+     * @param brightness how strongly to paint it, from 0 (not at all) to 1; clamped
+     */
+    static void paintPool(Graphics2D blocks, int x, int y, float radius, Color core,
+                          Color edge, double brightness) {
         Composite previous = blocks.getComposite();
         float alpha = (float) Math.max(0, Math.min(1, brightness));
         blocks.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
@@ -188,8 +199,18 @@ final class TitleLighting {
         blocks.setComposite(previous);
     }
 
-    private static void fillColumn(Graphics2D graphics, Color color, int left, int bottom,
-                                   int widthInPixels, int heightInPixels) {
+    /**
+     * Fills a column of flame pixels standing on a baseline. Does nothing for an empty column.
+     *
+     * @param graphics       where to draw
+     * @param color          the column's colour
+     * @param left           the column's left edge, in screen pixels
+     * @param bottom         the baseline the column stands on, in screen pixels
+     * @param widthInPixels  how many flame pixels wide it is
+     * @param heightInPixels how many flame pixels tall it is
+     */
+    static void fillColumn(Graphics2D graphics, Color color, int left, int bottom,
+                           int widthInPixels, int heightInPixels) {
         if (widthInPixels <= 0 || heightInPixels <= 0) {
             return;
         }

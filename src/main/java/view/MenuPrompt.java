@@ -22,10 +22,6 @@ import javax.swing.KeyStroke;
  */
 final class MenuPrompt extends JPanel {
     private static final Color SCRIM = new Color(6, 3, 12, 170);
-    private static final Color FRAME_DARK = new Color(16, 8, 26);
-    private static final Color FRAME_STONE = new Color(92, 84, 124);
-    private static final Color FRAME_LIGHT = new Color(150, 140, 190);
-    private static final Color FILL = new Color(34, 24, 54, 245);
     private static final Color TEXT = new Color(236, 228, 248);
     private static final Color OUTLINE = new Color(16, 8, 26);
     private static final float TEXT_SIZE = GameFonts.TEXT_GRID * 2;
@@ -34,9 +30,6 @@ final class MenuPrompt extends JPanel {
     private static final int PADDING = 28;
     private static final int LINE_GAP = 8;
     private static final int ANSWERS_GAP = 20;
-    private static final int BORDER = 4;
-    private static final int BEVEL = 2;
-    private static final int NOTCH = 4;
     private static final String DISMISS = "dismiss";
 
     private final TitleMenuItem confirm;
@@ -153,7 +146,7 @@ final class MenuPrompt extends JPanel {
             g2.setColor(SCRIM);
             g2.fillRect(0, 0, getWidth(), getHeight());
             Box box = box();
-            drawFrame(g2, box.left, box.top, BOX_WIDTH, box.height);
+            StoneFrame.draw(g2, box.left, box.top, BOX_WIDTH, box.height, StoneFrame.FILL);
             FontMetrics metrics = g2.getFontMetrics(textFont);
             int baseline = box.top + PADDING;
             for (String line : lines(metrics)) {
@@ -165,25 +158,6 @@ final class MenuPrompt extends JPanel {
         } finally {
             g2.dispose();
         }
-    }
-
-    /** A box with notched corners: a dark edge, a stone border lit along its top and left. */
-    private static void drawFrame(Graphics2D g2, int left, int top, int width, int height) {
-        g2.setColor(FRAME_DARK);
-        g2.fillRect(left + NOTCH, top, width - NOTCH * 2, height);
-        g2.fillRect(left, top + NOTCH, width, height - NOTCH * 2);
-        g2.setColor(FRAME_STONE);
-        int inset = BEVEL;
-        g2.fillRect(left + inset + NOTCH, top + inset, width - (inset + NOTCH) * 2,
-                height - inset * 2);
-        g2.fillRect(left + inset, top + inset + NOTCH, width - inset * 2,
-                height - (inset + NOTCH) * 2);
-        g2.setColor(FRAME_LIGHT);
-        g2.fillRect(left + inset + NOTCH, top + inset, width - (inset + NOTCH) * 2, BEVEL);
-        g2.fillRect(left + inset, top + inset + NOTCH, BEVEL, height - (inset + NOTCH) * 2);
-        g2.setColor(FILL);
-        int fill = inset + BORDER;
-        g2.fillRect(left + fill, top + fill, width - fill * 2, height - fill * 2);
     }
 
     private List<String> lines(FontMetrics metrics) {

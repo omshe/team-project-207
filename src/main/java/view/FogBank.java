@@ -12,7 +12,8 @@ import java.util.Random;
  * The mist rolling along the bottom of the title screen: a bank behind the figures and lighter
  * wisps in front of them, each drifting sideways at its own pace. Each layer is a strip of
  * puffy blobs with lit tops, painted once in four-pixel blocks, then scrolled, wrapped around
- * and drawn see-through.
+ * and drawn see-through. The title's mist is violet; {@link #crimson()} makes the death
+ * screen's blood-red one.
  */
 final class FogBank {
     private static final int WIDTH = TitleBackdrop.WIDTH;
@@ -40,6 +41,17 @@ final class FogBank {
     private static final Layer FRONT = new Layer(FRONT_TOP, FRONT_RISE, FRONT_SPEED,
             FRONT_ALPHA, FRONT_BODY, FRONT_RIM, FRONT_SEED);
 
+    private static final float CRIMSON_BACK_ALPHA = 0.7f;
+    private static final Color CRIMSON_BACK_BODY = new Color(64, 14, 30);
+    private static final Color CRIMSON_BACK_RIM = new Color(112, 34, 52);
+    private static final float CRIMSON_FRONT_ALPHA = 0.5f;
+    private static final Color CRIMSON_FRONT_BODY = new Color(104, 30, 46);
+    private static final Color CRIMSON_FRONT_RIM = new Color(164, 64, 78);
+    private static final Layer CRIMSON_BACK = new Layer(BACK_TOP, BACK_RISE, BACK_SPEED,
+            CRIMSON_BACK_ALPHA, CRIMSON_BACK_BODY, CRIMSON_BACK_RIM, BACK_SEED);
+    private static final Layer CRIMSON_FRONT = new Layer(FRONT_TOP, FRONT_RISE, FRONT_SPEED,
+            CRIMSON_FRONT_ALPHA, CRIMSON_FRONT_BODY, CRIMSON_FRONT_RIM, FRONT_SEED);
+
     private static final int PUFFS = 18;
     private static final int PUFF_MIN_RADIUS = 6;
     private static final int PUFF_RADIUS_RANGE = 8;
@@ -48,13 +60,30 @@ final class FogBank {
     private static final int QUARTERS = 4;
     private static final int RIM = 1;
 
+    private final Layer backLayer;
+    private final Layer frontLayer;
     private final BufferedImage back;
     private final BufferedImage front;
 
-    /** Paints both mist strips. */
+    /** Paints both strips of the title screen's violet mist. */
     FogBank() {
-        back = paint(BACK);
-        front = paint(FRONT);
+        this(BACK, FRONT);
+    }
+
+    private FogBank(Layer backLayer, Layer frontLayer) {
+        this.backLayer = backLayer;
+        this.frontLayer = frontLayer;
+        back = paint(backLayer);
+        front = paint(frontLayer);
+    }
+
+    /**
+     * Paints a blood-red mist that rolls the same way as the title screen's.
+     *
+     * @return the death screen's mist
+     */
+    static FogBank crimson() {
+        return new FogBank(CRIMSON_BACK, CRIMSON_FRONT);
     }
 
     /**
@@ -64,7 +93,7 @@ final class FogBank {
      * @param tick     animation tick
      */
     void drawBack(Graphics2D graphics, int tick) {
-        draw(graphics, back, BACK, tick);
+        draw(graphics, back, backLayer, tick);
     }
 
     /**
@@ -74,7 +103,7 @@ final class FogBank {
      * @param tick     animation tick
      */
     void drawFront(Graphics2D graphics, int tick) {
-        draw(graphics, front, FRONT, tick);
+        draw(graphics, front, frontLayer, tick);
     }
 
     private static void draw(Graphics2D graphics, BufferedImage strip, Layer layer, int tick) {

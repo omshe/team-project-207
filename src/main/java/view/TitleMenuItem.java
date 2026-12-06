@@ -41,6 +41,8 @@ final class TitleMenuItem extends JButton {
     private static final int CURSOR_GAP = 14;
     private static final int PADDING = 6;
     private static final String CHOOSE = "choose";
+    /** An action name with no action, which switches a key binding off. */
+    private static final String IGNORE = "none";
 
     private final MenuCursor cursor;
     private final Font labelFont;
@@ -75,6 +77,17 @@ final class TitleMenuItem extends JButton {
                 doClick(0);
             }
         });
+    }
+
+    /**
+     * Stops Space from picking this choice, leaving Enter and clicks. For screens that open in
+     * the middle of play, where Space may still be held down for the shield: releasing it
+     * would otherwise pick whichever choice had just taken focus.
+     */
+    void pickWithEnterOnly() {
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), IGNORE);
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0, true),
+                IGNORE);
     }
 
     /**
