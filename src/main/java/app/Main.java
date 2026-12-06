@@ -17,6 +17,7 @@ import entity.MeteorShowerSettings;
 import entity.MeteorShowerSpell;
 import entity.Player;
 import entity.ProjectileDefinition;
+import entity.RunProgress;
 import entity.ShardFan;
 import entity.Shield;
 import entity.Spell;
@@ -29,20 +30,7 @@ import interface_adapter.enemy_wave.EnemyWavePresenter;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
 import interface_adapter.game.GameController;
 import interface_adapter.game.GamePresenter;
-import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
-import interface_adapter.game.PlayerAnimation;
-import interface_adapter.main_menu.MainMenuController;
-import interface_adapter.main_menu.QuitGamePresenter;
-import interface_adapter.main_menu.StartRunPresenter;
-import interface_adapter.pause.PauseGamePresenter;
-import interface_adapter.pause.PauseMenuController;
-import interface_adapter.pause.ResumeGamePresenter;
-import interface_adapter.screen.Screen;
-import interface_adapter.screen.ScreenViewModel;
-import interface_adapter.shield.ShieldController;
-import interface_adapter.shield.ShieldPresenter;
-import interface_adapter.shield.ShieldViewModel;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,11 +78,7 @@ import use_case.generate_mob_waves.StrikeZone;
 import use_case.generate_mob_waves.WaveRoster;
 import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
-import use_case.pause_game.PauseGameInteractor;
-import use_case.quit_game.QuitGameInteractor;
-import use_case.raise_shield.RaiseShieldInteractor;
-import use_case.resume_game.ResumeGameInteractor;
-import use_case.start_run.StartRunInteractor;
+import use_case.shared.MonotonicTimeSource;
 import use_case.update_game.UpdateGameInteractor;
 import view.ArrowSprite;
 import view.BossHealthBar;
@@ -107,28 +91,11 @@ import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
 import view.GameWindow;
-import view.GoldSnapRenderer;
-import view.HealEffectSprite;
-import view.HitboxOverlayKey;
-import view.KeyboardInput;
-import view.MainMenuPanel;
 import view.MapLayer;
-import view.MeteorShowerLayer;
-import view.MeteorShowerSprite;
 import view.MissileSprite;
-import view.MouseCastInput;
-import view.PauseKey;
-import view.PausePanel;
-import view.PlayerHealthHud;
-import view.PlayerSprite;
-import view.ProjectileLayer;
 import view.ProjectileSprite;
-import view.ScreenDeck;
-import view.ShieldKey;
-import view.ShieldLayer;
 import view.ShockwaveSprite;
 import view.SlimeSprite;
-import view.SpellPathLayer;
 
 /** Assembles the game, prepares its map, and starts it on Swing's event thread. */
 public class Main {
@@ -351,29 +318,6 @@ public class Main {
         if (terrain == null) {
             return;
         }
-        InMemoryEnemyWaveDataAccessObject session;
-        try {
-            session = createSession(STARTING_MAP, terrain);
-        } catch (IllegalArgumentException error) {
-            GameWindow.showStartupError(error.getMessage());
-            return;
-        }
-        Player player = session.getPlayer();
-
-        // Interface adapters + use case
-        GameViewModel viewModel = new GameViewModel(
-                new GameState((int) player.getX(), (int) player.getY(), player.getSize(),
-                        PlayerAnimation.IDLE, player.isFacingLeft(), 0, player.getHealth(),
-                        player.getMaxHealth()));
-        final GameController controller = createMovementController(player, terrain, viewModel);
-
-        // Raise a Shield: the same shield the mob waves ask to absorb their blows and missiles,
-        // and the cast guard asks before every cast.
-        InMemoryShieldDataAccessObject shieldData = createShieldData(session);
-        ShieldViewModel shieldViewModel = new ShieldViewModel();
-        final ShieldController shieldController = new ShieldController(
-                new RaiseShieldInteractor(shieldData, new ShieldPresenter(shieldViewModel)));
-
         // Generate Mob Waves: shares the same player object, so enemies chase where it really is.
         // A defeated mob stays exactly as long as the longest death animation takes to play once.
         Map<String, EnemySprite> mobSprites = createMobSprites();
@@ -381,137 +325,34 @@ public class Main {
         for (EnemySprite sprite : mobSprites.values()) {
             defeatTicks = Math.max(defeatTicks, sprite.getDeathAnimationTicks());
         }
-        EnemyWaveViewModel enemyWaveViewModel = new EnemyWaveViewModel();
-        final EnemyWaveController enemyWaveController = createWaveController(session, terrain,
-                enemyWaveViewModel, defeatTicks, new Random(), createWaveRoster(new Random()));
-
         // Cast a Spell: shares the same player and enemy wave.
-        CastSpellViewModel castSpellViewModel = new CastSpellViewModel();
         FireballSpell fireball = new FireballSpell();
         CrystalBurstSpell crystal = new CrystalBurstSpell();
         ProjectileConfiguration projectiles;
-        MeteorShowerSprite meteorSprite;
         try {
             projectiles = createProjectileConfiguration(fireball, crystal);
-            meteorSprite = new MeteorShowerSprite();
         } catch (IllegalArgumentException | IllegalStateException error) {
             GameWindow.showStartupError("Unable to configure spell visuals: " + error.getMessage());
             return;
         }
-        final CastSpellConfiguration casting = createCastConfiguration(player,
-                session.getEnemyWave(), terrain, castSpellViewModel, projectiles, shieldData);
-        final CastSpellController castSpellController = casting.getController();
-        ChainLightningSpell lightning = new ChainLightningSpell();
-
-        // Frameworks: Swing window, input, loop
-        final KeyboardInput keyboard = new KeyboardInput();
-        final ShieldKey shieldKey = new ShieldKey();
-        BossHealthBar bossBar = new BossHealthBar(SCREEN_WIDTH,
-                Map.of(WEREBEAR, "werebear-face.png"));
-        Map<String, MissileSprite> mobMissileSprites = Map.of(
-                EnemyProjectile.DEFAULT_TYPE_ID, new ArrowSprite(),
-                SHOCKWAVE, new ShockwaveSprite());
-        EnemyWaveLayer enemyWaveLayer = new EnemyWaveLayer(enemyWaveViewModel, mobSprites,
-                new EnemyHealthBar(), mobMissileSprites, bossBar);
-        ProjectileLayer projectileLayer = new ProjectileLayer(castSpellViewModel,
-                projectiles.getSprites());
-        GamePanel panel = new GamePanel(viewModel, PlayerSprite.wizard(), mapLayer, enemyWaveLayer,
-                projectileLayer, new PlayerHealthHud(), new HealEffectSprite(), SCREEN_WIDTH,
-                SCREEN_HEIGHT);
-        panel.setSpellPathLayer(new SpellPathLayer(castSpellViewModel,
-                Map.of(lightning.getId(), new GoldSnapRenderer())));
-        panel.setMeteorShowerLayer(new MeteorShowerLayer(castSpellViewModel, meteorSprite));
-        panel.setShieldLayer(new ShieldLayer(shieldViewModel));
-        if (terrain.getWidthInPixels() > SCREEN_WIDTH
-                || terrain.getHeightInPixels() > SCREEN_HEIGHT) {
-            panel.followPlayer();
-        }
-        panel.addKeyListener(keyboard);
-        panel.addFocusListener(keyboard.focus());
-        panel.addKeyListener(shieldKey);
-        panel.addFocusListener(shieldKey.focus());
-        panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
-
-        // Screens: the window opens on the main menu.
-        ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
-        ScreenDeck deck = buildScreens(screens, panel);
-        GameWindow window = new GameWindow(deck);
-        DrawingFeature.installRecognition(panel,
-                        new MouseCastInput(pointerCast(panel, castSpellController,
-                                fireball.getId())),
-                        casting.getAvailableSpellIds(), castSpellController::queueCast)
-                .ifPresentOrElse(drawing -> drawing.watchWindow(window), () -> {
-                    installDevelopmentSpellInputs(panel, castSpellController,
-                            crystal.getId(), lightning.getId());
-                });
-        window.setVisible(true);
-        deck.showActiveScreen();
-
-        GameLoop loop = new GameLoop(controller, shieldController, shieldKey,
-                enemyWaveController, castSpellController, keyboard, panel);
-        runLoopOnlyInArena(screens, loop);
+        new RunApplication(STARTING_MAP, terrain, mapLayer, projectiles, mobSprites,
+                defeatTicks, SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_MAX_HEALTH, MENU_WIZARD_SCALE)
+                .show();
     }
 
-    /**
-     * Builds the main menu, the arena and the pause menu, and the use cases that move between
-     * them: Play shows the arena, Escape in the arena pauses, Resume returns to it, and Exit or
-     * Quit closes the game.
-     *
-     * @param screens the shared active-screen state
-     * @param arena   the game panel, shown as the GAME screen
-     * @return the deck holding every screen, following {@code screens}
-     */
-    private static ScreenDeck buildScreens(ScreenViewModel screens, GamePanel arena) {
-        QuitGameInteractor quitGame = new QuitGameInteractor(new QuitGamePresenter(screens));
-        MainMenuController menuController = new MainMenuController(
-                new StartRunInteractor(new StartRunPresenter(screens)), quitGame);
-        PauseMenuController pauseController = new PauseMenuController(
-                new PauseGameInteractor(new PauseGamePresenter(screens)),
-                new ResumeGameInteractor(new ResumeGamePresenter(screens)), quitGame);
-        PauseKey.bind(arena, pauseController);
-
-        ScreenDeck deck = new ScreenDeck(screens);
-        deck.addScreen(Screen.MAIN_MENU, new MainMenuPanel(menuController,
-                PlayerSprite.wizard(MENU_WIZARD_SCALE), SCREEN_WIDTH, SCREEN_HEIGHT));
-        deck.addScreen(Screen.GAME, arena);
-        deck.addOverlay(Screen.PAUSED, Screen.GAME, new PausePanel(pauseController));
-        return deck;
-    }
-
-    /**
-     * Runs the game loop only while the arena is the active screen: it starts the first time the
-     * arena shows, pauses behind any other screen (such as the pause menu), and resumes when the
-     * arena comes back.
-     *
-     * @param screens the active-screen state to follow
-     * @param loop    the loop to start, pause and resume
-     */
-    private static void runLoopOnlyInArena(ScreenViewModel screens, GameLoop loop) {
-        screens.addPropertyChangeListener(ScreenViewModel.ACTIVE_SCREEN, event -> {
-            if (screens.getActiveScreen() == Screen.GAME) {
-                loop.resume();
-                loop.start();
-            } else {
-                loop.pause();
-            }
-        });
-    }
-
-    /**
-     * Gives the shield use case, and the cast guard, the run's one shield: the same one the
-     * mob waves ask to absorb their blows. Every run (new or continued) must build its shield
-     * storage here, from its own session, or casting would not see the shield it blocks with.
-     *
-     * @param session the run's shared player, wave and shield
-     * @return storage over the session's player and shield
-     */
+    /** Builds shield storage over the same player and shield used by the run's combat. */
     static InMemoryShieldDataAccessObject createShieldData(
             InMemoryEnemyWaveDataAccessObject session) {
         return new InMemoryShieldDataAccessObject(session.getPlayer(), session.getShield());
     }
 
-    /** Prepares the shared entities and checks the configured spawn before opening the window. */
+    /** Prepares fresh shared entities and validates the configured starting position. */
     static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain) {
+        return createSession(mapName, terrain, PLAYER_MAX_HEALTH, new EnemyWave());
+    }
+
+    private static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain,
+                                                                  int health, EnemyWave wave) {
         double x;
         double y;
         if (DUNGEON_MAP.equals(mapName)) {
@@ -521,15 +362,33 @@ public class Main {
             x = (terrain.getWidthInPixels() - PLAYER_SIZE) / 2.0;
             y = (terrain.getHeightInPixels() - PLAYER_SIZE) / 2.0;
         }
-        Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH);
+        Player player = new Player(x, y, PLAYER_SIZE, PLAYER_SPEED, PLAYER_MAX_HEALTH, health);
         InMemoryEnemyWaveDataAccessObject session =
-                new InMemoryEnemyWaveDataAccessObject(player, new EnemyWave(), terrain,
-                        new Shield());
+                new InMemoryEnemyWaveDataAccessObject(player, wave, terrain, new Shield());
         if (!session.isWalkable(new Hitbox(x, y, PLAYER_SIZE, PLAYER_SIZE))) {
             throw new IllegalArgumentException("The wizard's starting position in " + mapName
                     + " must fit entirely on walkable ground.");
         }
         return session;
+    }
+
+    /** Builds fresh entities at the normal spawn with saved health and a pending saved wave. */
+    static InMemoryEnemyWaveDataAccessObject createRestoredSession(String mapName,
+                                                                  TileMap terrain,
+                                                                  RunProgress progress) {
+        return createSession(mapName, terrain, progress.getHealth(),
+                new EnemyWave(progress.getWaveNumber()));
+    }
+
+    /** Assembles a continued run without starting its loop or replacing the current screen. */
+    static RunConfiguration createContinuedRun(String mapName, TileMap terrain,
+                                               RunProgress progress,
+                                               ProjectileConfiguration projectiles, int defeatTicks,
+                                               Random spawnRandom, WaveRoster roster,
+                                               MonotonicTimeSource clock) {
+        return new RunConfiguration(progress.getRunId(), progress.getElapsedMillis(),
+                createRestoredSession(mapName, terrain, progress), terrain, projectiles,
+                defeatTicks, spawnRandom, roster, clock);
     }
 
     static GameController createMovementController(Player player, TileMap terrain,
@@ -691,6 +550,16 @@ public class Main {
                 enrage);
         return new EnemyKind(WEREBEAR, WEREBEAR_WIDTH, WEREBEAR_HEIGHT, WEREBEAR_SPEED,
                 WEREBEAR_HEALTH, new ShovingBehavior(moves), true, BOSS_CLEAR_HEAL);
+    }
+
+    /** Builds the enemy display with boss portraits and sprites for every missile kind. */
+    static EnemyWaveLayer createEnemyWaveLayer(EnemyWaveViewModel viewModel,
+                                               Map<String, EnemySprite> sprites, int width) {
+        BossHealthBar bossBar = new BossHealthBar(width, Map.of(WEREBEAR, "werebear-face.png"));
+        Map<String, MissileSprite> missiles = Map.of(
+                EnemyProjectile.DEFAULT_TYPE_ID, new ArrowSprite(),
+                SHOCKWAVE, new ShockwaveSprite());
+        return new EnemyWaveLayer(viewModel, sprites, new EnemyHealthBar(), missiles, bossBar);
     }
 
     /**

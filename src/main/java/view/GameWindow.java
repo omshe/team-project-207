@@ -1,5 +1,8 @@
 package view;
 
+import interface_adapter.run.RunMenuController;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -18,6 +21,22 @@ public class GameWindow extends JFrame {
         add(content);
         pack();
         setLocationRelativeTo(null);
+    }
+
+    /**
+     * Routes window-close requests through automatic saving; success disposes the window.
+     * Install once before showing the window.
+     *
+     * @param controller receives exit and retry requests
+     */
+    public void installExitHandler(RunMenuController controller) {
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                controller.exit();
+            }
+        });
     }
 
     /**

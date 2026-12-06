@@ -10,5 +10,7 @@ public enum Screen {
     /** The arena where a run is played. The run only advances while this screen is active. */
     GAME,
     /** The pause menu, shown over the frozen arena. */
-    PAUSED
+    PAUSED,
+    /** Saving before exit, or a retry prompt after a failed exit. */
+    PERSISTENCE
 }

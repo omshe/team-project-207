@@ -20,6 +20,7 @@ public final class CastSpellController {
     private final Optional<UpdateMeteorShowersInputBoundary> updateMeteors;
     private final Queue<CastSpellInputData> pendingRequests =
             new ConcurrentLinkedQueue<>();
+    private boolean acceptingInput = true;
 
     /**
      * Creates a controller for launching and updating projectiles.
@@ -64,9 +65,19 @@ public final class CastSpellController {
      * @param targetWorldX the horizontal world reference used to establish direction
      * @param targetWorldY the vertical world reference used to establish direction
      */
-    public void queueCast(String spellId, double targetWorldX, double targetWorldY) {
-        pendingRequests.add(new CastSpellInputData(
-                spellId, targetWorldX, targetWorldY));
+    public synchronized void queueCast(String spellId, double targetWorldX, double targetWorldY) {
+        if (acceptingInput) {
+            pendingRequests.add(new CastSpellInputData(spellId, targetWorldX, targetWorldY));
+        }
+    }
+
+    /**
+     * Permanently detaches casting input from a session that is exiting or being discarded.
+     * Call after pausing its loop; late recognition deliveries are then ignored.
+     */
+    public synchronized void closeInput() {
+        acceptingInput = false;
+        pendingRequests.clear();
     }
 
     /**
