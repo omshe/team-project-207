@@ -194,19 +194,19 @@ class MapMovementIntegrationTest {
         GameViewModel model = playerViewModel(player);
         GameController movement = Main.createMovementController(player, dungeon, model);
         movement.tick(false, false, false, true);
-        assertEquals(1412, model.getState().getPlayerX());
-        assertEquals(1152, model.getState().getPlayerY());
+        assertEquals(1892, model.getState().getPlayerX());
+        assertEquals(1472, model.getState().getPlayerY());
 
         Player atEdge = new Player(dungeon.getWidthInPixels() - player.getSize(),
                 dungeon.getHeightInPixels() - player.getSize(), player.getSize(), 4);
         GameController edgeMovement = Main.createMovementController(atEdge, dungeon, model);
         edgeMovement.tick(false, true, false, true);
-        assertEquals(3024, model.getState().getPlayerX());
-        assertEquals(2000, model.getState().getPlayerY());
+        assertEquals(3984, model.getState().getPlayerX());
+        assertEquals(2640, model.getState().getPlayerY());
     }
 
     @Test
-    void dungeonViewCentresTheWizardAtSpawnAndRevealsBlackBeyondTheFarCorner() throws Exception {
+    void dungeonViewCentresTheWizardAndShowsPaddingBeyondTheOriginalCorner() throws Exception {
         FileMapDataAccessObject maps = new FileMapDataAccessObject(MapBuilder.standardTileTypes(),
                 32);
         TileMap dungeon = maps.load("dungeon1.txt");
@@ -225,12 +225,12 @@ class MapMovementIntegrationTest {
             assertEquals(320, camera.toScreenY(player.getY() + player.getSize() / 2.0));
             assertNotEquals(Color.BLACK.getRGB(), start.getRGB(700, 480));
 
-            model.setState(new GameState(3024, 2000, player.getSize(), PlayerAnimation.IDLE,
+            model.setState(new GameState(3504, 2320, player.getSize(), PlayerAnimation.IDLE,
                     false, 0, player.getHealth(), player.getMaxHealth()));
             BufferedImage corner = paint(panel);
-            assertEquals(Color.BLACK.getRGB(), corner.getRGB(700, 480));
-            assertEquals(480, panel.getDisplayedViewport().toScreenX(3048));
-            assertEquals(320, panel.getDisplayedViewport().toScreenY(2024));
+            assertNotEquals(Color.BLACK.getRGB(), corner.getRGB(700, 480));
+            assertEquals(480, panel.getDisplayedViewport().toScreenX(3528));
+            assertEquals(320, panel.getDisplayedViewport().toScreenY(2344));
         });
     }
 

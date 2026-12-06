@@ -109,8 +109,8 @@ public class Main {
     private static final int TILE_SIZE = 32;
     private static final String DUNGEON_MAP = "dungeon1.txt";
     private static final String STARTING_MAP = DUNGEON_MAP;
-    private static final int DUNGEON_START_COLUMN = 44;
-    private static final int DUNGEON_START_ROW = 36;
+    private static final int DUNGEON_START_COLUMN = 59;
+    private static final int DUNGEON_START_ROW = 46;
     // The main menu shows the same wizard twice as large as in the arena.
     private static final int MENU_WIZARD_SCALE = 6;
     // The player starts with 10 health; each slime hit takes 1.
@@ -185,6 +185,11 @@ public class Main {
     private static final double WEREBEAR_WIDTH = 63;
     private static final double WEREBEAR_HEIGHT = 57;
     private static final double WEREBEAR_SPEED = 1.3;
+    // The werebear's art is drawn 1.35 times as wide as its body (about 85 px, 1.8 times the
+    // wizard) so it looks like a boss. Its body cannot grow: the dungeon's narrowest passages
+    // are 2 tiles (64 px) wide, and a wider body could not follow the player into a third of
+    // the map. 1.35 keeps the fur's overhang (~11 px a side) small enough that hits look fair.
+    private static final double WEREBEAR_DRAW_SCALE = 1.35;
     private static final int WEREBEAR_HEALTH = 20;
     private static final int WEREBEAR_HEALTH_PER_RETURN = 5;
     private static final int BOSS_WAVE_INTERVAL = 5;
@@ -630,7 +635,7 @@ public class Main {
                         ARCHER_TICKS_PER_FRAME),
                 WEREBEAR, new EnemySprite(werebear + "idle.png", werebear + "walk.png", null,
                         werebearMoves, werebear + "hurt.png", werebear + "death.png",
-                        WEREBEAR_TICKS_PER_FRAME));
+                        WEREBEAR_TICKS_PER_FRAME, WEREBEAR_DRAW_SCALE));
     }
 
     /**
