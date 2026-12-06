@@ -20,6 +20,10 @@ class HealEffectSpriteTest {
     private static final GameState PLAYER =
             new GameState(176, 200, 48, PlayerAnimation.IDLE, false, 0, 7, 10);
 
+    private static final int LOOP_CENTER_X = 400;
+    private static final int LOOP_FEET = 600;
+    private static final int TITLE_SCALE = 6;
+
     private static EnemyWaveState wave(String healText, long ticksSinceHeal) {
         return new EnemyWaveState("Wave 2", "", List.of(), 0, List.of(), healText,
                 ticksSinceHeal);
@@ -34,6 +38,22 @@ class HealEffectSpriteTest {
         } finally {
             graphics.dispose();
         }
+        return paintedArea(canvas);
+    }
+
+    /** Draws one looping frame with drawAt and returns where it drew, or null if nowhere. */
+    private static Rectangle drawnAreaAt(int scale, int tick) {
+        BufferedImage canvas = new BufferedImage(800, 800, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = canvas.createGraphics();
+        try {
+            new HealEffectSprite().drawAt(graphics, LOOP_CENTER_X, LOOP_FEET, scale, tick);
+        } finally {
+            graphics.dispose();
+        }
+        return paintedArea(canvas);
+    }
+
+    private static Rectangle paintedArea(BufferedImage canvas) {
         Rectangle area = null;
         for (int y = 0; y < canvas.getHeight(); y++) {
             for (int x = 0; x < canvas.getWidth(); x++) {
@@ -85,5 +105,29 @@ class HealEffectSpriteTest {
     @Test
     void drawsNothingOnceItHasFinished() {
         assertEquals(null, drawnArea(wave("+1 HP", HealEffectSprite.DURATION_TICKS)));
+    }
+
+    @Test
+    void drawAtMatchesTheInGameEffectAtTheSameScale() {
+        Rectangle inGame = drawnArea(wave("+1 HP", 0));
+        Rectangle looped = drawnAreaAt(3, 0);
+        assertEquals(inGame.width, looped.width);
+        assertEquals(inGame.height, looped.height);
+    }
+
+    @Test
+    void drawAtScalesWithTheWizardAndKeepsTheRingAtTheirFeet() {
+        Rectangle small = drawnAreaAt(3, 0);
+        Rectangle large = drawnAreaAt(TITLE_SCALE, 0);
+        assertEquals(small.width * 2, large.width, 2);
+        assertEquals(LOOP_CENTER_X, large.getCenterX(), TITLE_SCALE);
+        // The ring's lowest row is two sheet pixels below the feet row at any scale.
+        assertEquals(LOOP_FEET + 2 * TITLE_SCALE, large.y + large.height, TITLE_SCALE);
+    }
+
+    @Test
+    void drawAtLoopsOnceTheEffectHasPlayed() {
+        assertEquals(drawnAreaAt(TITLE_SCALE, 0),
+                drawnAreaAt(TITLE_SCALE, HealEffectSprite.DURATION_TICKS));
     }
 }
