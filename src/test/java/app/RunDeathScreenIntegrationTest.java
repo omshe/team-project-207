@@ -11,6 +11,7 @@ import entity.Player;
 import entity.RunProgress;
 import entity.TileMap;
 import entity.TileType;
+import interface_adapter.game_over.RetryRunViewModel;
 import interface_adapter.game_over.RunResultsState;
 import interface_adapter.game_over.RunResultsViewModel;
 import interface_adapter.screen.Screen;
@@ -20,6 +21,7 @@ import java.util.Random;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import view.KeyboardInput;
+import view.PlayerSprite;
 import view.ShieldKey;
 
 /**
@@ -34,13 +36,15 @@ class RunDeathScreenIntegrationTest {
     private static final int SAVED_ENEMIES = 23;
     private static final long SAVED_MILLIS = Duration.ofMinutes(2).plusSeconds(3).toMillis();
     private static final long MILLION = 1_000_000;
+    private static final int MENU_SCALE = 6;
 
     private final TileMap terrain =
             new TileMap(new TileType[][] {{new DirtTileType()}}, WORLD_SIZE);
     private final ProjectileConfiguration projectiles =
             Main.createProjectileConfiguration(new FireballSpell(), new CrystalBurstSpell());
     private final ScreenViewModel screens = new ScreenViewModel(Screen.GAME);
-    private final GameOverFeature gameOver = new GameOverFeature(screens, () -> {});
+    private final GameOverFeature gameOver = new GameOverFeature(screens, () -> {}, () -> {},
+            new RetryRunViewModel(), PlayerSprite.wizard(MENU_SCALE));
     private long now;
 
     @Test

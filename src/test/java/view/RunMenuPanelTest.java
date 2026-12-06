@@ -168,7 +168,8 @@ class RunMenuPanelTest {
         return new RunMenuController(tasks,
                 input -> requests.add(confirmOrNew(input.isReplacementConfirmed())),
                 input -> requests.add("refresh"), input -> requests.add("continue"),
-                () -> requests.add("exit"), () -> requests.add("cleanup"));
+                () -> requests.add("exit"), () -> requests.add("cleanup"),
+                () -> requests.add("retry"));
     }
 
     private static String confirmOrNew(boolean confirmed) {

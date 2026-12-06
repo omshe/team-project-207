@@ -2,6 +2,8 @@ package app;
 
 import data_access.FileRunProgressDataAccessObject;
 import entity.TileMap;
+import interface_adapter.game_over.RetryRunPresenter;
+import interface_adapter.game_over.RetryRunViewModel;
 import interface_adapter.load_run.LoadRunPresenter;
 import interface_adapter.load_run.LoadRunViewModel;
 import interface_adapter.main_menu.MainMenuController;
@@ -36,6 +38,7 @@ import use_case.load_run.ActivateContinuedRunInteractor;
 import use_case.load_run.LoadRunInteractor;
 import use_case.pause_game.PauseGameInteractor;
 import use_case.resume_game.ResumeGameInteractor;
+import use_case.retry_run.RetryRunInteractor;
 import use_case.save_run.DefeatCleanupInteractor;
 import use_case.save_run.ExitRunInteractor;
 import use_case.shared.RunDefeatOutputBoundary;
@@ -59,6 +62,7 @@ final class RunApplication {
     private final SoundViewModel sounds = new SoundViewModel();
     private final RunMenuViewModel menuState = new RunMenuViewModel();
     private final LoadRunViewModel savedState = new LoadRunViewModel();
+    private final RetryRunViewModel retryState = new RetryRunViewModel();
     private final Executor ui = command -> SwingUtilities.invokeLater(command);
     private final ExecutorService worker = Executors.newSingleThreadExecutor(command -> {
         Thread thread = new Thread(command, "run-persistence");
@@ -122,16 +126,20 @@ final class RunApplication {
                         new RunLoadPresenter(loadDisplay, menuState, screens, ui, true),
                         maximumHealth),
                 new ExitRunInteractor(workspace, storage, storage,
-                        new ExitRunPresenter(menuState, screens, ui), maximumHealth), cleanup);
+                        new ExitRunPresenter(menuState, screens, ui), maximumHealth), cleanup,
+                new RetryRunInteractor(workspace, storage,
+                        new RetryRunPresenter(retryState, menuState, screens, ui)));
         pause = new PauseMenuController(
                 new PauseGameInteractor(new PauseGamePresenter(screens)),
                 new ResumeGameInteractor(new ResumeGamePresenter(screens)),
                 () -> controller.exit());
         // The death screen's Quit exits like the pause menu's: a defeated run's save is removed.
-        gameOver = new GameOverFeature(screens, () -> controller.exit());
+        // Its Retry waits behind any persistence work, like the title menu's choices.
+        PlayerSprite menuWizard = PlayerSprite.wizard(menuScale);
+        gameOver = new GameOverFeature(screens, () -> controller.exit(),
+                () -> controller.retryRun(), retryState, menuWizard);
         MainMenuPanel menu = new MainMenuPanel(new MainMenuController(
-                () -> controller.newRun(), () -> controller.exit()),
-                PlayerSprite.wizard(menuScale), width, height);
+                () -> controller.newRun(), () -> controller.exit()), menuWizard, width, height);
         deck.addScreen(Screen.MAIN_MENU, new RunMenuPanel(menu, controller, menuState, savedState));
         JPanel emptyArena = new JPanel();
         emptyArena.setPreferredSize(new Dimension(width, height));
