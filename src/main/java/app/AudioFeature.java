@@ -13,6 +13,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import view.AudioClip;
 import view.MusicPlayer;
 import view.MusicTrack;
@@ -42,6 +43,8 @@ final class AudioFeature {
     private static final double THEME_VOLUME = 0.4;
     private static final double DEATH_THEME_VOLUME = 0.6;
     private static final double SOUND_EFFECT_VOLUME = 1.0;
+    // A move's first tick; the werebear's roar sounds as soon as it starts.
+    private static final int MOVE_START_TICK = 0;
 
     private final Map<SoundCue, SoundEffect> cueSounds;
     private final Map<Screen, SoundEffect> screenSounds;
@@ -98,6 +101,13 @@ final class AudioFeature {
         files.put(SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.ORC), SFX + "orc-axe-strike.wav");
         files.put(SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.ARCHER),
                 SFX + "skeleton-archer-arrow.wav");
+        // The werebear: a claw for its swipe and both blows of its combo, a boom as its slam
+        // sends the shockwave, a thud as it lands from its leap, and its roar as it enrages.
+        files.put(werebearMove(Main.WEREBEAR_SWIPE), SFX + "werebear-claw.wav");
+        files.put(werebearMove(Main.WEREBEAR_COMBO), SFX + "werebear-claw.wav");
+        files.put(werebearMove(Main.WEREBEAR_SLAM), SFX + "werebear-slam.wav");
+        files.put(werebearMove(Main.WEREBEAR_LEAP), SFX + "werebear-leap-landing.wav");
+        files.put(werebearMove(Main.WEREBEAR_ROAR), SFX + "werebear-roar.wav");
         // The wave and the player.
         files.put(SoundCue.of(SoundEvent.WAVE_STARTED), SFX + "wave-started.wav");
         files.put(SoundCue.of(SoundEvent.PLAYER_HEALED), SFX + "player-healed.wav");
@@ -132,15 +142,31 @@ final class AudioFeature {
     }
 
     /**
-     * Returns the tick of each mob's attack on which its attack sound plays: when the orc's axe
-     * lands and when the archer's arrow flies, matching their animations.
+     * Returns the ticks of each mob attack on which its sound plays, matching the animations:
+     * when the orc's axe lands, when the archer's arrow flies, and when each of the werebear's
+     * blows lands (both claws of its combo), its slam sends the shockwave, its leap lands and its
+     * roar starts.
      *
-     * @return ticks into the attack, by mob type ID
+     * @return ticks into the attack, by the attack's cue (the orc's and the archer's cover all
+     *     of their attacks)
      */
-    static Map<String, Integer> attackSoundTicks() {
+    static Map<SoundCue, Set<Integer>> attackSoundTicks() {
         return Map.of(
-                Main.ORC, Main.ORC_STRIKE_TICKS,
-                Main.ARCHER, Main.ARCHER_RELEASE_TICKS);
+                SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.ORC), Set.of(Main.ORC_STRIKE_TICKS),
+                SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.ARCHER),
+                Set.of(Main.ARCHER_RELEASE_TICKS),
+                werebearMove(Main.WEREBEAR_SWIPE), Set.of(Main.SWIPE_STRIKE_TICKS),
+                werebearMove(Main.WEREBEAR_COMBO),
+                Set.of(Main.COMBO_FIRST_STRIKE_TICKS, Main.COMBO_SECOND_STRIKE_TICKS),
+                werebearMove(Main.WEREBEAR_SLAM), Set.of(Main.SLAM_STRIKE_TICKS),
+                werebearMove(Main.WEREBEAR_LEAP),
+                Set.of(Main.LEAP_CROUCH_TICKS + Main.LEAP_FLIGHT_TICKS),
+                werebearMove(Main.WEREBEAR_ROAR), Set.of(MOVE_START_TICK));
+    }
+
+    /** Returns the cue for one of the werebear's moves. */
+    private static SoundCue werebearMove(String move) {
+        return SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.WEREBEAR, move);
     }
 
     /**

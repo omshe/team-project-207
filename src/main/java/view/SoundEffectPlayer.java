@@ -10,8 +10,10 @@ import java.util.Map;
  * Plays the sound effect for each cue the sound view model announces, and a sound when certain
  * screens appear (such as the pause menu).
  *
- * <p>A cue whose subject has no sound of its own plays the sound for its event in general, so a
- * new kind of mob still makes the general defeat sound. A cue with neither plays nothing.
+ * <p>A cue whose detail has no sound of its own plays its subject's sound, so any attack of
+ * the orc plays the orc's attack sound. A cue whose subject has no sound of its own plays the
+ * sound for its event in general, so a new kind of mob still makes the general defeat sound. A
+ * cue with none of these plays nothing.
  */
 public final class SoundEffectPlayer {
     private final Map<SoundCue, SoundEffect> cueSounds;
@@ -22,8 +24,9 @@ public final class SoundEffectPlayer {
      *
      * @param sounds       the cues to play; must not be null
      * @param screens      the active screen to follow; must not be null
-     * @param cueSounds    the sound for each cue; a cue without a subject is the fallback for
-     *                     its event. The map is copied
+     * @param cueSounds    the sound for each cue; a cue without a detail is the fallback for
+     *                     its subject, and a cue without a subject the fallback for its event.
+     *                     The map is copied
      * @param screenSounds the sound played each time a screen becomes active; screens not listed
      *                     appear silently. The map is copied
      */
@@ -39,6 +42,9 @@ public final class SoundEffectPlayer {
 
     private void play(SoundCue cue) {
         SoundEffect sound = cueSounds.get(cue);
+        if (sound == null) {
+            sound = cueSounds.get(cue.withoutDetail());
+        }
         if (sound == null) {
             sound = cueSounds.get(cue.withoutSubject());
         }

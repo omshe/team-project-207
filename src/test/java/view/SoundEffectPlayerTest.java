@@ -21,7 +21,9 @@ class SoundEffectPlayerTest {
     SoundEffectPlayerTest() {
         new SoundEffectPlayer(sounds, screens, Map.of(
                 SoundCue.of(SoundEvent.ENEMY_DEFEATED, "slime"), sound("slime defeated"),
-                SoundCue.of(SoundEvent.ENEMY_DEFEATED), sound("any defeat")),
+                SoundCue.of(SoundEvent.ENEMY_DEFEATED), sound("any defeat"),
+                SoundCue.of(SoundEvent.ENEMY_ATTACK, "werebear", "slam"), sound("slam"),
+                SoundCue.of(SoundEvent.ENEMY_ATTACK, "armored_orc"), sound("orc attack")),
                 Map.of(Screen.PAUSED, sound("pause")));
     }
 
@@ -38,7 +40,28 @@ class SoundEffectPlayerTest {
 
     @Test
     void subjectWithoutItsOwnSoundFallsBackToTheEvent() {
-        sounds.announce(SoundCue.of(SoundEvent.ENEMY_DEFEATED, "werebear"));
+        sounds.announce(SoundCue.of(SoundEvent.ENEMY_DEFEATED, "goblin"));
+
+        assertEquals(List.of("any defeat"), played);
+    }
+
+    @Test
+    void detailWithItsOwnSoundPlaysIt() {
+        sounds.announce(SoundCue.of(SoundEvent.ENEMY_ATTACK, "werebear", "slam"));
+
+        assertEquals(List.of("slam"), played);
+    }
+
+    @Test
+    void detailWithoutItsOwnSoundFallsBackToTheSubject() {
+        sounds.announce(SoundCue.of(SoundEvent.ENEMY_ATTACK, "armored_orc", "attack"));
+
+        assertEquals(List.of("orc attack"), played);
+    }
+
+    @Test
+    void detailWithoutSubjectSoundFallsBackToTheEvent() {
+        sounds.announce(SoundCue.of(SoundEvent.ENEMY_DEFEATED, "goblin", "burned"));
 
         assertEquals(List.of("any defeat"), played);
     }

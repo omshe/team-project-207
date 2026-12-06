@@ -228,8 +228,8 @@ public class Main {
     // wider on every side, is shown from the crouch on; still standing there on landing costs 2.
     private static final int LEAP_DAMAGE = 2;
     private static final double LEAP_LANDING_PADDING = 16;
-    private static final int LEAP_CROUCH_TICKS = 12;
-    private static final int LEAP_FLIGHT_TICKS = 36;
+    static final int LEAP_CROUCH_TICKS = 12;
+    static final int LEAP_FLIGHT_TICKS = 36;
     private static final int LEAP_RECOVERY_TICKS = 18;
     private static final double LEAP_PEAK_HEIGHT = 48;
     private static final double LEAP_MIN_GAP = 5 * TILE_SIZE;

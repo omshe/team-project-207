@@ -1,5 +1,6 @@
 package interface_adapter.sound;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -12,11 +13,14 @@ import use_case.generate_mob_waves.GenerateMobWavesOutputData;
 /**
  * Gives the mob waves their sounds. It passes every tick on unchanged to the presenter that
  * draws the wave, then announces what that tick brought: a new wave, the player's wave-clear
- * heal, and each kind of mob that was hurt, defeated or landed an attack.
+ * heal, and each kind of mob that was hurt, defeated or reached a timed moment of one of its
+ * attacks (an axe landing, an arrow flying, the werebear's slam or roar). An attack is announced
+ * with its name as the cue's detail, such as {@code ENEMY_ATTACK(werebear/slam)}.
  *
- * <p>Each sound plays once per kind of mob per tick, so a fireball that defeats four slimes
- * at once plays one slime defeat. A tick that shows the mobs exactly as the last one did (the
- * wave stands frozen once the player is defeated) announces no mob sounds, so nothing repeats.
+ * <p>Each sound plays once per kind of mob (and attack) per tick, so a fireball that defeats
+ * four slimes at once plays one slime defeat. A tick that shows the mobs exactly as the last one
+ * did (the wave stands frozen once the player is defeated) announces no mob sounds, so nothing
+ * repeats.
  */
 public final class WaveSoundPresenter implements GenerateMobWavesOutputBoundary {
     /**
@@ -27,7 +31,7 @@ public final class WaveSoundPresenter implements GenerateMobWavesOutputBoundary 
 
     private final GenerateMobWavesOutputBoundary display;
     private final SoundViewModel sounds;
-    private final Map<String, Integer> attackSoundTicks;
+    private final Map<SoundCue, Set<Integer>> attackSoundTicks;
     private int waveNumber;
     private List<EnemyOutputData> previousEnemies = List.of();
 
@@ -36,16 +40,23 @@ public final class WaveSoundPresenter implements GenerateMobWavesOutputBoundary 
      *
      * @param display          the presenter that draws the wave; must not be null
      * @param sounds           where wave sounds are announced; must not be null
-     * @param attackSoundTicks for each kind of mob (by type ID), the tick of its attack on
-     *                         which the attack sound plays, such as the tick an orc's axe lands
-     *                         or an archer's arrow flies; kinds not listed make no attack sound.
-     *                         The map is copied
+     * @param attackSoundTicks the ticks into an attack on which its sound plays, such as the
+     *                         tick an orc's axe lands or an archer's arrow flies, keyed by the
+     *                         attack's cue: {@code ENEMY_ATTACK} with the mob's type ID and the
+     *                         attack's name, as in {@code ENEMY_ATTACK(werebear/combo)}, or with
+     *                         the type ID alone to time all of that mob's attacks. Tick 0 is the
+     *                         attack's first tick. Attacks not listed make no sound. The map and
+     *                         its sets are copied
      */
     public WaveSoundPresenter(GenerateMobWavesOutputBoundary display, SoundViewModel sounds,
-                              Map<String, Integer> attackSoundTicks) {
+                              Map<SoundCue, Set<Integer>> attackSoundTicks) {
         this.display = Objects.requireNonNull(display);
         this.sounds = Objects.requireNonNull(sounds);
-        this.attackSoundTicks = Map.copyOf(attackSoundTicks);
+        Map<SoundCue, Set<Integer>> copy = new HashMap<>();
+        for (Map.Entry<SoundCue, Set<Integer>> attack : attackSoundTicks.entrySet()) {
+            copy.put(attack.getKey(), Set.copyOf(attack.getValue()));
+        }
+        this.attackSoundTicks = Map.copyOf(copy);
     }
 
     @Override
@@ -94,11 +105,24 @@ public final class WaveSoundPresenter implements GenerateMobWavesOutputBoundary 
         if (enemy.hasBeenHurt() && enemy.getTicksSinceHurt() == FIRST_PRESENTED_TICK) {
             cues.add(SoundCue.of(SoundEvent.ENEMY_HURT, typeId));
         }
-        Integer attackTick = attackSoundTicks.get(typeId);
-        if (attackTick != null && enemy.isAttacking()
-                && enemy.getTicksIntoAttack() == attackTick) {
-            cues.add(SoundCue.of(SoundEvent.ENEMY_ATTACK, typeId));
+        if (enemy.isAttacking()) {
+            SoundCue attack = attackCue(enemy);
+            Set<Integer> soundTicks = attackSoundTicks.get(attack);
+            if (soundTicks == null) {
+                soundTicks = attackSoundTicks.get(attack.withoutDetail());
+            }
+            if (soundTicks != null && soundTicks.contains(enemy.getTicksIntoAttack())) {
+                cues.add(attack);
+            }
         }
+    }
+
+    /** Returns the cue for the attack an enemy is playing, named when the attack has a name. */
+    private static SoundCue attackCue(EnemyOutputData enemy) {
+        if (enemy.getAttackId().isEmpty()) {
+            return SoundCue.of(SoundEvent.ENEMY_ATTACK, enemy.getTypeId());
+        }
+        return SoundCue.of(SoundEvent.ENEMY_ATTACK, enemy.getTypeId(), enemy.getAttackId());
     }
 
     /**
@@ -118,6 +142,7 @@ public final class WaveSoundPresenter implements GenerateMobWavesOutputBoundary 
                     && was.hasBeenHurt() == is.hasBeenHurt()
                     && was.getTicksSinceHurt() == is.getTicksSinceHurt()
                     && was.isAttacking() == is.isAttacking()
+                    && was.getAttackId().equals(is.getAttackId())
                     && was.getTicksIntoAttack() == is.getTicksIntoAttack();
             if (!same) {
                 return false;

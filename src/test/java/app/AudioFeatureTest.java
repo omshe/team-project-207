@@ -103,9 +103,32 @@ class AudioFeatureTest {
 
     @Test
     void everyTimedAttackHasSound() {
-        for (String typeId : AudioFeature.attackSoundTicks().keySet()) {
-            assertTrue(files.containsKey(SoundCue.of(SoundEvent.ENEMY_ATTACK, typeId)), typeId);
+        for (SoundCue attack : AudioFeature.attackSoundTicks().keySet()) {
+            assertTrue(files.containsKey(attack) || files.containsKey(attack.withoutDetail()),
+                    attack.toString());
         }
+    }
+
+    @Test
+    void everyWerebearMoveHasItsOwnTimedSound() {
+        for (String move : List.of(Main.WEREBEAR_SWIPE, Main.WEREBEAR_COMBO, Main.WEREBEAR_SLAM,
+                Main.WEREBEAR_LEAP, Main.WEREBEAR_ROAR)) {
+            SoundCue attack = SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.WEREBEAR, move);
+            assertTrue(files.containsKey(attack), move);
+            assertTrue(AudioFeature.attackSoundTicks().containsKey(attack), move);
+        }
+    }
+
+    @Test
+    void comboSoundsOnBothClawsAndLeapOnLanding() {
+        Map<SoundCue, Set<Integer>> ticks = AudioFeature.attackSoundTicks();
+
+        assertEquals(Set.of(Main.COMBO_FIRST_STRIKE_TICKS, Main.COMBO_SECOND_STRIKE_TICKS),
+                ticks.get(SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.WEREBEAR,
+                        Main.WEREBEAR_COMBO)));
+        assertEquals(Set.of(Main.LEAP_CROUCH_TICKS + Main.LEAP_FLIGHT_TICKS),
+                ticks.get(SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.WEREBEAR,
+                        Main.WEREBEAR_LEAP)));
     }
 
     @Test

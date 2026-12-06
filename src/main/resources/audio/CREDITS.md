@@ -47,6 +47,10 @@ Copied unchanged (44.1 kHz mono 16-bit WAV at -6 dB peak), renamed for the momen
 | `werebear-defeated.wav` | The werebear boss is defeated | `Death Screams/Alien/sfx_deathscream_alien1.wav` |
 | `orc-axe-strike.wav` | An orc's axe lands | `Weapons/Melee/sfx_wpn_sword1.wav` |
 | `skeleton-archer-arrow.wav` | An archer's arrow flies | `Weapons/Lasers/sfx_wpn_laser8.wav` |
+| `werebear-claw.wav` | The werebear's swipe lands, and each claw of its lunge combo | `Weapons/Melee/sfx_wpn_sword3.wav` |
+| `werebear-slam.wav` | The werebear slams the ground and sends its shockwave | `Weapons/Cannon/sfx_wpn_cannon4.wav` |
+| `werebear-leap-landing.wav` | The werebear lands from its leap | `Explosions/Short/sfx_exp_short_soft1.wav` |
+| `werebear-roar.wav` | The werebear roars as it enrages at half health | `Death Screams/Human/sfx_deathscream_human5.wav` |
 | `player-hurt.wav` | The wizard loses health | `General Sounds/Negative Sounds/sfx_sounds_damage2.wav` |
 | `player-defeated.wav` | The wizard falls | `General Sounds/Negative Sounds/sfx_sounds_negative1.wav` |
 | `player-healed.wav` | Clearing a wave heals the wizard | `General Sounds/Positive Sounds/sfx_sounds_powerup15.wav` |
