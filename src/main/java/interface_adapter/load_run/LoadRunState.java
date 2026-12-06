@@ -7,6 +7,7 @@ public final class LoadRunState {
     private final int health;
     private final String elapsedTime;
     private final String message;
+    private final boolean failed;
 
     /** Creates an unavailable state with no saved values or message. */
     public LoadRunState() {
@@ -24,11 +25,28 @@ public final class LoadRunState {
      */
     public LoadRunState(boolean available, int waveNumber, int health,
                         String elapsedTime, String message) {
+        this(available, waveNumber, health, elapsedTime, message, false);
+    }
+
+    /**
+     * Stores display-ready continuation values, saying whether checking the save failed.
+     *
+     * @param available whether validated unfinished progress is available
+     * @param waveNumber saved wave number, or zero when unavailable
+     * @param health saved health, or zero when unavailable
+     * @param elapsedTime formatted active time, or empty when unavailable
+     * @param message non-null availability or error message, empty on success
+     * @param failed whether saved progress exists but could not be loaded, so checking again
+     *               may help; false when there is simply no unfinished run
+     */
+    public LoadRunState(boolean available, int waveNumber, int health,
+                        String elapsedTime, String message, boolean failed) {
         this.available = available;
         this.waveNumber = waveNumber;
         this.health = health;
         this.elapsedTime = elapsedTime;
         this.message = message;
+        this.failed = failed;
     }
 
     /**
@@ -74,5 +92,14 @@ public final class LoadRunState {
      */
     public String getMessage() {
         return message;
+    }
+
+    /**
+     * Reports whether saved progress exists but could not be loaded.
+     *
+     * @return true after a failed load, false when progress loaded or no run was saved
+     */
+    public boolean isFailed() {
+        return failed;
     }
 }

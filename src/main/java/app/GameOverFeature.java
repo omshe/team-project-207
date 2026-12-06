@@ -7,6 +7,7 @@ import data_access.RenderJobLimits;
 import interface_adapter.game_over.EndRunController;
 import interface_adapter.game_over.EndRunPresenter;
 import interface_adapter.game_over.GameOverController;
+import interface_adapter.game_over.RetryRunViewModel;
 import interface_adapter.game_over.RunCardViewModel;
 import interface_adapter.game_over.RunResultsViewModel;
 import interface_adapter.game_over.SaveRunCardPresenter;
@@ -18,22 +19,26 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import use_case.end_run.EndRunInteractor;
 import use_case.quit_game.QuitGameInputBoundary;
+import use_case.retry_run.RetryRunInputBoundary;
 import use_case.save_run_card.RunCardRenderer;
 import use_case.save_run_card.SaveRunCardInteractor;
 import view.ArenaSnapshot;
 import view.GameOverPanel;
+import view.GameOverScene;
 import view.GamePanel;
+import view.PlayerSprite;
 import view.RunCardDestinationChooser;
 import view.SwingRunCardDestinationChooser;
 
 /**
  * Assembles each run's death screen: End a Run, which shows the run's results once the player
  * falls, and Save Run Card behind it. Every run, new or continued, gets its own use cases and
- * view models over its own run data, so a card only ever shows the run it was made for.
+ * view models over its own run data, so a card only ever shows the run it was made for. Retry
+ * and Quit are the application's own lifecycle requests, shared by every run's death screen.
  *
  * <p>The runs share one DevMiniTools renderer and one daemon worker thread, which does all the
  * waiting for a render so Swing never blocks. Having one worker also means no two saves ever
- * overlap.
+ * overlap. They also share one painted death scene, which is costly to build.
  */
 final class GameOverFeature {
     // Save Run Card, rendered by DevMiniTools: 10 s to connect, 30 s for any one response
@@ -48,6 +53,9 @@ final class GameOverFeature {
 
     private final ScreenViewModel screens;
     private final QuitGameInputBoundary quit;
+    private final RetryRunInputBoundary retry;
+    private final RetryRunViewModel retryState;
+    private final GameOverScene scene;
     private final RunCardRenderer renderer;
     private final LocalRunCardFileWriter writer = new LocalRunCardFileWriter();
     private final RunCardDestinationChooser chooser = new SwingRunCardDestinationChooser();
@@ -60,12 +68,20 @@ final class GameOverFeature {
     /**
      * Prepares what every run's death screen shares.
      *
-     * @param screens the shared active-screen state the death screen is opened through
-     * @param quit    the exit the death screen's Quit runs, the same one as the pause menu's
+     * @param screens    the shared active-screen state the death screen is opened through
+     * @param quit       the exit the death screen's Quit runs, the same one as the pause menu's
+     * @param retry      the request the death screen's Retry makes
+     * @param retryState the progress of a retry, shown on whichever death screen is up
+     * @param wizard     the title screen's wizard, whose scale the fallen wizard matches
      */
-    GameOverFeature(ScreenViewModel screens, QuitGameInputBoundary quit) {
+    GameOverFeature(ScreenViewModel screens, QuitGameInputBoundary quit,
+                    RetryRunInputBoundary retry, RetryRunViewModel retryState,
+                    PlayerSprite wizard) {
         this.screens = screens;
         this.quit = quit;
+        this.retry = retry;
+        this.retryState = retryState;
+        this.scene = new GameOverScene(wizard);
         // Never follows redirects, so every request stays on the address the service gave.
         HttpClient http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(RUN_CARD_CONNECT_SECONDS))
@@ -104,8 +120,9 @@ final class GameOverFeature {
         RunCardViewModel card = new RunCardViewModel();
         SaveRunCardInteractor saveRunCard = new SaveRunCardInteractor(run, renderer, writer,
                 new SaveRunCardPresenter(card));
-        return new GameOverPanel(new GameOverController(saveRunCard, quit), results, card,
-                chooser, new ArenaSnapshot(arena, ArenaSnapshot.FALLBACK_RESOURCE), worker);
+        return new GameOverPanel(scene, new GameOverController(saveRunCard, retry, quit),
+                results, card, retryState, chooser,
+                new ArenaSnapshot(arena, ArenaSnapshot.FALLBACK_RESOURCE), worker);
     }
 
     /** Stops the worker once its current save, if any, finishes. Call after the window closes. */
