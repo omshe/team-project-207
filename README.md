@@ -490,15 +490,15 @@ Name: Start a run
 Primary actor: Player
 
 Preconditions: The game is open and shows the main menu (the SpellBound title, the wizard and
-the Play and Exit choices).
+the New Run, Continue and Exit choices).
 
-Trigger: The player chooses Play.
+Trigger: The player chooses New Run.
 
 Success outcome: The main menu disappears and the player sees the arena with the wizard ready
 to move. Nothing in the arena has moved while the menu was showing.
 
 Main success scenario:
-1. The player chooses Play.
+1. The player chooses New Run.
 2. The game hides the main menu and shows the arena.
 3. The game starts running, and the player's keys now move the wizard.
 
@@ -662,7 +662,10 @@ Extensions:
   when defeat occurs. A removal error is shown beside the defeat display with a retry option;
   exiting also retries removal and closes only after success. Ordinary pause and Resume preserve
   the current enemies and combat state without restarting the wave.
-- Placeholder controls show saved wave, health, and playtime, Continue, and Check save again.
+- The title menu shows Continue with the saved wave, health and playtime underneath, faded
+  when there is nothing to continue. After a save fails to load, the error shows in red under
+  Continue and a Check save again choice appears. Replacing a saved run is confirmed in a box
+  over the menu whose Cancel answer starts highlighted (Escape also cancels).
   The exit view offers Retry save and exit after failure. Completed-run history and top-five
   rankings are separate from unfinished-run saving.
 
@@ -911,8 +914,9 @@ Requires JDK 11+ (17 recommended).
 - IntelliJ: open the project and run `app.Main`.
 - Maven: `mvn compile exec:java -Dexec.mainClass=app.Main`. Maven supplies the ONNX Runtime and Gson classpath.
 
-The game opens on the main menu. Click **Play** (or press Space) to enter the arena, or
-**Exit** to close the game. During a run, press **Escape** to pause: choose **Resume** (or press
+The game opens on the title screen. Choose **New Run** to enter the arena, **Continue** to pick
+up a saved run, or **Exit** to close the game: click a choice, or move the fireball cursor with
+the arrow keys (or W and S) and press Enter or Space. During a run, press **Escape** to pause: choose **Resume** (or press
 Escape again) to carry on, or **Quit** to close the game.
 
 Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
@@ -1086,8 +1090,10 @@ Press F3 to show or hide the mobs' hitboxes.
   `Main.createEnemyWaveLayer` supplies the boss portrait and arrow/shockwave sprites to every
   new or continued arena. Late recognition input is
   ignored after freezing for exit; resources are released when the window actually closes.
-- `view/RunMenuPanel`, `RunExitPanel`, and `RunCleanupPanel` provide placeholder continuation,
-  replacement, save-retry, and cleanup-retry controls. `GameWindow` intercepts close requests;
+- `view/RunMenuPanel` adds the saved-run controls to the title menu: Continue (with the saved
+  run's details), Check save again (shown only when `LoadRunState.isFailed()`, that is, a save
+  exists but could not be loaded) and the replace-saved-run prompt. `RunExitPanel` and
+  `RunCleanupPanel` provide placeholder save-retry and cleanup-retry controls. `GameWindow` intercepts close requests;
   `ScreenDeck` disposes the window only after success, without submitting another save.
 
 ### Architecture (Screens: Start, Pause, Resume and Quit, Jordan)
@@ -1097,13 +1103,13 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 
 - `use_case/pause_game` and `use_case/resume_game` expose input and output boundaries for
   pausing and resuming. The basic `StartRunInteractor` and `QuitGameInteractor` publish screen
-  transitions; the running application routes Play and Quit through persistence-aware startup
+  transitions; the running application routes New Run and Quit through persistence-aware startup
   and exit boundaries described above.
 - `interface_adapter/screen`: `Screen` (the screens the window can show: `MAIN_MENU`, `GAME`,
   `PAUSED`, `PERSISTENCE` and `GAME_OVER`) and `ScreenViewModel` (the active screen, plus a
   close request, with property-change notifications). `ScreenDeck` switches screens on Swing's
   thread even when the game loop changes the active screen.
-- `interface_adapter/main_menu`: `MainMenuController` (Play -> Start a Run, Exit -> Quit the
+- `interface_adapter/main_menu`: `MainMenuController` (New Run -> Start a Run, Exit -> Quit the
   Game), `StartRunPresenter` (makes `GAME` active) and `QuitGamePresenter` (asks for the window
   to close).
 - `interface_adapter/pause`: `PauseMenuController` (Escape -> Pause, Resume -> Resume, Quit ->
@@ -1111,8 +1117,8 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
   `ResumeGamePresenter` (makes `GAME` active).
 - `view`: `ScreenDeck` (a layered panel: full screens are `CardLayout` cards, and an overlay
   screen such as `PAUSED` is drawn on top of its base screen; it gives the active screen focus and
-  disposes the window after an approved close), `MainMenuPanel` (the SpellBound title,
-  the idle wizard at 6x, Play and Exit), `PausePanel` (dims the frozen arena; Paused title, Resume
+  disposes the window after an approved close), `MainMenuPanel` (the title screen; see
+  [Title screen](#architecture-title-screen-jordan)), `PausePanel` (dims the frozen arena; Paused title, Resume
   and Quit; Escape resumes), `PauseKey` (binds plain Escape to pause after the drawing listener has
   had a chance to consume it) and `MenuButton` (the shared menu button style).
   `PlayerSprite.wizard(scale)` draws the same wizard at any scale. `KeyboardInput.focus()` releases
@@ -1120,6 +1126,31 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 - `app`: `GameLoop.pause()` / `resume()` stop and restart ticks without catching up on paused
   time. `RunApplication` wires the screens and their use cases; `RunWorkspace` starts, pauses,
   and resumes the active run's loop as the screen changes.
+
+### Architecture (Title screen, Jordan)
+
+![The title screen: the SpellBound title over a torch-lit dungeon hall](docs/images/title-screen.png)
+
+The title screen is drawn entirely in `view` from the game's own art and two bundled pixel
+fonts. It shows the same use cases as before (Start a run, Continue an unfinished run, Quit the
+game); only their presentation changed, so no use case or adapter rules moved.
+
+- `MainMenuPanel` is the Swing screen: it owns the choices, keyboard focus, the optional prompt
+  and a 60 fps animation timer, and centres a 960 x 640 `TitleScene`. Choices other than New Run
+  and Exit are added between them with `addChoice`; one question box with `addPrompt`.
+- `TitleScene` paints the layers back to front: `TitleBackdrop` (a 15 x 10 hall laid out from
+  `tiles/dungeon` IDs, drawn at 2x and dimmed), `TitleLighting` (flickering torch pools and
+  flames, a violet glow behind the title, a shade behind the choices and a vignette),
+  `FogBank` (two drifting mist strips), the idle wizard with `HealEffectSprite` looping over
+  them (its `drawAt` lines the heal up with a wizard of any scale), `TitleFigure` (idle slime
+  and skeleton archer), `EmberDrift` (rising sparks) and `TitleLettering` (the title, tagline
+  and controls hint).
+- `TitleMenuItem` is a text-only `JButton` (Space or Enter picks it); `MenuSelection` keeps one
+  choice highlighted, moves it with the arrow keys or W/S and follows the mouse; `MenuCursor`
+  is the fireball beside the highlighted choice; `MenuPrompt` is the stone-framed question box.
+- `GameFonts` loads Jacquard 24 (title) and Silkscreen (menus) from `src/main/resources/fonts/`;
+  `PixelText` draws them unsmoothed with pixel outlines and wraps lines. Both fonts are under
+  the SIL Open Font License 1.1; see `fonts/CREDITS.md`.
 
 ### Architecture (End a Run and Save Run Card, Jordan)
 
