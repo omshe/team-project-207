@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Application rules for the Generate Mob Waves use case, run once per simulation tick after
@@ -32,11 +33,13 @@ import java.util.Map;
  *       <em>all</em> of its enemies fit (inside the world, on walkable terrain, not touching
  *       the player, and spaced apart from each other); otherwise nothing is placed, the fail
  *       view is shown, and the next tick tries again. When a wave after the first starts, the
- *       player regains {@link MobWaveSettings#getHealPerWave()} health, never above its
- *       maximum, as a reward for clearing the last one.</li>
+ *       player regains health, never above its maximum, as a reward for clearing the last one:
+ *       {@link MobWaveSettings#getHealPerWave()}, or more if the last wave held a kind with a
+ *       bigger {@link EnemyKind#getClearHeal()} (such as a boss).</li>
  *   <li><b>Fly missiles.</b> Every mob missile in flight moves one step. One that touches the
- *       player hurts and knocks back the player and is removed; one that leaves the world is
- *       removed.</li>
+ *       player hurts and knocks back the player and is removed; one that leaves the world or
+ *       has flown its whole range is removed, and so is a ground-bound one (a shockwave) that
+ *       runs into a wall or water.</li>
  *   <li><b>Move and attack.</b> Every living enemy takes its turn through its kind's
  *       {@link EnemyBehavior}: it moves toward (or away from) the player and attacks when it can.
  *       A step is allowed only if the enemy stays inside the world, on walkable terrain, and does
@@ -54,6 +57,9 @@ import java.util.Map;
  * case removes defeated ones afterwards.
  */
 public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary {
+    /** Longest step, in pixels, between two checks of a straight path along the ground. */
+    private static final double GROUND_PATH_STEP = 8;
+
     private final GenerateMobWavesDataAccessInterface dataAccess;
     private final GenerateMobWavesOutputBoundary presenter;
     private final SpawnPositionStrategy spawnPositionStrategy;
@@ -188,7 +194,7 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
         // A defeated player ends the game: freeze the wave and only show where it stands.
         if (!player.isAlive()) {
-            presenter.prepareSuccessView(buildOutputData(wave));
+            presenter.prepareSuccessView(buildOutputData(wave, 0));
             return;
         }
 
@@ -197,16 +203,18 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         clearFinishedDefeats(wave);
         advanceHurtTimers(wave);
 
-        // Step 2: start a wave if one is due. Clearing a wave earns the player some health back.
+        // Step 2: start a wave if one is due. Clearing a wave earns the player the health that
+        // wave was worth (read before the next wave replaces it).
         int healed = 0;
         if (isWaveDue(wave)) {
+            int earnedHeal = wave.getClearHeal();
             boolean waveStarted = tryStartWave(wave, playerHitbox);
             if (waveStarted && wave.getWaveNumber() > 1) {
-                healed = player.heal(settings.getHealPerWave());
+                healed = player.heal(earnedHeal);
             }
             if (!waveStarted) {
                 int dueWaveNumber = wave.getWaveNumber() + 1;
-                presenter.prepareFailView(buildOutputData(wave),
+                presenter.prepareFailView(buildOutputData(wave, 0),
                         "Wave " + dueWaveNumber + " could not start: not enough free space. "
                                 + "Trying again.");
                 return;
@@ -248,43 +256,151 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
 
     /**
      * Moves every mob missile one step. A missile whose path this step touches the player (the
-     * whole path is checked, so it cannot slip past a corner) hurts it, pushes it away from the
-     * point of contact, and is removed; one that has left the world is removed.
+     * whole path is checked, so it cannot slip past a corner) hits it (see
+     * {@link #hitPlayer}) and is removed; one that has left the world is removed. A missile only
+     * reaches as far as its range still allows, and one travelling along the ground must reach
+     * the player without crossing any part of a wall or water on the way (its whole swept path
+     * is checked, corners included), or the obstacle stops it first.
      */
     private void flyMissiles(EnemyWave wave, Player player, Hitbox playerHitbox) {
         for (EnemyProjectile missile : wave.getEnemyProjectiles()) {
             Hitbox before = missile.getHitbox();
+            // The share of this step the missile can fly before its range runs out.
+            double reach = missile.getNextStepReach();
             missile.move();
             Hitbox after = missile.getHitbox();
             double deltaX = after.getX() - before.getX();
             double deltaY = after.getY() - before.getY();
             double contact = before.firstContactAlong(deltaX, deltaY, playerHitbox);
-            if (contact <= 1) {
+            boolean reachesPlayer = contact <= reach;
+            if (reachesPlayer && missile.isGroundBound()) {
+                reachesPlayer = staysOnGround(before, deltaX * contact, deltaY * contact);
+            }
+            if (reachesPlayer) {
                 // Push the player away from where the missile touched it, not from where the
-                // step ended: a fast missile can end the step past the player.
+                // step ended: a fast missile can end the step past the player. The missile's
+                // own flight decides which side of the player it comes from.
                 Hitbox atContact = new Hitbox(before.getX() + deltaX * contact,
                         before.getY() + deltaY * contact, before.getWidth(), before.getHeight());
-                hitPlayer(player, playerHitbox, missile.getDamage(), atContact);
+                hitPlayer(player, playerHitbox, missile.getDamage(), atContact, deltaX);
                 wave.removeEnemyProjectile(missile);
-            } else if (!after.isInsideWorld(worldWidth, worldHeight)) {
+            } else if (contact <= reach || hasLanded(missile, before, after)) {
+                // Contact without reaching the player means an obstacle stopped it first.
                 wave.removeEnemyProjectile(missile);
             }
         }
     }
 
-    /** Hurts the player and pushes it straight away from the blow, unless it is defeated. */
-    private void hitPlayer(Player player, Hitbox playerHitbox, int damage, Hitbox source) {
+    /**
+     * Returns whether a missile that missed is done: it has left the world, flown its whole
+     * range, or (travelling along the ground) run into a wall or water anywhere on this step.
+     */
+    private boolean hasLanded(EnemyProjectile missile, Hitbox before, Hitbox after) {
+        if (!after.isInsideWorld(worldWidth, worldHeight) || missile.hasFlownFullRange()) {
+            return true;
+        }
+        return missile.isGroundBound() && !staysOnGround(before,
+                after.getX() - before.getX(), after.getY() - before.getY());
+    }
+
+    /**
+     * Returns whether a box sliding by the given offset stays on standable ground the whole
+     * way. The slide is split into pieces no longer than {@link #GROUND_PATH_STEP}, and each
+     * piece checks the whole rectangle the box sweeps through on it, so not even the corner of
+     * a wall can slip between two checks. (On a diagonal piece that rectangle is slightly
+     * larger than the swept area, so a box may stop at most a few pixels early beside a corner.)
+     */
+    private boolean staysOnGround(Hitbox start, double offsetX, double offsetY) {
+        int pieces = Math.max(1, (int) Math.ceil(Math.hypot(offsetX, offsetY)
+                / GROUND_PATH_STEP));
+        for (int piece = 1; piece <= pieces; piece++) {
+            double fromShare = (double) (piece - 1) / pieces;
+            double toShare = (double) piece / pieces;
+            if (!isStandable(sweptBox(start, offsetX * fromShare, offsetY * fromShare,
+                    offsetX * toShare, offsetY * toShare))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns the rectangle a box covers while sliding in a straight line from one offset to
+     * another: the smallest rectangle holding the box at both ends.
+     */
+    private static Hitbox sweptBox(Hitbox start, double fromX, double fromY, double toX,
+                                   double toY) {
+        double left = start.getX() + Math.min(fromX, toX);
+        double top = start.getY() + Math.min(fromY, toY);
+        return new Hitbox(left, top, start.getWidth() + Math.abs(toX - fromX),
+                start.getHeight() + Math.abs(toY - fromY));
+    }
+
+    /** Pushes the player straight away from the source, unless it is defeated: harmless. */
+    private void pushPlayer(Player player, Hitbox playerHitbox, Hitbox source) {
         if (!player.isAlive()) {
             return;
         }
-        player.takeDamage(damage);
         player.knockBack(playerHitbox.getCenterX() - source.getCenterX(),
                 playerHitbox.getCenterY() - source.getCenterY(),
                 knockback.getDistance(), knockback.getTicks());
     }
 
+    /**
+     * Returns whether a box can slide in a straight line from {@code from} until it touches
+     * {@code to}, staying on standable ground. The path is checked in steps no longer than
+     * {@link #GROUND_PATH_STEP}, each sweeping the whole rectangle the box slides through, so
+     * not even a wall corner can hide between two checks.
+     */
+    private boolean hasGroundPath(Hitbox from, Hitbox to) {
+        double towardX = to.getCenterX() - from.getCenterX();
+        double towardY = to.getCenterY() - from.getCenterY();
+        int steps = Math.max(1, (int) Math.ceil(Math.hypot(towardX, towardY)
+                / GROUND_PATH_STEP));
+        for (int step = 0; step <= steps; step++) {
+            double share = (double) step / steps;
+            Hitbox along = new Hitbox(from.getX() + towardX * share,
+                    from.getY() + towardY * share, from.getWidth(), from.getHeight());
+            if (along.touches(to)) {
+                return true;
+            }
+            // Check the whole slide from the last check to here, so a wall corner cannot hide
+            // between two checks.
+            double lastShare = (double) Math.max(0, step - 1) / steps;
+            if (!isStandable(sweptBox(from, towardX * lastShare, towardY * lastShare,
+                    towardX * share, towardY * share))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Hurts the player and pushes it straight away from the blow, unless it is defeated. A
+     * raised shield facing the blow takes it instead (Use Case 11): the shield breaks and the
+     * player loses no health, but is still pushed away, as with any blow.
+     *
+     * @param attackTravelX the blow's horizontal direction: negative when it comes from the
+     *                      player's right, moving left, and positive when it comes from the left
+     */
+    private void hitPlayer(Player player, Hitbox playerHitbox, int damage, Hitbox source,
+                           double attackTravelX) {
+        if (!player.isAlive()) {
+            return;
+        }
+        boolean blocked = dataAccess.getShield().absorb(attackTravelX, player.isFacingLeft());
+        if (blocked) {
+            // The shield took the blow: only a harmless push, so the player does not flinch.
+            pushPlayer(player, playerHitbox, source);
+            return;
+        }
+        player.takeHit(damage, playerHitbox.getCenterX() - source.getCenterX(),
+                playerHitbox.getCenterY() - source.getCenterY(),
+                knockback.getDistance(), knockback.getTicks());
+    }
+
     /** One enemy's view of the tick: the player, its movement rules, and how to hit and shoot. */
-    private final class TurnContext implements CombatContext {
+    private final class TurnContext implements BossCombatContext {
         private final EnemyWave wave;
         private final Player player;
         private final Hitbox playerHitbox;
@@ -309,13 +425,36 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         }
 
         @Override
+        public MovementSpace getGroundSpace() {
+            return (current, next) -> isStandable(next);
+        }
+
+        @Override
         public void chasePlayer(Enemy chaser) {
             chaseStrategy.chase(chaser, playerHitbox, movementSpace, terrain);
         }
 
         @Override
         public void hitPlayer(int damage, Hitbox source) {
-            GenerateMobWavesInteractor.this.hitPlayer(player, playerHitbox, damage, source);
+            // A melee blow travels from the attacker toward the player.
+            double attackTravelX = playerHitbox.getCenterX() - source.getCenterX();
+            GenerateMobWavesInteractor.this.hitPlayer(player, playerHitbox, damage, source,
+                    attackTravelX);
+        }
+
+        @Override
+        public void shovePlayer(Hitbox source) {
+            // A blow that just landed already pushes the player away; a shove on top would
+            // replace that push and end its hurt flash early.
+            if (player.isHurt()) {
+                return;
+            }
+            pushPlayer(player, playerHitbox, source);
+        }
+
+        @Override
+        public boolean hasGroundPath(Hitbox from, Hitbox to) {
+            return GenerateMobWavesInteractor.this.hasGroundPath(from, to);
         }
 
         @Override
@@ -369,24 +508,35 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
      * enemy. If it would be closer than that to one of them, it is still allowed as long as it
      * does not bring the two any closer than they already are, so enemies that start too close
      * can always slide apart instead of freezing.
+     *
+     * <p>A spot another enemy has claimed to land on counts as occupied too, so nothing walks
+     * onto it while that enemy is in the air.
      */
     private boolean keepsSpacing(Enemy mover, Hitbox current, Hitbox next, List<Enemy> others) {
-        double spacing = settings.getEnemySpacing();
         for (Enemy other : others) {
             if (other == mover) {
                 continue;
             }
-            Hitbox otherHitbox = other.getHitbox();
-            double separationAfter = next.separationFrom(otherHitbox);
-            if (separationAfter >= spacing - Hitbox.CONTACT_TOLERANCE) {
-                continue;
+            if (!keepsSpacingFrom(other.getHitbox(), current, next)) {
+                return false;
             }
-            double separationBefore = current.separationFrom(otherHitbox);
-            if (separationAfter < separationBefore - Hitbox.CONTACT_TOLERANCE) {
+            Optional<Hitbox> landing = other.getReservedSpot();
+            if (landing.isPresent() && !keepsSpacingFrom(landing.get(), current, next)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Applies the spacing rule above to one occupied area. */
+    private boolean keepsSpacingFrom(Hitbox occupied, Hitbox current, Hitbox next) {
+        double spacing = settings.getEnemySpacing();
+        double separationAfter = next.separationFrom(occupied);
+        if (separationAfter >= spacing - Hitbox.CONTACT_TOLERANCE) {
+            return true;
+        }
+        double separationBefore = current.separationFrom(occupied);
+        return separationAfter >= separationBefore - Hitbox.CONTACT_TOLERANCE;
     }
 
     /**
@@ -429,8 +579,17 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
             enemies.add(new Enemy(kind.getTypeId(), spot.getX(), spot.getY(), kind.getWidth(),
                     kind.getHeight(), kind.getSpeed() * speedMultiplier, kind.getMaxHealth()));
         }
-        wave.startNextWave(enemies);
+        wave.startNextWave(enemies, clearHealFor(kinds));
         return true;
+    }
+
+    /** The usual heal, or more if a kind in the wave (such as a boss) is worth more. */
+    private int clearHealFor(List<EnemyKind> kinds) {
+        int heal = settings.getHealPerWave();
+        for (EnemyKind kind : kinds) {
+            heal = Math.max(heal, kind.getClearHeal());
+        }
+        return heal;
     }
 
     /**
@@ -499,17 +658,16 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         return new Hitbox(player.getX(), player.getY(), player.getSize(), player.getSize());
     }
 
-    /** Copies the live entities, alive or fading out, into immutable output values. */
-    private static GenerateMobWavesOutputData buildOutputData(EnemyWave wave) {
-        return buildOutputData(wave, 0);
-    }
-
-    /** Copies the live entities and how much the player healed this tick. */
-    private static GenerateMobWavesOutputData buildOutputData(EnemyWave wave, int healed) {
+    /**
+     * Copies the live entities, alive or fading out, and how much the player healed this tick
+     * into immutable output values.
+     */
+    private GenerateMobWavesOutputData buildOutputData(EnemyWave wave, int healed) {
         List<EnemyOutputData> enemyData = new ArrayList<>();
         for (Enemy enemy : wave.getRemainingEnemies()) {
-            EnemyOutputData.Status status = new EnemyOutputData.Status(enemy.hasBeenHurt(),
-                    enemy.getTicksSinceHurt());
+            EnemyOutputData.Status status = new EnemyOutputData.Status(enemy.getAttackId(),
+                    enemy.hasBeenHurt(), enemy.getTicksSinceHurt(), enemy.isEnraged(),
+                    kindOf(enemy).isBoss(), enemy.getLift(), dangerZoneOf(enemy));
             enemyData.add(new EnemyOutputData(enemy.getX(), enemy.getY(), enemy.getWidth(),
                     enemy.getHeight(), enemy.isMoving(), enemy.isFacingLeft(),
                     enemy.isDefeated(), enemy.getTicksSinceDefeat(), enemy.getHealth(),
@@ -519,10 +677,22 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
         List<EnemyProjectileOutputData> missiles = new ArrayList<>();
         for (EnemyProjectile missile : wave.getEnemyProjectiles()) {
             Hitbox box = missile.getHitbox();
-            missiles.add(new EnemyProjectileOutputData(box.getX(), box.getY(), box.getWidth(),
-                    box.getHeight(), missile.getVelocityX(), missile.getVelocityY()));
+            missiles.add(new EnemyProjectileOutputData(missile.getTypeId(), box.getX(),
+                    box.getY(), box.getWidth(), box.getHeight(), missile.getVelocityX(),
+                    missile.getVelocityY(), missile.getTicksInFlight()));
         }
         return new GenerateMobWavesOutputData(wave.getWaveNumber(), enemyData, missiles,
                 healed);
+    }
+
+    /** The area an enemy's next blow will land on, or {@code null} if none is marked. */
+    private static EnemyOutputData.Area dangerZoneOf(Enemy enemy) {
+        Optional<Hitbox> zone = enemy.getDangerZone();
+        if (zone.isEmpty()) {
+            return null;
+        }
+        Hitbox area = zone.get();
+        return new EnemyOutputData.Area(area.getX(), area.getY(), area.getWidth(),
+                area.getHeight());
     }
 }

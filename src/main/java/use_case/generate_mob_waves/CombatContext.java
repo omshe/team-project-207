@@ -8,7 +8,8 @@ import entity.MovementSpace;
 /**
  * What one enemy may see and do during its turn of a tick. The Generate Mob Waves interactor
  * builds one per enemy per tick and passes it to that enemy's {@link EnemyBehavior}, so
- * behaviours never touch storage, other enemies or the player object directly.
+ * behaviours never touch storage, other enemies or the player object directly. A boss gets
+ * more: see {@link BossCombatContext}.
  */
 public interface CombatContext {
     /**
@@ -36,7 +37,8 @@ public interface CombatContext {
 
     /**
      * Hurts the player and knocks it straight away from the source of the hit. Does nothing once
-     * the player is defeated.
+     * the player is defeated. If the player's raised shield faces the source, the shield takes
+     * the hit and breaks: the player loses no health but is still knocked away.
      *
      * @param damage health to remove; must not be negative
      * @param source the hitbox the blow comes from (the attacker, or its arrow)

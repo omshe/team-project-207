@@ -103,6 +103,65 @@ class PlayerKnockbackTest {
     }
 
     @Test
+    void pushOnItsOwnStunsButDoesNotHurt() {
+        player.knockBack(1, 0, 32, 4);
+
+        assertTrue(player.isStunned());
+        assertFalse(player.isHurt());
+    }
+
+    @Test
+    void landedHitRemovesHealthAndHurtsForTheWholePush() {
+        player.takeHit(2, 1, 0, 32, 2);
+
+        assertEquals(8, player.getHealth());
+        assertTrue(player.isHurt());
+        player.move(0, 0);
+        assertTrue(player.isHurt());
+        player.move(0, 0);
+        assertFalse(player.isHurt(), "the hurt ends with the push");
+        assertEquals(132, player.getX(), TOLERANCE);
+    }
+
+    @Test
+    void harmlessPushReplacingHitEndsTheHurt() {
+        player.takeHit(1, 1, 0, 32, 4);
+
+        player.knockBack(-1, 0, 32, 4);
+
+        assertTrue(player.isStunned());
+        assertFalse(player.isHurt());
+    }
+
+    @Test
+    void hitWithNoDamageOrNoPushDoesNotHurt() {
+        player.takeHit(0, 1, 0, 32, 4);
+        assertFalse(player.isHurt());
+
+        Player unpushed = new Player(0, 0, 48, 4, 10);
+        unpushed.takeHit(1, 1, 0, 0, 0);
+        assertEquals(9, unpushed.getHealth());
+        assertFalse(unpushed.isHurt());
+    }
+
+    @Test
+    void hitRejectsNegativeDamage() {
+        assertThrows(IllegalArgumentException.class, () -> player.takeHit(-1, 1, 0, 1, 1));
+    }
+
+    @Test
+    void rejectedHitChangesNothing() {
+        assertThrows(IllegalArgumentException.class, () -> player.takeHit(3, 1, 0, -1, 4));
+        assertThrows(IllegalArgumentException.class, () -> player.takeHit(3, Double.NaN, 0, 32,
+                4));
+        assertThrows(IllegalArgumentException.class, () -> player.takeHit(3, 1, 0, 32, -1));
+
+        assertEquals(10, player.getHealth());
+        assertFalse(player.isStunned());
+        assertFalse(player.isHurt());
+    }
+
+    @Test
     void defeatedPlayerIsNotPushed() {
         player.takeDamage(10);
 

@@ -36,6 +36,23 @@ Game, RPG, Single Player, Offline, RogueLike
 
 ---
 
+## Drawing recognition and training - Omer Sheaffer
+
+Drawn spell recognition runs locally in Java using a small CNN trained in
+PyTorch and exported to ONNX. Omer Sheaffer's contribution includes dataset
+preparation, corrected rotation augmentation, training/evaluation and connecting
+the model to the game's drawing/casting system.
+
+See [training background and Java integration](docs/recognition-training.md) for
+the architecture, data/process summary, results, limitations and links to the
+Java use case, ONNX adapter, presenter and parity tests. The architecture and
+training source are included as supporting material; private samples are excluded.
+
+The [research report](docs/training-report.pdf) records the dataset investigation,
+rotation correction and fuller historical results.
+
+---
+
 ## User Stories
 
 ### User Story 1
@@ -47,6 +64,10 @@ As a player, I want to be able to fight mobs (monsters) as well as traverse and 
 #### Hit feedback — Aayaan Singal
 As a player, I want to see a mob flinch when my spell hurts it, so that I can tell my hits
 landed.
+
+#### Boss fights — Aayaan Singal
+As a player, I want a tougher boss to join the waves every so often, so that the run has
+milestone fights that test what I have learned.
 
 ### User Story 3
 As a player, I want to be able use spells by drawing them so that I can fight enemies conveniently
@@ -80,7 +101,11 @@ As a player, I want to pause in the middle of a run, so that I can step away wit
 ### User Story 10
 As a player, I want to resume a paused run exactly where I left it, so that pausing never costs me progress.
 
-### User Story 11
+### User Story 11 — Aayaan Singal
+As a player, I want to raise a shield that blocks the attacks I am facing, so that I can survive
+a dangerous hit by choosing when to defend instead of casting.
+
+### User Story 12
 As a player, I want to see how my run went when my wizard falls, so that I know how well I did before I save a card or leave.
 
 ---
@@ -145,22 +170,28 @@ Preconditions:
 
 Trigger: The player enters the arena at the start of a run. (Every later wave is triggered by the previous wave being defeated.)
 
-Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them, flinching when they survive the hit; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
+Success outcome: A wave of mobs appears inside the world, away from the player, and hunts the player over walkable ground, finding its way around walls, water and each other. Slimes chase and hit by touching, orcs chase and swing an axe from one tile away, and skeleton archers keep their distance and shoot arrows. Every fifth wave also brings a werebear boss with a move for every distance, each one marked or wound up so it can be dodged, and an enraged second phase. Every hit hurts the player and knocks them back. Mobs lose health when spells hit them, flinching when they survive the hit; defeated mobs play a death animation and disappear. Once that wave is defeated, the next wave appears.
 
 Main Success Scenario:
 1. The player enters the arena. The first wave is due straight away, whether or not the player moves.
-2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2 percentage points every wave until archers reach 50% and orcs 40% (from wave 12), so later waves keep getting harder while at least 1 in 10 mobs stays a slime.
-3. The game shows the current wave number.
+2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2.5 percentage points every wave until archers reach 50% and orcs 40% (from wave 10), so later waves keep getting harder while at least 1 in 10 mobs stays a slime. Every fifth wave (5, 10, 15, ...) is a boss wave: it is made exactly like any other wave, except that one of its slimes is replaced by a werebear boss (if the wave rolled no slimes, one other mob is replaced instead). The boss has 20 health in wave 5 and 5 more in each later boss wave.
+3. The game shows the current wave number. During a boss wave, the boss's health also appears in the top-right corner until the boss is defeated: a mirror image of the player's health panel, with the boss's portrait, its health on the bar and its name underneath. The bar is marked in quarters, and each hit's lost health shows pale for a moment before it drains away. The boss gets no small health bar over its head.
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
 7. When a spell hurts a mob without defeating it, the mob flinches: it plays its short hurt animation, which flashes red, while it carries on moving (a mob in the middle of an attack keeps showing that attack instead). Its health bar appears above it.
    When a mob's health reaches 0 (spells damage mobs, Use Case 4), it is defeated: it stops, plays its death animation once and then disappears. While dying it no longer chases, attacks, blocks other mobs or can be hit.
-8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 11), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health, never above their maximum, a green "+1 HP" briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
+8. When every mob in the wave has been defeated and has disappeared, the game places the next wave, which has one more mob than the last (up to 10 mobs), and the wave number goes up by one. Every mob in the new wave moves 3.75% faster than its kind's normal speed for each wave since the first, up to 30% faster (from wave 9), so outrunning the mobs gets harder as the run goes on. As a reward for clearing the wave, the player regains 1 health (3 after a boss wave), never above their maximum, a green "+1 HP" (or "+3 HP") briefly appears beside the health bar, and a green healing effect (crosses rising from a ring at their feet) plays once on the wizard.
 9. A living mob attacks when its attack is ready, and each mob keeps its own wait between attacks. Every hit makes the player lose health and knocks them back a short distance straight away from the blow (Use Case 1, extension 2b).
    - A slime that is touching the player hits for 1, at most once a second.
    - An orc with the player within one tile stops and winds up an axe swing (about 0.4 s); the blow lands for 3 only if the player is still within one tile. It can start a new swing every 2 seconds.
-   - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds.
+   - An archer with the player within 5 tiles stops and draws its bow (about 0.6 s), then shoots an arrow straight at where the player is at that moment. The arrow flies in a straight line and hits for 2 if it reaches the player; it disappears on a hit or at the edge of the world. It can start a new shot every 2.5 seconds. A raised shield facing the arrow takes it instead (Use Case 11).
+   - The werebear boss chases like an orc and picks a move to suit the player's distance. Every claw blow is aimed at where the player is when it starts and hits a narrow strip (about the width of the player) running 1.25 tiles out from the boss toward that spot; the strip is shaded red on the ground until the blow lands, so the player can step sideways out of it or get behind the boss.
+     - **Swipe**, with the player within about 1.25 tiles and lined up with it: it raises a paw (0.5 s) and the claw hits for 3 if the player is still in the shaded strip. A player that close but off to one side is not swiped; the boss sidesteps to line up first, or, if a wall blocks the sidestep, walks around to them.
+     - **Lunge combo**, with the player 1.25 to 4 tiles away: a first claw in place (2 damage), then it fixes on where the player is and dashes in a straight line toward that spot at three times its speed (about 3 tiles, stopping if it touches the player), then claws again (2 damage). The dash does not turn to follow, so stepping sideways makes it charge past. It barges straight through the boss's own mobs, which crowd the player and would otherwise block almost every dash, and slides along any wall or water in its way.
+     - **Ground slam**, on its own cooldown, with the player beyond swipe reach: it raises both fists (0.5 s), then sends a shockwave of bursting spikes along the ground straight at where the player is. The wave travels 5 px per tick (a little faster than the player), up to 10 tiles, and hits for 4 if it reaches the player. It is only used when the wave would get there (the player within 10 tiles along clear ground), never into a wall. It first slams 5 seconds after appearing, then at most every 5 seconds.
+     - **Leap**, on its own cooldown, with the player 5 to 10 tiles away: it picks a landing spot just beside where the player is (or the nearest free spot short of it) and shades it red, crouches (0.2 s), jumps over anything in between (0.6 s, drawn rising and falling over its shadow) and lands, hitting for 2 if the player is still in the shaded area. It may leap as soon as it appears, then at most every 6 seconds.
+     The swipe and the combo share one wait of 2 seconds. After any move ends, the boss pauses for 0.5 seconds before it can start another, so it never chains one move straight into the next. A raised shield facing the boss takes any one of its blows, or its shockwave (Use Case 11).
 
 Extensions:
 - 2a. There is not enough free space in the world to place the whole wave.
@@ -175,6 +206,8 @@ Extensions:
   1. The mobs head straight for the player, get as close as walkable ground allows and wait there or keep walking along the edge.
 - 5a. The player walks into a mob that is already beside them.
   1. The mob stays where it is; it does not push the player or move through them.
+- 5b. The player touches the werebear boss (walks into it, or it walks or lands into them).
+  1. The boss's bulk shoves the player straight away from it, the same distance as a hit's knockback, without any damage. It shoves once each time they come into contact, so a player pinned against a wall or the edge of the world, whom the shove cannot move away, can still walk out. While it is in the air mid-leap it shoves no one.
 - 8a. At least one mob in the wave is still alive, or still playing its death animation.
   1. No new wave appears.
 - 8b. The player is already at full health when the next wave starts.
@@ -185,18 +218,25 @@ Extensions:
   1. The blow misses, or the arrow flies past and disappears at the edge of the world; the player loses no health.
 - 9d. The archer is cornered (water or the world's edge behind it) while the player is too close.
   1. It backs away along whichever direction is open, or stays put and keeps shooting.
+- 9e. The boss's health drops to half or below while it is not attacking.
+  1. It stops and roars (its hurt animation) once, then stays tinted red for the rest of the fight: it moves 30% faster, its swipe and combo wait drops to 1.2 seconds, its slam comes at most every 3.5 seconds, its leap every 4 seconds, and its pause after each move drops to 0.3 seconds.
+- 9f. The player steps out of a shaded strip or landing spot before the blow lands, gets behind the boss, or steps out of a shockwave's path.
+  1. The blow misses or the wave passes by; the player loses no health.
+- 9g. A wall or water lies between the boss and the player, or the player is more than 10 tiles away, when the slam is ready.
+  1. It does not slam; it keeps chasing (or leaps) and slams once the wave would reach the player. A wave already travelling stops when it reaches a wall or water, or after 10 tiles.
 - 9b. The attack brings the player's health to 0 (the player is defeated).
   1. The game stops: the player, the mobs and the wave stay where they are, no new wave appears and spells can no longer be cast.
   2. A temporary "You died" screen covers the game. (The real death screen, with a restart, is planned.)
 
 Current numbers: the player starts with 10 health and moves 4 px per tick. The speeds below are
-for wave 1; each later wave adds 3% of them, up to +30% from wave 11 (a slime then moves 2.34).
+for wave 1; each later wave adds 3.75% of them, up to +30% from wave 9 (a slime then moves 2.34).
 
 | Mob | Health | Speed (px per tick) | Attack |
 | --- | --- | --- | --- |
 | Slime | 1 | 1.8 | touch, 1 damage, once a second |
 | Armored orc (brute) | 5 | 1.2 | axe swing from up to one tile away, 3 damage, every 2 s |
 | Skeleton archer (ranger) | 3 | 1.5 | arrow from up to 5 tiles away, 2 damage, every 2.5 s |
+| Werebear (boss, every 5th wave) | 20, +5 per later boss | 1.3 (1.69 enraged) | aimed swipe 3; straight-dash combo 2 + 2 (up to 4 tiles); shockwave slam 4 (up to 10 tiles, every 5 s); leap 2 (5 to 10 tiles, every 6 s); 0.5 s pause after each move; touching it shoves you |
 
 Press F3 to outline every living mob's hitbox, to check that collisions match what is drawn.
 
@@ -224,9 +264,16 @@ Main success scenario:
 4. The game submits that stroke once, fixes its world aim at the centre of its bounds
    using the displayed camera, and confirms submission as the visible ink fades.
 5. The game recognizes the spell. If available, it queues one cast toward the fixed aim.
+   Current castable glyphs are a circle (Fireball), diamond (Crystal Burst), zigzag
+   (Chain Lightning), and star (Meteor Shower).
+
+Each drag is one submission. Left Shift does not group strokes or submit drawings;
+separate drags do not combine into one spell.
 
 Extensions:
-- 2a. The player cancels, switches away, loses the drawing surface, or leaves it while tracing.
+
+- 2a. The player cancels, switches away, loses focus or the drawing surface, resizes the
+  surface, changes display scale, or leaves it while tracing.
   The game clears the ink. The next press inside the arena starts a fresh drawing.
 - 2b. The drawing input becomes invalid or the drawing exceeds the capture limit.
   The game clears the ink, shows feedback and submits nothing.
@@ -244,30 +291,73 @@ Name: Cast a Spell
 
 Primary actor: Player
 
-Preconditions: An active game has received a supported spell and a captured world aim point.
+Preconditions: A game is active, and the player has finished a spell drawing.
 
-Trigger: A cast request arrives. In development casting mode, a left click requests Fireball, and a fresh E-key press requests Crystal Burst toward the current mouse cursor.
+Trigger: The game recognizes the drawing as a spell (Prepare a Spell, Use Case 3).
+
+Success outcome: Fireball, Crystal Burst, Chain Lightning or Meteor Shower appears at
+the intended place or travels toward it. Enemies hit by the spell lose health.
 
 Main success scenario:
-1. The game validates the spell and aim point.
-2. One projectile launches from the player's current centre and keeps its initial direction.
-3. The first living enemy contacted loses the spell's damage in health, and a visual impact plays once. Fireball is a blast: every other living enemy overlapping the 3 x 3 tile square around the impact loses the same damage. An enemy at 0 health is defeated (Use Case 2, step 7).
-4. For Crystal Burst, that impact also releases three shards in a forward fan.
-5. Each shard follows its own straight line until its first living-enemy hit or world exit. Shards fly through the enemy the core hit, so one cast never strikes the same enemy twice.
-6. Shards never split again. World exit removes any projectile without an impact effect.
+
+1. The game checks that the player can cast the chosen spell at the intended location.
+2. The spell begins:
+   - **Fireball:** a fireball flies straight from the wizard toward the aim point.
+   - **Crystal Burst:** a crystal flies straight from the wizard toward the aim point.
+   - **Chain Lightning:** lightning instantly strikes the living enemy nearest the aim
+     point, within 4 tiles of it and 10 tiles of the wizard, that can be reached along a
+     straight line clear of walls and water. It jumps to the nearest enemy not yet hit
+     within 6 tiles of the last one, again along a clear straight line, up to 3 enemies.
+   - **Meteor Shower:** 24 meteors land over about five seconds within 7.5 tiles of the
+     aim point. The shower stays centred on that location.
+3. Enemies take damage when the spell hits:
+   - Fireball bursts on the first living enemy it reaches. That enemy and other living
+     enemies overlapping the surrounding 3 × 3 tile square each lose 1 health.
+   - Crystal Burst removes 3 health from the first enemy hit and releases three shards in
+     a forward fan. Each shard flies straight, passes through the enemy hit by the crystal,
+     and removes 1 health from the next living enemy it reaches. Shards do not split again.
+   - Each enemy struck by Chain Lightning immediately loses 2 health, once per cast.
+   - Each meteor landing removes 1 health from living enemies overlapping both its small
+     3 × 3 tile area and the shower's circle. Later landings can hit a surviving enemy again.
+4. An enemy whose health reaches 0 is defeated (Use Case 2, step 7). The spell's flight,
+   bolts, falling meteors and impact flashes show what happened. Standing inside the
+   Meteor circle, falling trails and fading flashes cause no extra damage.
 
 Extensions:
-- 1a. The spell is unknown or the aim is invalid/coincident: feedback appears and nothing launches.
-- 1b. The player has been defeated: feedback appears and nothing launches.
-- 2a. The player, mouse or an enemy moves: existing projectiles keep their velocities.
-- 2b. A projectile passes the aim point: it continues travelling.
-- 3a. Several contacts tie: only the first enemy in stable order is hit.
-- 3b. The enemy survives the damage: it keeps fighting with less health.
-- 5a. An enemy moves out of a shard's path: the shard misses and continues without steering.
 
-Damage: Fireball deals 1 to everything in its blast. The Crystal Burst core deals 3 to the enemy
-it hits, and each shard deals 1 to a different enemy (shards pass through the one the core hit,
-so a Crystal Burst deals 3 to a single target). Status effects remain future work.
+- 1a. The game cannot use the spell or aim point: it shows feedback and no spell starts.
+- 1b. The player has been defeated: the game shows feedback and no spell starts.
+- 1c. Fireball or Crystal Burst is aimed exactly at the wizard's centre: the game asks
+  for a different aim point and nothing launches. Meteor Shower can be centred on the
+  wizard; Chain Lightning can still strike a nearby enemy.
+- 1d. A Meteor Shower is still falling when the player casts another: the game says
+  "A meteor shower is already falling." and nothing changes. Meteor Shower can be cast
+  again once the falling shower ends.
+- 1e. The player's shield is up (Use Case 11): the game asks them to lower it, and no spell
+  starts.
+- 2a. No living enemy is close enough to the Chain Lightning aim point and within the
+  wizard's reach: the game shows feedback and nothing is struck.
+- 2b. Walls or water hide every enemy near the lightning aim: the game says
+  "Walls or water block the lightning." Nothing is struck.
+- 2c. Walls or water hide a possible next lightning target: the bolt skips it for the
+  nearest reachable enemy within 6 tiles, or ends early if no such enemy remains.
+- 2d. The player, pointer, camera or an enemy moves after casting: the spell does not
+  change its aim. Projectiles keep flying straight, the lightning path stays fixed, and
+  the Meteor circle stays at the original location.
+- 2e. A Meteor Shower is aimed at empty space, or every landing misses: the full shower
+  still plays. A landing beyond the world's edge is visible but does not damage enemies.
+- 3a. Several enemies are reached at the same time: one is chosen as the direct hit.
+  Fireball can still damage others within its burst area.
+- 3b. An enemy survives a hit: it keeps fighting with less health.
+- 3c. An enemy moves out of a projectile's path: it misses and continues straight. A
+  projectile passing the aim point keeps flying; one leaving the world disappears
+  without an impact. Fireball, Crystal Burst and Meteor Shower pass over walls and water.
+- 3d. An enemy enters the Meteor area later: a later landing can hit it. An enemy wholly
+  outside the circle is protected even if a landing's small area extends past the edge.
+
+Status effects, mana and cooldown gates remain future work. See
+[the spell specification](docs/specs/enemy-and-fireball.md#omer-prepare-and-cast-a-spell)
+for technical targeting, timing and presentation details.
 
 ### Use Case 5
 Name: Enter the world
@@ -307,7 +397,7 @@ Enemy spawning, player collision and camera behaviour are outside this map MVP.
 
 #### Dungeon arena variant
 
-The player starts on walkable floor beside the central brazier. The wizard is centred in
+The player starts on walkable floor near the centre of the dungeon. The wizard is centred in
 a 960 × 640 window, with the surrounding dungeon visible at its original tile size.
 
 Main success scenario:
@@ -331,7 +421,7 @@ Primary Actor: Player
 
 Supporting actor: DevMiniTools rendering service
 
-Preconditions: The player's run has ended and the death screen is open (Use Case 11). The run's final statistics are fixed.
+Preconditions: The player's run has ended and the death screen is open (Use Case 12). The run's final statistics are fixed.
 
 Trigger: The player clicks on “Save Run Card”
 
@@ -400,7 +490,7 @@ Main success scenario:
 Extensions:
 - 1a. The player chooses Exit instead: see Use Case 8. No run starts.
 
-Planned: the death screen (Use Case 11) will offer a way back to this menu once a run can be
+Planned: the death screen (Use Case 12) will offer a way back to this menu once a run can be
 restarted.
 
 ### Use Case 8
@@ -464,6 +554,46 @@ Extensions:
 - 1a. The player chooses Quit instead: see Use Case 8.
 
 ### Use Case 11
+Name: Raise a Shield
+
+Primary actor: Player
+
+Preconditions: The player is in a run and has not been defeated.
+
+Trigger: The player holds Space.
+
+Success outcome: While Space is held, a shield shows on the side the wizard faces. An attack
+that reaches the player from that side, whether a mob's blow or a missile such as an archer's
+arrow, is absorbed: the player loses no health but is still pushed back. Absorbing an attack
+breaks the shield for 5 seconds.
+
+Main success scenario:
+1. The player holds Space.
+2. The shield appears on the side the wizard faces and stays up for as long as Space is held.
+   The wizard can still move at normal speed, and turns to face left or right by walking that
+   way.
+3. A mob's blow or missile reaches the player from the side the wizard faces. It lands on the
+   shield in a white flash. The player loses no health and is pushed back as by any hit, but
+   does not flinch with the red hurt flash, so a block is easy to tell from a hit.
+4. The shield breaks: it disappears and cannot be raised for 5 seconds. A shield icon under the
+   health bar shows it recharging.
+5. After 5 seconds the shield is ready again. If Space is still held, it comes straight back up.
+6. The player releases Space and the shield goes down.
+
+Extensions:
+- 1a. The shield is still recharging: nothing appears until it is ready (step 5).
+- 1b. The player has been defeated: the shield stays down.
+- 2a. The player tries to cast a spell while the shield is up: feedback asks them to lower it,
+  and no spell is cast (Use Case 4, extension 1e).
+- 2b. The game is paused: the shield, and its recharge, wait until the game resumes. If the
+  game window stops receiving keys, Space counts as released.
+- 3a. An attack reaches the player from behind, or straight from above or below: the shield
+  does not stop it. The player is hurt as usual, and the shield stays up.
+- 3b. Two attacks reach the player at the same moment: the shield absorbs one and breaks, and
+  the other hits as usual.
+- 3c. A mob attacks again while the shield is broken: the attack hits as usual.
+
+### Use Case 12
 Name: End a run
 
 Primary actor: Player
@@ -492,7 +622,6 @@ Extensions:
 - 5b. The player chooses Quit: see Use Case 8.
 - 5c. The player presses Escape: nothing happens; a finished run cannot be paused.
 
-
 ---
 
 ## Minimal Viable Product (MVP)
@@ -512,6 +641,8 @@ Extensions:
 | Omer Sheaffer | Cast a Spell |
 
 | Omer Sheaffer | Prepare a Spell |
+
+| Aayaan Singal | Raise a Shield |
 
 Current milestone ownership is recorded in `docs/specs/enemy-and-fireball.md`: Seran owns the
 tile-map portion of Enter the World. The table above records the earlier project allocation.
@@ -541,7 +672,14 @@ Relevant methods:
 ### Entity 2: Spell
 Represents a spell and the drawing pattern used to activate it.
 
-*Implemented for the MVP:* Spell defines getId() and getName(), and FireballSpell/CrystalBurstSpell provide their identifiers and display names. Damage is implemented per projectile type: each `ProjectileDefinition` has a damage and a blast size (Fireball 1 in a 96 px blast, Crystal Burst core 3, shards 1). applyEffect(Enemy) for status effects remains **planned**.
+*Implemented:* `Spell` defines `getId()` and `getName()`. Fireball, Crystal Burst and
+Chain Lightning provide their identities and display names. Meteor Shower uses the stable
+recognition ID `starburst`. `ProjectileDefinition`
+supplies damage and blast size for Fireball and Crystal projectiles; `ChainLightningSettings`
+supplies Chain's numeric damage and targeting limits. `MeteorShowerSettings`
+supplies Meteor's damage, area and schedule. Casting uses the
+existing enemy damage API. The fields and methods below remain conceptual; `applyEffect`
+for status effects is **planned**.
 
 Instance variables:
 - String name — spell’s name.
@@ -558,7 +696,7 @@ Represents an enemy spawned during a wave.
 a chase that stops at first contact and sidesteps around anything its `MovementSpace` forbids,
 health with `takeDamage` (defeated at 0), a type ID such as `slime`, an attack cooldown, a timed
 attack swing (`startAttack`/`advanceAttack`), `retreatFrom` for keeping distance, and a one-way
-`defeat()` with a timer), `entity/EnemyProjectile` (a mob's arrow), `entity/EnemyWave` (wave
+`defeat()` with a timer), `entity/EnemyProjectile` (a mob's arrow or shockwave), `entity/EnemyWave` (wave
 number, living and defeated enemies, arrows in flight) and `entity/Hitbox` (pure rectangle
 geometry with the contact, overlap and separation rules). Each enemy type's damage, range and
 movement come from its `EnemyKind` and `EnemyBehavior` in the Generate Mob Waves use case
@@ -663,22 +801,44 @@ Wave 1 starts as soon as you enter the arena: three slimes appear near the edges
 when they reach you. They find their way around walls and water, and around each other instead of stacking.
 Player-water collision is deferred, so the player can cross water.
 Press and drag the **left mouse button** inside the arena to draw. Release it to submit
-one spell. Each new drag starts a fresh drawing. Clicks and tiny drags clear quietly.
-Press **Escape** during a drag to cancel it. Press Escape while idle to pause.
+one spell. Each new drag starts a fresh drawing; Left Shift does not group multiple strokes.
+Clicks and tiny drags clear quietly. Press **Escape** during a drag to cancel it; press a
+fresh Escape while idle to pause. Leaving the surface, losing focus, resizing or changing
+display scale cancels an unfinished drag. Camera movement alone does not cancel it.
 
-Draw a circle for Fireball or a diamond for Crystal Burst. When the local model
-recognizes an available spell, the wizard casts it toward the centre of the drawing
-as captured at submission. The model recognizes eight spell IDs. If a recognized
-spell is unavailable, the game names it. If the drawing is rejected, the game asks
-you to redraw.
+Draw a circle for **Fireball**, a diamond for **Crystal Burst**, a zigzag for **Chain
+Lightning**, or a star for **Meteor Shower**. Meteor uses the existing star glyph; there
+is no separate Starburst spell. The local recognizer supports eight shapes, and these
+four spells are available to cast. Recognition automatically starts one cast aimed at
+the centre of the drawing, using the view shown when you released the button. That aim
+stays fixed while you move. An unavailable spell is named; an unrecognized drawing
+prompts a redraw, and recognition failure shows retry feedback.
 
 To test spells directly, launch with `-Dspellbook.developmentCasting=true`
-(IntelliJ Run Configuration → VM options). In development casting mode, **left-click**
-to cast Fireball toward the pointer, or press **E** to cast Crystal Burst toward the
-current cursor on the game surface. Crystal Burst splits into three shards on contact.
-Both spells cross water. Slimes have 1 health: a Fireball defeats the slime it hits and every
-slime within a 3 x 3 tile square around the impact; the Crystal Burst core deals 3 damage and
-each shard 1. A defeated slime plays its death animation and disappears.
+(IntelliJ Run Configuration → VM options). This selects development input in place of drawing:
+
+| Control | Cast |
+| --- | --- |
+| Left-click | Fireball toward the clicked location |
+| Fresh E press | Crystal Burst toward the current cursor |
+| Fresh F press | Chain Lightning toward the current cursor |
+
+Meteor Shower has no development key. Draw its star glyph in normal drawing mode.
+E and F ignore held-key repeats, and an unavailable or out-of-surface pointer
+does not cast. If either key was held at focus loss, release it after returning before
+pressing again. Pointer aim is converted through the displayed camera once before queuing.
+
+Fireball and Crystal Burst fly across terrain in straight lines. Fireball deals 1 damage
+to its direct target and other living enemies overlapping its 96 × 96 impact square.
+Crystal's core deals 3, then splits into three 1-damage shards that pass through the core's
+target. Chain Lightning instantly hits up to three distinct living enemies for 2 each and
+shows angular gold-white bolts with an amber glow (Gold Snap). Every lightning segment
+needs a straight line clear of walls and water; blocked enemies are skipped for visible
+ones. Fireball, Crystal Burst and Meteor Shower pass over terrain. Meteor fixes a circle
+extending 7.5 tiles from the aim and schedules 24 landings over about five seconds, initially
+dealing 1 health per enemy hit by a landing. Survivors and late entrants can be hit later;
+wholly outside targets are protected. Empty landings still animate. Falling trails and
+fading flashes deal no damage. Defeated enemies play their death animation and disappear.
 
 You start with 10 health. A slime touching you hits for 1, at most once a second per slime,
 knocking you back one tile while the wizard plays its hurt animation. At 0 health the game
@@ -694,10 +854,21 @@ distance and shoots dodgeable arrows (2 damage); wave 3 adds an armored orc, a s
 brute whose telegraphed axe swing hits for 3 from one tile away (step back during the wind-up to
 dodge it). From wave 4 on, each mob is an archer 35% of the time and an orc 25% of the time,
 and those chances grow every wave up to 50% and 40%, so the game keeps getting harder. Every
-wave is also 3% faster than the one before, up to 30% faster than wave 1 from wave 11 on.
+wave is also 3.75% faster than the one before, up to 30% faster than wave 1 from wave 9 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
 beside your health bar.
+Every fifth wave, one slime is replaced by a werebear boss (63 x 57, 20 health, 5 more each
+time it returns), with its own health panel in the top-right corner. Up close it swipes for 3;
+a little further out it claws and dashes straight at you for a second claw (2 + 2). The red
+strip on the ground shows where a claw will land: step sideways out of it. From range it
+slams a shockwave along the ground at you (4; sidestep it or put a wall between you) and leaps
+to beside you (2; leave the red landing spot). Walking into it shoves you back. At half health
+it roars, turns red and gets faster and more aggressive. Clearing its wave heals 3.
 A mob that survives a spell flinches with a red flash, so you can see the hit landed.
+Hold **Space** to raise a shield on the side you face (walk left or right to turn). It blocks
+the next arrow or blow coming at that side (you are still pushed back, but lose no health), then
+breaks for 5 seconds; the icon under your health bar shows it recharging. You cannot cast while
+it is up.
 Press F3 to show or hide the mobs' hitboxes.
 
 ### Tests, coverage and style
@@ -752,7 +923,7 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 
 When the wizard's health reaches 0 the run ends and the death screen opens over the frozen
 arena with the results. From there the player can save a shareable PNG run card rendered by the
-DevMiniTools HTML-to-image API (Use Cases 6 and 11, Issue #6).
+DevMiniTools HTML-to-image API (Use Cases 6 and 12, Issue #6).
 
 - `entity/Run`: counts the ticks the player survives and, once ended, keeps its `RunSummary`;
   it ends at most once. `entity/RunSummary`: immutable final results (enemies defeated, waves
@@ -797,7 +968,8 @@ Play again / back to the menu after a run, and using a triple-kill highlight as 
 
 ### Architecture (Prepare a Spell)
 
-- `use_case/prepare_spell`: one stroke per drag, minimum capture span, immutable originals, fixed aim,
+- `use_case/prepare_spell`: one stroke per mouse drag/release (no Shift grouping), minimum
+  capture span, immutable originals, fixed world aim,
   and input, output and admission boundaries.
 - `interface_adapter/drawing`: translates input, presents drawing state, and adapts original
   geometry to the clean image renderer.
@@ -814,6 +986,38 @@ Play again / back to the menu after a run, and using a triple-kill highlight as 
 
 See the [capture specification](docs/specs/drawing-capture.md) for the source image and
 recognition handoff contracts.
+
+### Architecture (Cast a Spell, Omer)
+
+`CastSpellConfiguration` wires one `CastSpellDispatcher` and one `CastSpellController` queue.
+The dispatcher registers `fireball` and `crystal_burst` with the projectile caster,
+`chain_lightning` with the instant chain handler, and `starburst` with the scheduled Meteor
+Shower handler. The combined available-ID set feeds recognition, so availability follows
+the four handlers rather than the model's eight labels or projectile definitions alone.
+
+Drawing recognition and development controls queue the same immutable spell ID/world-aim
+request. On the game-loop thread the controller drains requests, invokes the void casting
+input boundary, updates projectiles, then updates Meteor showers. Each handler reports one
+cast success or failure through the use-case-owned output boundary. `Main` wires the shared
+player, enemy wave, terrain and session DAO through narrow use-case data-access ports.
+Dependencies point inward; the view reads adapter display values, and no entity or
+interactor imports Swing.
+
+Damage uses `Enemy.takeDamage(int)` and the existing health/defeat rules. Aayaan retains
+enemy combat and balance ownership; Jordan owns player/health UI; Seran owns world/camera
+integration. Spell effects do not add a separate health, movement or terrain system.
+
+`CastSpellPresenter` publishes immutable display snapshots and feedback in `CastSpellViewModel`.
+Projectile impacts, Chain paths and Meteor impacts each have a separate retained queue and
+one rendering consumer. Shower snapshots and their simulation/animation clock preserve
+existing feedback, projectile state and queued events. The projectile simulation tick also
+drives Chain's cosmetic playback; each Meteor cast has its own age. Pausing skips updates
+without catching up, and player defeat freezes simulation progress. Renderers apply no damage.
+
+Current registration and tunable values live in `Main.createCastConfiguration` and
+`Main.createProjectileConfiguration`. See [the feature spec](docs/specs/enemy-and-fireball.md#omer-prepare-and-cast-a-spell)
+for targeting, timing and availability details.
+
 ### Architecture (Crystal Burst, Omer)
 
 `Spell` still supplies identity. `ProjectileDefinition` supplies per-type speed and dimensions;
@@ -822,7 +1026,7 @@ recognition handoff contracts.
 
 `ProjectileImpactBehavior` is a Strategy owned by `use_case.cast_spell`. The terminal strategy
 returns no children; the shatter strategy returns three spawn descriptions. The update interactor
-consumes the core, defeats the enemy, retains one impact and adds children after iterating the
+consumes the core, applies numeric damage, retains one impact and adds children after iterating the
 original snapshot. Newborns are displayed immediately and first move on the next tick.
 
 The presenter propagates both IDs and actual velocity into immutable display values.
@@ -836,18 +1040,94 @@ a documented defensive exception for unknown runtime types. Legacy constructors 
 available. No entity imports a use case or graphics class. See [the feature spec](docs/specs/crystal-burst.md)
 and [the diagrams](docs/diagrams/crystal-burst.puml).
 
-In development casting mode (`-Dspellbook.developmentCasting=true`), a left click
-requests Fireball and a fresh E press requests Crystal Burst. Both controls use
-the same casting queue. Crystal Burst takes its aim from the cursor position on
-the game surface at the moment E is pressed.
+Development left-click, E and F all use the shared casting queue described above.
+`CrystalCastInput` and `ChainLightningCastInput` capture the cursor once per fresh key press
+and are registered as key and focus listeners; focus return itself never casts.
 
-`CrystalCastInput` lives in `view` and is registered as a key and focus listener. It samples
-the pointer once per E press, ignoring repeat presses until E is released. A missing,
-inaccessible or out-of-surface pointer consumes the press without casting. Gameplay aim
-validation still happens in the interactor, so a coincident aim shows the existing failure.
-If E was held when focus was lost, release E once after returning to the game before pressing
-it again; focus return itself never casts. Existing queued legitimate requests remain queued.
-Movement keys and the F3 overlay binding are unchanged.
+### Architecture (Chain Lightning, Omer)
+
+<a id="architecture-chain-lightning-walls-aayaan"></a>
+
+`ChainLightningCastInteractor` selects living targets by centre distance. The first is
+nearest the captured aim within aim tolerance and caster reach **and** visible from the
+player's centre. Each jump chooses the nearest unvisited living enemy within jump range
+and visible from the last target. Hidden candidates are skipped; equal distances keep
+source enemy order, and identity tracking prevents repeats.
+
+Aayaan's terrain-blocking work uses the interactor-owned `LineOfSightDataAccessInterface`.
+`TerrainLineOfSightDataAccessObject` answers it through the arena's `TileMap.isLineWalkable`:
+every tile crossed by the straight line must be walkable, and a line through a tile corner
+needs both adjacent side tiles open. This applies from player to first target and from
+each target to the next. No nearby target reports the existing range failure; nearby
+targets all hidden by terrain report "Walls or water block the lightning." A blocked next
+candidate is skipped for a visible one in range, or the chain ends early. Fireball,
+Crystal Burst and Meteor Shower retain their terrain-crossing behavior.
+
+The handler captures the whole world path before applying damage once per selected enemy.
+There is no projectile flight or later collision for this spell. The presenter publishes
+one immutable `SpellPathOutputData` as adapter path values. `SpellPathLayer` retains the
+event; `GoldSnapRenderer` draws the selected angular gold-white bolts, amber glow and
+cosmetic splinters. All segments appear together, and later movement does not retarget
+them. Playback uses eight poses at two projectile-animation ticks per pose under normal
+painting; slow paints can extend the fade without changing damage.
+
+Current configurable defaults are **three targets**, 320-world-pixel initial reach,
+128-pixel aim tolerance, 192-pixel jump range and 2 damage per target. With 32-pixel tiles,
+these are 10 tiles of initial reach, 4 tiles around the aim and 6 tiles per jump.
+
+### Architecture (Meteor Shower, Omer)
+
+The Meteor handler, updater and presentation extend the shared casting foundation.
+
+`MeteorShowerSpell` displays Meteor Shower with stable ID `starburst`, preserving the star
+glyph and model label mapping. `CastMeteorShowerInteractor` stores one fixed world centre
+and immutable `MeteorShowerSettings`. `UpdateMeteorShowersInteractor` resolves the schedule
+on the game-loop thread through narrow insertion/update and enemy-targeting ports on the
+shared DAO. Each cast owns an independent age and next-landing index; meteor descents do
+not enter the Fireball/Crystal projectile list. Only one shower falls at a time:
+`CastMeteorShowerInteractor` asks `CastMeteorShowerDataAccessInterface.hasActiveMeteorShower()`
+and refuses another cast with "A meteor shower is already falling." until the active shower
+expires.
+
+The medium-v3 pattern contains 24 staggered landings in a 240-world-pixel-radius circle.
+Each due landing takes fresh living-enemy targets with strict overlap of its 96 × 96 splash
+square and the overall circle, then applies 1 damage once per selected enemy. Later landings
+may hit survivors again. The centre is not clamped or moved at world boundaries; out-of-world
+landings have visuals without hits. Walls do not intercept descents or alter terrain.
+The current reference schedule runs from tick 60 to 288 and the cast expires at tick 360.
+
+The presenter supplies immutable shower snapshots and landing events. `MeteorShowerLayer`
+owns a separate retained impact queue consumer, and `MeteorShowerSprite` draws fixed-world
+descents and flashes through the existing camera transform. Descent lasts about 0.72 seconds;
+the four impact poses occupy about 0.48 seconds under normal painting. Delayed paints can
+extend the cosmetic flash without postponing or repeating a hit. The meteor clock continues
+while the player is alive even if no showers remain, so retained flashes can finish; it does
+not replace the projectile/Chain clock. Standing in the circle, descending trails and fading
+flashes never apply damage. Numeric balance remains configurable in application wiring.
+
+### Architecture (Raise a Shield, Aayaan)
+
+`Shield` (entity) owns the rules: it is up only while held and not broken, it absorbs only an
+attack coming at the side its holder faces, absorbing breaks it for 5 seconds (300 ticks),
+and a held shield comes back up once the break runs out.
+`RaiseShieldInteractor` (`use_case/raise_shield`) updates it each tick from whether Space is
+held, keeps a defeated player's shield down, and presents its state. The mob waves get the same
+`Shield` through `GenerateMobWavesDataAccessInterface.getShield()`: every blow and missile that
+reaches the player passes through one hit method in `GenerateMobWavesInteractor`, which asks the
+shield to absorb it before taking health. A missile's side comes from its flight, and a blow's
+from where the attacker stands. A blow that lands calls `Player.takeHit` (health lost plus a
+push, during which `isHurt()` plays the red hurt animation); a blocked one is only a harmless
+`Player.knockBack` push, so the wizard is pushed back without the hurt flash. Casting with the
+shield up is a Cast a Spell rule, so it lives in `use_case/cast_spell`: `ShieldCastGuard`
+(Decorator) wraps each spell's cast handler behind `CastSpellInputBoundary` and refuses the cast
+while `ShieldStatusDataAccessInterface`, an interface that package owns, reports the shield up.
+The spells' own interactors are unchanged, and neither use case imports the other.
+`InMemoryShieldDataAccessObject` (data access) implements both `RaiseShieldDataAccessInterface`
+and `ShieldStatusDataAccessInterface` over the one `Shield` the mob waves also use. `ShieldController`, `ShieldPresenter` and
+`ShieldViewModel` (`interface_adapter/shield`) carry the state to `ShieldLayer` (view), which
+draws the Knight Templar's shield on the wizard (at 4 screen pixels per art pixel, a third larger than the wizard's 3), the
+absorb flash and the recharge icon; `ShieldKey` records Space. `GameLoop` ticks the shield after the player moves and before the
+mobs act, so a shield raised this tick already blocks this tick's attacks.
 
 ### Architecture (Load Map, Seran)
 
@@ -887,7 +1167,7 @@ depend on the current working directory. Bundled maps live in `src/main/resource
 and small test maps live in `src/test/resources/maps/`.
 
 Each non-comment line is one row of integer tile IDs, separated by whitespace. ID `0` is water
-and `1` is dirt. Dungeon IDs 100–233 permit walking and IDs 500–756 block it.
+and `1` is dirt. Dungeon IDs 100–244 permit walking and IDs 500–832 block it.
 Blank lines and lines whose first non-whitespace
 character is `#` are skipped. Every tile row must have the same number of columns. The tile size
 is supplied when constructing the reader; the production arena uses 32-pixel tiles.
@@ -905,7 +1185,7 @@ after startup, the panel displays the error above the previously rendered map.
 The centre and outer edges are dirt, with two water areas elsewhere. The placeholder sprites
 are `src/main/resources/tiles/dirt.png` (solid green, `#00FF00`) and
 `src/main/resources/tiles/water.png` (solid blue, `#0000FF`), both opaque 32 × 32 PNGs.
-`dungeon1.txt` uses 391 tile images at `/tiles/dungeon/<ID>.png`. Both maps load through the
+`dungeon1.txt` uses the tile images at `/tiles/dungeon/<ID>.png`. Both maps load through the
 same builder. `Main.STARTING_MAP` selects the map at startup.
 
 The renderer reads the IDs supplied by the map view model and places each image in its tile
@@ -937,7 +1217,7 @@ it back. The original 960 × 640 arena uses a fixed view. When the selected map 
 than the window, the panel follows the wizard in both directions.
 
 `maps/dungeon1.txt` is 96 × 64 tiles at 32 × 32 pixels, giving a 3072 × 2048 world in the
-960 × 640 window. IDs 100–233 are walkable and 500–756 are blocked, with images at
+960 × 640 window. IDs 100–244 are walkable and 500–832 are blocked, with images at
 `tiles/dungeon/<ID>.png`. The wizard's top-left corner starts at tile (44, 36), world pixel
 (1408, 1152). Movement, knockback, wave spawning and projectile travel use the loaded map's
 pixel dimensions. The original arena uses its centred spawn when selected.
@@ -975,9 +1255,14 @@ Runs every tick right after the player moves, as its own use case.
 
 - `entity`: `Enemy` (chases a target, stops at first contact, follows an obstacle's edge
   when the straight step is blocked, `moveToward` for stepping along a planned route, has health and an attack cooldown, is defeated at 0
-  health; it also counts ticks since it was last hurt), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
+  health; it also counts ticks since it was last hurt, carries the name of the attack it is
+  playing, keeps named cooldowns such as the boss's slam, can be enraged once, which speeds
+  it up for good, and for aimed moves locks an aim point, marks a danger zone, and flies through
+  the air with a lift height for jumps, claiming its landing spot so other mobs keep off it), `EnemyProjectile` (a mob's missile: type ID, damage,
+  range, and whether it is ground-bound so walls stop it, as a shockwave is), `Player` (health, `takeDamage`, `isAlive`, and `knockBack`, which pushes it over a
   few ticks while it cannot steer), `MovementSpace` (the interface `Enemy` asks "may I step here?"; the use case
-  implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`),
+  implements it), `EnemyWave` (wave number, living and defeated enemies, `removeEnemy`, and the
+  heal clearing the current wave earns),
   `Hitbox` (rectangle geometry: touching, overlapping and separation).
 - `use_case/generate_mob_waves`: the `ChaseStrategy` interface (Strategy: which way a chasing
   mob goes) with `FlowFieldChase` (used by the game: straight at the player when the line is
@@ -997,13 +1282,29 @@ Runs every tick right after the player moves, as its own use case.
   health regained per new wave, with `Player.heal` capping it at the maximum, and the per-wave
   speed gain and its cap, which the interactor applies to each kind's base speed at spawn),
   `MobCombatSettings` (single-kind health, contact damage, cooldown and knockback, used by the
-  older constructors), and the mob kinds: `EnemyKind` (type ID, size, speed, health, behaviour),
+  older constructors), and the mob kinds: `EnemyKind` (type ID, size, speed, health, behaviour,
+  whether it is a boss, the heal clearing its wave earns; `withMaxHealth` for a tougher copy),
   the `EnemyBehavior` interface (Strategy) with `ContactBehavior` (slime), `ReachSwingBehavior`
-  (orc: telegraphed, dodgeable swing) and `RangedBehavior` (archer: keep distance, shoot
-  `ArrowShot` arrows), `CombatContext` (what a behaviour may see and do on its turn), the
+  (orc: telegraphed, dodgeable swing), `RangedBehavior` (archer: keep distance, shoot
+  `ArrowShot` arrows), `BossBehavior` (werebear: picks a shockwave slam or a leap at range, a
+  swipe up close or a lunge combo in between, by the gaps in `BossRanges`; pauses after every
+  move; squares up to a close player off to one side, or chases when the sidestep is blocked;
+  enrages once under its `EnrageRule`, switching from the calm to the enraged `BossPace`) and
+  `ShovingBehavior` (Decorator: makes a mob's body solid, shoving the player without damage
+  whenever a contact begins, which it records on the `Enemy`), the `TimedMove` interface
+  (Strategy: one named, timed boss move) with `StrikeMove` (one aimed blow: swipe),
+  `LungeComboMove` (two aimed blows with a straight dash between), `SlamWaveMove` (sends a
+  `GroundWave` shockwave), `LeapMove` (jumps to a marked landing spot) and `RoarMove` (stands
+  still, hits nothing), `StrikeZone` (the narrow strip an aimed blow hits), `CombatContext`
+  (what any behaviour may see and do on its turn: the player, movement rules, chase, hit, fire
+  a missile) and `BossCombatContext` (what only a boss adds: movement that ignores the other
+  mobs, shove, and whether a straight path along the ground is clear; `EnemyBehavior` names
+  the narrowest of the two it needs, so ordinary mobs never see the boss's extras), the
   `WaveRoster` interface (Strategy) with `ScriptedWaveRoster` (the wave 1-3 script, then random
-  rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2 points per wave up
-  to 50% and 40%, with an injected `Random`) and `SingleKindRoster`, `Knockback`, and
+  rolls whose odds come from `MobOdds`: 35% archer and 25% orc, each growing 2.5 points per wave up
+  to 50% and 40%, with an injected `Random`), `BossWaveRoster` (Decorator: every fifth wave of
+  another roster, one slime, or the last mob if there are none, becomes the boss, with 5 more
+  health each time it returns) and `SingleKindRoster`, `Knockback`, and
   `EnemyProjectileOutputData` and the `SpawnPositionStrategy` interface with these
   implementations: `NearPlayerSpawnPositionStrategy` (used by the game: random spots 1 to 5 tiles
   outside the 960 x 640 view centred on the player), `RandomEdgeSpawnPositionStrategy` (random
@@ -1014,12 +1315,21 @@ Runs every tick right after the player moves, as its own use case.
 - `data_access`: `InMemoryEnemyWaveDataAccessObject` holds the shared player and the wave, and
   checks walkability against the loaded `TileMap` (every tile under the area must be walkable).
 - `interface_adapter/enemy_wave`: `EnemyWaveController` (keys -> direction),
-  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`, with each mob's hurt
-  values), `EnemyWaveViewModel`.
-- `view`: `EnemyWaveLayer` (draws mobs by type ID, their arrows, health bars, the wave heading
-  and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
-  outlines), `EnemySprite` (chooses death, attack, hurt (a one-time, red-flashing flinch
-  after surviving a hit), walk or idle frames, fits the art to the hitbox, mirrors it; `SlimeSprite` is the slime's), `ArrowSprite` (draws an arrow turned to its
+  `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`, with each mob's attack,
+  hurt and rage values, its lift and danger zone, each missile's type, and a
+  `BossBarDisplayData` for the first living boss), `EnemyWaveViewModel`.
+- `view`: `EnemyWaveLayer` (draws danger zones as red patches on the ground, mobs by type ID,
+  their missiles by type through the `MissileSprite` interface (`ArrowSprite`,
+  `ShockwaveSprite`: bursting spikes cut from the werebear's slam), health bars, the wave
+  heading and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
+  outlines), `EnemySprite` (chooses death, attack (one sheet per named move where a mob has
+  several), hurt (a one-time, red-flashing flinch after surviving a hit), walk or idle frames,
+  tints an enraged mob red, raises a jumping mob over its shadow, fits the art to the hitbox,
+  mirrors it; `SlimeSprite` is the
+  slime's), `BossHealthBar` (the boss's health in the top-right corner, mirroring the player's wooden HUD:
+  portrait panel, bar draining away from it, health on the bar, name underneath, quarter
+  notches instead of one segment per point of health, and a pale stretch showing each hit's
+  lost health before it drains; orange fill and a red-tinted portrait once enraged), `ArrowSprite` (draws an arrow turned to its
   flight), `HealEffectSprite` (plays the priest heal effect on the wizard for 0.6 s after a
   wave-clear heal, timed from the wave state's ticks since the heal), `SpriteSheet` (loads a
   classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).

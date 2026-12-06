@@ -1,18 +1,22 @@
 package use_case.generate_mob_waves;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.EnemyProjectile;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Checks how the interactor flies mob missiles: they move, hit the player, or leave the world. */
 class MobMissileTest {
+    private final Shield shield = new Shield();
+
     private final Player player = new Player(456, 296, 48, 4, 10);
     private final EnemyWave wave = new EnemyWave();
     private final List<GenerateMobWavesOutputData> outputs = new ArrayList<>();
@@ -31,6 +35,11 @@ class MobMissileTest {
                 @Override
                 public boolean isWalkable(Hitbox area) {
                     return true;
+                }
+
+                @Override
+                public Shield getShield() {
+                    return shield;
                 }
             },
             new GenerateMobWavesOutputBoundary() {
@@ -82,6 +91,85 @@ class MobMissileTest {
         assertTrue(wave.getEnemyProjectiles().isEmpty());
         player.move(0, 0);
         assertTrue(player.getX() > 456, "pushed along the arrow's flight");
+    }
+
+    // ----- Use Case 11: a raised shield absorbs the missiles it faces -----
+
+    /** An arrow that touches the player's right edge (x 504) in its first step, flying left. */
+    private void arrowFromTheRight(double top) {
+        wave.addEnemyProjectile(new EnemyProjectile(509, top, 10, 10, -5, 0, 2));
+    }
+
+    /** An arrow that touches the player's left edge (x 456) in its first step, flying right. */
+    private void arrowFromTheLeft(double top) {
+        wave.addEnemyProjectile(new EnemyProjectile(441, top, 10, 10, 5, 0, 2));
+    }
+
+    @Test
+    void raisedShieldAbsorbsTheMissileItFacesAndBreaks() {
+        // A new player faces right, toward this arrow.
+        shield.update(true);
+        arrowFromTheRight(315);
+
+        tick();
+
+        assertEquals(10, player.getHealth());
+        assertTrue(wave.getEnemyProjectiles().isEmpty());
+        // Like any blow, an absorbed missile still pushes the player along its flight.
+        assertTrue(player.isStunned());
+        assertFalse(player.isHurt(), "an absorbed missile does not make the player flinch");
+        player.move(0, 0);
+        assertTrue(player.getX() < 456, "pushed left, away from the arrow");
+        assertFalse(shield.isRaised());
+        assertEquals(Shield.STANDARD_BREAK_TICKS, shield.getBrokenTicksLeft());
+    }
+
+    @Test
+    void raisedShieldDoesNotStopMissileFromBehind() {
+        shield.update(true);
+        arrowFromTheLeft(315);
+
+        tick();
+
+        assertEquals(8, player.getHealth());
+        assertTrue(wave.getEnemyProjectiles().isEmpty());
+        assertTrue(shield.isRaised(), "the shield was not hit, so it stays up");
+    }
+
+    @Test
+    void turningToFaceTheMissileLetsTheShieldAbsorbIt() {
+        // Step left: the player now faces left, and its left edge is at x 452.
+        player.move(-1, 0);
+        shield.update(true);
+        arrowFromTheLeft(315);
+
+        tick();
+
+        assertEquals(10, player.getHealth());
+        assertFalse(shield.isRaised());
+    }
+
+    @Test
+    void shieldAbsorbsOneOfTwoMissilesArrivingTogetherAndTheOtherHits() {
+        shield.update(true);
+        arrowFromTheRight(315);
+        arrowFromTheRight(300);
+
+        tick();
+
+        assertEquals(8, player.getHealth());
+        assertTrue(wave.getEnemyProjectiles().isEmpty());
+    }
+
+    @Test
+    void loweredShieldLetsTheMissileHit() {
+        shield.update(false);
+        arrowFromTheRight(315);
+
+        tick();
+
+        assertEquals(8, player.getHealth());
+        assertEquals(0, shield.getBrokenTicksLeft());
     }
 
     @Test
@@ -160,6 +248,11 @@ class MobMissileTest {
                     @Override
                     public boolean isWalkable(Hitbox area) {
                         return true;
+                    }
+
+                    @Override
+                    public Shield getShield() {
+                        return shield;
                     }
                 },
                 new GenerateMobWavesOutputBoundary() {

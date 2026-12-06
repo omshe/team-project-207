@@ -30,6 +30,10 @@ class ChainLightningCastInteractorTest {
             return List.copyOf(enemies);
         }
     };
+    /** A wall along the vertical line x = wallX, as tall as the arena; NaN means no wall. */
+    private double wallX = Double.NaN;
+    private final LineOfSightDataAccessInterface sight = (fromX, fromY, toX, toY) ->
+            !(Math.min(fromX, toX) < wallX && wallX < Math.max(fromX, toX));
 
     @Test
     void resolvesFourHitsBeforeOneResultAndLeavesFifthUnchanged() {
@@ -83,7 +87,7 @@ class ChainLightningCastInteractorTest {
     @Test
     void initialTieUsesRosterOrderAndHonoursAnInjectedSingleTargetCap() {
         enemies.addAll(List.of(enemy(120, 0), enemy(100, 0)));
-        new ChainLightningCastInteractor(data, output, new ChainLightningSpell(),
+        new ChainLightningCastInteractor(data, sight, output, new ChainLightningSpell(),
                 new ChainLightningSettings(1, 320, 64, 192, 1))
                 .execute(new CastSpellInputData("chain_lightning", 110, 0));
         assertEquals(9, enemies.get(0).getHealth());
@@ -129,6 +133,55 @@ class ChainLightningCastInteractorTest {
         assertEquals(10, enemies.get(2).getHealth());
     }
 
+    // ----- Walls block lightning -----
+
+    @Test
+    void enemyBehindWallCannotBeStruckAndPlayerIsToldWhy() {
+        enemies.add(enemy(100, 0));
+        wallX = 50;
+        cast(100, 0);
+        assertEquals(0, output.successes);
+        assertEquals(1, output.failures);
+        assertEquals("Walls or water block the lightning.", output.failure);
+        assertEquals(10, enemies.get(0).getHealth());
+    }
+
+    @Test
+    void visibleEnemyNearTheAimIsStruckInsteadOfHiddenOne() {
+        Enemy hidden = enemy(100, 0);
+        Enemy visible = enemy(40, 0);
+        enemies.addAll(List.of(hidden, visible));
+        wallX = 60;
+        cast(70, 0);
+        assertEquals(1, output.successes);
+        assertEquals(10, hidden.getHealth());
+        assertEquals(9, visible.getHealth());
+    }
+
+    @Test
+    void chainSkipsEnemyBehindWallAndJumpsToNextOneInSight() {
+        Enemy first = enemy(100, 0);
+        Enemy behindWall = enemy(170, 0);
+        Enemy inSight = enemy(100, 100);
+        enemies.addAll(List.of(first, behindWall, inSight));
+        wallX = 140;
+        cast(100, 0);
+        assertEquals(9, first.getHealth());
+        assertEquals(10, behindWall.getHealth());
+        assertEquals(9, inSight.getHealth());
+        assertEquals(3, output.result.getPaths().get(0).getPoints().size());
+    }
+
+    @Test
+    void chainEndsWhenEveryNextEnemyIsBehindWall() {
+        enemies.addAll(List.of(enemy(100, 0), enemy(170, 0)));
+        wallX = 140;
+        cast(100, 0);
+        assertEquals(1, output.successes);
+        assertEquals(2, output.result.getPaths().get(0).getPoints().size());
+        assertEquals(10, enemies.get(1).getHealth());
+    }
+
     @Test
     void rejectsWrongIdentityNonfiniteAimAndDefeatedPlayerExactlyOnce() {
         enemies.add(enemy(100, 0));
@@ -150,7 +203,7 @@ class ChainLightningCastInteractorTest {
     @Test
     void honoursInjectedDamageAndLeavesRemovalToEnemyOwner() {
         enemies.add(new Enemy(95, -5, 10, 10, 0, 2));
-        new ChainLightningCastInteractor(data, output, new ChainLightningSpell(),
+        new ChainLightningCastInteractor(data, sight, output, new ChainLightningSpell(),
                 new ChainLightningSettings(4, 320, 64, 192, 2))
                 .execute(new CastSpellInputData("chain_lightning", 100, 0));
         assertTrue(enemies.get(0).isDefeated());
@@ -184,7 +237,7 @@ class ChainLightningCastInteractorTest {
     }
 
     private ChainLightningCastInteractor handler() {
-        return new ChainLightningCastInteractor(data, output, new ChainLightningSpell(),
+        return new ChainLightningCastInteractor(data, sight, output, new ChainLightningSpell(),
                 new ChainLightningSettings(4, 320, 64, 192, 1));
     }
 
@@ -196,6 +249,7 @@ class ChainLightningCastInteractorTest {
         private int successes;
         private int failures;
         private CastSpellOutputData result;
+        private String failure;
 
         @Override
         public void prepareSuccessView(CastSpellOutputData data) {
@@ -206,6 +260,7 @@ class ChainLightningCastInteractorTest {
         @Override
         public void prepareFailView(String message) {
             failures++;
+            failure = message;
         }
     }
 }

@@ -37,6 +37,24 @@ class EnemyProjectileAndRetreatTest {
     }
 
     @Test
+    void nextStepReachShrinksOnlyWhenRangeRunsShort() {
+        // 5 px steps with 12 px of range: two whole steps, then 2 px of the third.
+        EnemyProjectile wave = new EnemyProjectile("shockwave", new Hitbox(0, 0, 10, 10), 3, 4,
+                4, 12, true);
+
+        assertEquals(1, wave.getNextStepReach(), 1e-9);
+        wave.move();
+        wave.move();
+        assertEquals(0.4, wave.getNextStepReach(), 1e-9);
+        wave.move();
+        assertEquals(0, wave.getNextStepReach(), 1e-9);
+        assertTrue(wave.hasFlownFullRange());
+        EnemyProjectile arrow = new EnemyProjectile(0, 0, 10, 10, 3, 4, 2);
+        arrow.move();
+        assertEquals(1, arrow.getNextStepReach(), "an unlimited range never runs short");
+    }
+
+    @Test
     void waveKeepsItsMissilesSeparateFromItsEnemies() {
         EnemyWave wave = new EnemyWave();
         wave.startNextWave(List.of(new Enemy(0, 0, 10, 10, 1)));
