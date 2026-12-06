@@ -975,8 +975,8 @@ and those chances grow every wave up to 50% and 40%, so the game keeps getting h
 wave is also 3.75% faster than the one before, up to 30% faster than wave 1 from wave 9 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
 beside your health bar.
-Every fifth wave, one slime is replaced by a werebear boss (63 x 57, 20 health, 5 more each
-time it returns), with its own health panel in the top-right corner. Up close it swipes for 3;
+Every fifth wave, one slime is replaced by a werebear boss (a 63 x 57 body, drawn 1.35 times
+as wide so it towers over the wizard; 20 health, 5 more each time it returns), with its own health panel in the top-right corner. Up close it swipes for 3;
 a little further out it claws and dashes straight at you for a second claw (2 + 2). The red
 strip on the ground shows where a claw will land: step sideways out of it. From range it
 slams a shockwave along the ground at you (4; sidestep it or put a wall between you) and leaps
@@ -1540,8 +1540,9 @@ Runs every tick right after the player moves, as its own use case.
   heading and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
   outlines), `EnemySprite` (chooses death, attack (one sheet per named move where a mob has
   several), hurt (a one-time, red-flashing flinch after surviving a hit), walk or idle frames,
-  tints an enraged mob red, raises a jumping mob over its shadow, fits the art to the hitbox,
-  mirrors it; `SlimeSprite` is the
+  tints an enraged mob red, raises a jumping mob over its shadow, fits the art to the hitbox
+  (or to a set multiple of it: the werebear is drawn 1.35 times its body's width, since a wider
+  body would not fit the dungeon's 2-tile passages), mirrors it; `SlimeSprite` is the
   slime's), `BossHealthBar` (the boss's health in the top-right corner, mirroring the player's wooden HUD:
   portrait panel, bar draining away from it, health on the bar, name underneath, quarter
   notches instead of one segment per point of health, and a pale stretch showing each hit's

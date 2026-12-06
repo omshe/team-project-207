@@ -25,8 +25,10 @@ import java.util.Map;
  * animation speed or the game.
  *
  * <p><b>Fitting:</b> the character only fills a small part of each square frame. The visible
- * area shared by the idle and walk frames is scaled so its width equals the hitbox width,
- * centred horizontally and resting on the hitbox's bottom edge. The attack and death frames use
+ * area shared by the idle and walk frames is scaled so its width equals the hitbox width times
+ * the sprite's draw scale (1 unless set larger, to make a boss look bigger than the body it
+ * needs to fit through corridors), centred horizontally and resting on the hitbox's bottom
+ * edge. The attack and death frames use
  * the same placement, so the mob does not jump when it swings or dies (a swing may reach outside
  * the hitbox, as the weapon should). The hitbox itself is decided by the game settings, never by
  * the image. Nearest-neighbour scaling keeps the pixel art sharp.
@@ -61,6 +63,8 @@ public class EnemySprite {
     private final Map<BufferedImage, BufferedImage> ragedFrames = new HashMap<>();
     private final int ticksPerFrame;
     private final Rectangle visibleBounds;
+    /** How many times the hitbox width the visible character is drawn; at least 1. */
+    private final double drawScale;
 
     /**
      * Loads a mob without an attack animation (it attacks by touching).
@@ -123,6 +127,37 @@ public class EnemySprite {
     public EnemySprite(String idleSheet, String walkSheet, String attackSheet,
                        Map<String, String> attackSheets, String hurtSheet, String deathSheet,
                        int ticksPerFrame) {
+        this(idleSheet, walkSheet, attackSheet, attackSheets, hurtSheet, deathSheet,
+                ticksPerFrame, 1);
+    }
+
+    /**
+     * Loads a mob as {@link #EnemySprite(String, String, String, Map, String, String, int)}
+     * does, drawn larger than its hitbox: the visible character is {@code drawScale} times the
+     * hitbox width, still centred on it and standing on its bottom edge. Only the picture
+     * grows; the hitbox, and so collisions and hits, stay as the game sets them.
+     *
+     * @param idleSheet     classpath path of the idle sheet
+     * @param walkSheet     classpath path of the walk sheet
+     * @param attackSheet   classpath path of the sheet for attacks without their own, or null
+     * @param attackSheets  classpath path of each named attack's sheet, by attack name; may be
+     *                      empty
+     * @param hurtSheet     classpath path of the hurt sheet, or null for no flinch
+     * @param deathSheet    classpath path of the death sheet
+     * @param ticksPerFrame simulation ticks each frame stays on screen; positive
+     * @param drawScale     how many times the hitbox width to draw the character; finite and
+     *                      at least 1
+     * @throws IllegalArgumentException if the draw scale is below 1 or not finite
+     * @throws IllegalStateException    if a sheet is missing or has an unexpected layout
+     */
+    public EnemySprite(String idleSheet, String walkSheet, String attackSheet,
+                       Map<String, String> attackSheets, String hurtSheet, String deathSheet,
+                       int ticksPerFrame, double drawScale) {
+        if (!Double.isFinite(drawScale) || drawScale < 1) {
+            throw new IllegalArgumentException("Draw scale must be finite and at least 1, got "
+                    + drawScale);
+        }
+        this.drawScale = drawScale;
         for (Map.Entry<String, String> named : attackSheets.entrySet()) {
             namedAttacks.put(named.getKey(),
                     new SpriteSheet(named.getValue(), FRAME_SIZE, FRAME_SIZE));
@@ -195,8 +230,8 @@ public class EnemySprite {
             frame = ragedFrames.computeIfAbsent(frame, original -> tintRed(original));
         }
 
-        // Scale so the visible character is exactly as wide as the hitbox.
-        double scale = (double) enemy.getWidth() / visibleBounds.width;
+        // Scale so the visible character is as wide as the hitbox times the draw scale.
+        double scale = enemy.getWidth() * drawScale / visibleBounds.width;
         final int drawnWidth = (int) Math.round(FRAME_SIZE * scale);
         final int drawnHeight = (int) Math.round(FRAME_SIZE * scale);
 
