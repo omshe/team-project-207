@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 
 /** Checks the player's health and what defeat stops it from doing. */
 class PlayerHealthTest {
-    private static final TileMap OPEN_GROUND = TestTerrain.openGround(30, 20);
 
     @Test
     void startsAtFullHealthAndDefaultsToTen() {
@@ -49,7 +48,7 @@ class PlayerHealthTest {
         Player player = new Player(100, 100, 48, 4, 1);
         player.takeDamage(1);
 
-        player.move(1, 0, OPEN_GROUND);
+        player.move(1, 0);
 
         assertEquals(100, player.getX());
         assertEquals(100, player.getY());
@@ -59,7 +58,7 @@ class PlayerHealthTest {
     @Test
     void playerWalkingWhenDefeatedStopsWalking() {
         Player player = new Player(100, 100, 48, 4, 1);
-        player.move(1, 0, OPEN_GROUND);
+        player.move(1, 0);
 
         player.takeDamage(1);
 

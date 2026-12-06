@@ -103,7 +103,7 @@ class MixedWaveIntegrationTest {
         boolean arrowsFlew = false;
         boolean orcSwung = false;
         for (int ticks = 0; ticks < 60 * 30; ticks++) {
-            player.move(0, 0, terrain);
+            player.move(0, 0);
             tick();
             arrowsFlew = arrowsFlew || !wave.getEnemyProjectiles().isEmpty();
             List<Enemy> living = wave.getActiveEnemies();
@@ -132,7 +132,7 @@ class MixedWaveIntegrationTest {
         clearWave();
         int ticks = 0;
         while (player.isAlive() && ticks < 60 * 60) {
-            player.move(0, 0, terrain);
+            player.move(0, 0);
             tick();
             ticks = ticks + 1;
         }

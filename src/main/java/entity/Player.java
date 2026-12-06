@@ -12,9 +12,8 @@ package entity;
  *
  * <p><b>Knockback.</b> {@link #knockBack(double, double, double, int)} pushes the player a set
  * distance over a set number of ticks. While the push lasts the player is <em>stunned</em>:
- * each {@link #move(int, int, TileMap)} call slides it one equal part of the push and ignores
- * the requested direction, then control returns. Walls, water and the map edge stop the push
- * just as they stop walking. A push on its own is harmless, such as a shove or
+ * each {@link #move(int, int)} call slides it one equal part of the push and ignores the
+ * requested direction, then control returns. A push on its own is harmless, such as a shove or
  * a blow the player's shield took. {@link #takeHit(int, double, double, double, int)} is a
  * blow that lands: it removes health and pushes, and while that push lasts the player is
  * <em>hurt</em> ({@link #isHurt()}).
@@ -94,28 +93,20 @@ public class Player {
     }
 
     /**
-     * Moves the player one tick in the given direction over the given terrain.
-     *
-     * <p>Diagonal movement is normalized so it is not faster. The step is taken along x first
-     * and then along y, and the terrain limits each part separately: the player stops flush
-     * against non-walkable tiles and the map edge, and slides along them when moving
-     * diagonally. Moving sideways turns the player to face that way, even when the way is
-     * blocked; moving straight up or down keeps the old facing. {@link #isMoving()} reports
-     * whether a direction was requested, not whether the position changed.
-     *
-     * <p>A defeated player does not move. A stunned player ignores the direction and slides
+     * Moves the player one tick in the given direction.
+     * dx and dy are -1, 0 or 1. Diagonal movement is normalized so it is not faster.
+     * Moving sideways turns the player to face that way; moving straight up or down keeps the old
+     * facing. A defeated player does not move. A stunned player ignores the direction and slides
      * one tick of its knockback instead (see {@link #knockBack(double, double, double, int)}).
-     * The terrain limits that slide in the same way, so a blow never pushes the player into a
-     * wall, into water or off the map; the push still lasts its full number of ticks.
      *
-     * @param dx      horizontal direction: -1 (left), 0 or 1 (right)
-     * @param dy      vertical direction: -1 (up), 0 or 1 (down)
-     * @param terrain the non-null map the player walks on
+     * @param dx horizontal direction: -1 (left), 0 or 1 (right)
+     * @param dy vertical direction: -1 (up), 0 or 1 (down)
      */
-    public void move(int dx, int dy, TileMap terrain) {
+    public void move(int dx, int dy) {
         if (isAlive() && isStunned()) {
             moving = false;
-            step(knockbackStepX, knockbackStepY, terrain);
+            positionX += knockbackStepX;
+            positionY += knockbackStepY;
             knockbackTicksLeft = knockbackTicksLeft - 1;
             return;
         }
@@ -130,13 +121,8 @@ public class Player {
             facingLeft = false;
         }
         double length = Math.sqrt(dx * dx + dy * dy);
-        step(dx / length * speed, dy / length * speed, terrain);
-    }
-
-    /** Moves along x and then along y, each part stopping flush against blocked terrain. */
-    private void step(double deltaX, double deltaY, TileMap terrain) {
-        positionX += terrain.limitHorizontalMove(getHitbox(), deltaX);
-        positionY += terrain.limitVerticalMove(getHitbox(), deltaY);
+        positionX += dx / length * speed;
+        positionY += dy / length * speed;
     }
 
     /** Keeps the player inside a world of the given size. */
@@ -155,15 +141,6 @@ public class Player {
 
     public int getSize() {
         return size;
-    }
-
-    /**
-     * Returns the player's square box, which the terrain and other rules collide with.
-     *
-     * @return a new immutable hitbox at the current position
-     */
-    public Hitbox getHitbox() {
-        return new Hitbox(positionX, positionY, size, size);
     }
 
     /**

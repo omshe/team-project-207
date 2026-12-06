@@ -71,7 +71,7 @@ class RunLifecycleIntegrationTest {
         Session first = new Session(configuration(original));
         first.loop.resume();
         Player player = first.run.getSession().getPlayer();
-        player.move(1, 0, terrain);
+        player.move(1, 0);
         player.takeDamage(1);
         first.run.getCasting().getController().queueCast("fireball", WORLD_SIZE, WORLD_SIZE);
         first.run.getCasting().getController().queueCast("starburst", WORLD_SIZE, WORLD_SIZE);

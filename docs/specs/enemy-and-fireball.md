@@ -722,8 +722,6 @@ Seran confirmed the running-game display and keyboard-focus checks during final 
 **Confirmed collision and artwork scope**
 
 - Player-water collision is deferred; this map checkpoint does not change player movement.
-  (Since done in Use Case 1: water and the dungeon's walls now stop the wizard, so the
-  "Walk across water" step below no longer applies.)
 - Enemies should respect water. `TileMap.isWalkable` supplies the terrain rule, and the enemy
   feature must consume it through an appropriate inner-layer dependency, not through the view.
   (Done 2026-11-23 through `GenerateMobWavesDataAccessInterface.isWalkable`.)

@@ -5,7 +5,6 @@ import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
 import data_access.InMemoryShieldDataAccessObject;
-import data_access.InMemoryUpdateGameDataAccessObject;
 import data_access.TerrainLineOfSightDataAccessObject;
 import entity.ChainLightningSettings;
 import entity.ChainLightningSpell;
@@ -417,9 +416,7 @@ public class Main {
 
     static GameController createMovementController(Player player, TileMap terrain,
                                                   UpdateGameOutputBoundary presenter) {
-        // The wizard walks on the same terrain that is drawn and that the mobs path over.
-        return new GameController(new UpdateGameInteractor(player,
-                new InMemoryUpdateGameDataAccessObject(terrain), terrain.getWidthInPixels(),
+        return new GameController(new UpdateGameInteractor(player, terrain.getWidthInPixels(),
                 terrain.getHeightInPixels(), presenter));
     }
 

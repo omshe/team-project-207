@@ -10,8 +10,6 @@ import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
 import entity.Shield;
-import entity.TestTerrain;
-import entity.TileMap;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -22,8 +20,6 @@ import org.junit.jupiter.api.Test;
  * and the lift and danger zone reported for the view.
  */
 class BossCombatFlowTest {
-    private static final TileMap OPEN_GROUND = TestTerrain.openGround(30, 20);
-
     private final Shield shield = new Shield();
 
     /**
@@ -190,7 +186,7 @@ class BossCombatFlowTest {
     @Test
     void raisedShieldFacingTheShockwaveTakesItWithoutTheHurtFlash() {
         // Step left to face the wave; the player's left edge is now at x 452.
-        player.move(-1, 0, OPEN_GROUND);
+        player.move(-1, 0);
         shield.update(true);
         wave.addEnemyProjectile(shockwave(411, 300, 320));
 
@@ -287,7 +283,7 @@ class BossCombatFlowTest {
         final double startX = player.getX();
 
         tick();
-        player.move(0, 0, OPEN_GROUND);
+        player.move(0, 0);
 
         assertEquals(10, player.getHealth());
         assertTrue(player.getX() > startX, "pushed away from the mob on its left");
@@ -312,7 +308,7 @@ class BossCombatFlowTest {
     void shoveAfterShieldBlockStillPushes() {
         // A blocked blow pushes without hurting, so the shove that follows still applies. The
         // player faces left, toward the mob.
-        player.move(-1, 0, OPEN_GROUND);
+        player.move(-1, 0);
         shield.update(true);
         addMob();
         action = (enemy, context) -> {
