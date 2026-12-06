@@ -59,7 +59,7 @@ rotation correction and fuller historical results.
 As a player, I want to be able have a character that can move, interact and get stronger so that I’m able to fight enemies
 
 #### Current terrain-walking MVP — Jordan Lin
-As a player, I want water and other blocked ground to stop my wizard so that the arena's layout shapes where I can go.
+As a player, I want walls, water and other blocked ground to stop my wizard so that the dungeon's layout shapes where I can go.
 
 ### User Story 2
 As a player, I want to be able to fight mobs (monsters) as well as traverse and explore the world so that they can progress in our game
@@ -139,13 +139,13 @@ Owner: Jordan Lin
 
 Preconditions:
 - The player is in an active game, and the arena has loaded.
-- The wizard is standing on walkable ground (dirt) inside the arena.
+- The wizard is standing on walkable ground (dirt or dungeon floor) inside the arena.
 
 Trigger: The player holds one or more movement keys: W or Up, A or Left, S or Down, D or Right.
 
 Success Outcome: The wizard moves in the held direction at a constant speed (no faster
-diagonally than straight) and never stands on ground that blocks walking (water) or outside
-the arena.
+diagonally than straight) and never stands on ground that blocks walking (walls or water) or
+outside the arena.
 
 Main success scenario:
 1. The player holds a movement key.
@@ -160,6 +160,8 @@ Extensions:
   1. The wizard is pushed a short distance straight away from that mob and cannot steer
      until the push ends (a fifth of a second).
   2. The wizard shows a hurt animation while being pushed, then movement keys work again.
+  3. Blocked ground and the arena's edge stop the push as in 3a, and slide it as in 3b;
+     the wizard still cannot steer until the push ends.
 - 2c. The player has been defeated (health 0).
   1. The wizard no longer moves.
 - 3a. Blocked ground lies less than one step away in the direction of travel.
@@ -171,8 +173,9 @@ Extensions:
 - 3c. The arena's edge lies less than one step away in the direction of travel.
   1. The wizard stops at the edge, as in 3a.
 
-MVP scope (November 2026): water is the only blocked terrain. Mobs and fireballs are not
-part of this use case: mobs keep off water through Generate Mob Waves, and fireballs cross it.
+Blocked terrain is water in the original arena, and the walls, water and other tiles the
+dungeon map marks as blocked (IDs 500-832). Mobs and spells are not part of this use case:
+mobs route around blocked terrain through Generate Mob Waves, and fireballs fly over it.
 
 #### Dungeon camera extension
 
@@ -233,7 +236,7 @@ Extensions:
   1. The mob follows the shortest route through gaps wide enough for its size, tile by tile, and heads straight for the player again as soon as nothing is in the way.
 - 4b. Another mob is in the way.
   1. The mob steps around it where there is room, keeping a gap of at least 2 pixels from other living mobs; in a narrow corridor it waits behind it.
-- 4c. The player stands where no route leads, such as on water (the player can currently cross water).
+- 4c. The player stands where no route leads.
   1. The mobs head straight for the player, get as close as walkable ground allows and wait there or keep walking along the edge.
 - 5a. The player walks into a mob that is already beside them.
   1. The mob stays where it is; it does not push the player or move through them.
@@ -425,7 +428,7 @@ without opening a playable game; later map errors appear above the last complete
 Automated tests cover the startup builder, panel drawing and existing movement controls.
 Final verification is complete; the live display and keyboard checks were confirmed by Seran.
 Enemy spawning, player collision and camera behaviour are outside this map MVP (player
-collision with water is now part of Use Case 1).
+collision with walls and water is now part of Use Case 1).
 
 #### Dungeon arena variant
 
@@ -791,7 +794,8 @@ tile-map portion of Enter the World. The table above records the earlier project
 Represents the person-controlled character.
 
 *Implemented:* `entity/Player` has position, size, speed, facing, health (10 in the game),
-`takeDamage`, `isAlive`, and `knockBack`/`isStunned` for being pushed by a hit. Unlocked spells
+`takeDamage`, `isAlive`, `knockBack`/`isStunned` for being pushed by a hit, and
+`move(dx, dy, terrain)`, which stops it at walls, water and the map edge. Unlocked spells
 and `castSpell` below are still planned; casting lives in the Cast a Spell use case.
 
 Instance variables:
@@ -932,10 +936,11 @@ The game opens on the main menu. Click **Play** (or press Space) to enter the ar
 **Exit** to close the game. During a run, press **Escape** to pause: choose **Resume** (or press
 Escape again) to carry on, or **Quit** to close the game.
 
-Move the wizard with WASD or the arrow keys over the green dirt and blue water map.
+Move the wizard with WASD or the arrow keys through the dungeon.
 Wave 1 starts as soon as you enter the arena: three slimes appear near the edges and chase you, stopping
 when they reach you. They find their way around walls and water, and around each other instead of stacking.
-Water also blocks the wizard, who slides along its edge when moving diagonally.
+Walls and water block the wizard, who slides along them when moving diagonally; a blow
+that knocks you back cannot push you into them either.
 Press and drag the **left mouse button** inside the arena to draw. Release it to submit
 one spell. Each new drag starts a fresh drawing; Left Shift does not group multiple strokes.
 Clicks and tiny drags clear quietly. Press **Escape** during a drag to cancel it; press a
@@ -1020,7 +1025,7 @@ Press F3 to show or hide the mobs' hitboxes.
 
 - `entity/Player`: position, size, speed, facing direction and whether it is moving (no Swing).
   `move(dx, dy, terrain)` steps along x and then y, each limited by the terrain, so the player
-  slides along blocked edges.
+  slides along blocked edges. A knockback slide is limited the same way.
 - `entity/TileMap.limitHorizontalMove` / `limitVerticalMove`: how far a hitbox may travel along
   one axis before it would overlap non-walkable terrain or leave the map (it stops flush,
   touching but not overlapping). Tiles the hitbox already overlaps are not checked, so a mover
@@ -1489,7 +1494,8 @@ once before queuing a cast.
 
 Seran owns map integration, camera and culling. Jordan owns player collision, hitbox and UI;
 Aayaan owns valid enemy spawning and navigation; Omer owns drawing, recognition and casting.
-Player terrain collision remains a separate dependency, including during knockback.
+Player terrain collision (Use Case 1) stops the wizard at walls and water, including
+during knockback.
 Dungeon waves grow from three enemies to ten and use the existing walkable-edge spawn rules.
 
 ### Architecture (Generate Mob Waves, Aayaan)
