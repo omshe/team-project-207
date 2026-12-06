@@ -173,8 +173,9 @@ Extensions:
 - 3c. The arena's edge lies less than one step away in the direction of travel.
   1. The wizard stops at the edge, as in 3a.
 
-Blocked terrain is water in the original arena, and the walls, water and other tiles the
-dungeon map marks as blocked (IDs 500-832). Mobs and spells are not part of this use case:
+Blocked terrain is water in the original arena, and the walls, the void around them and
+the water in the dungeon. Furniture and clutter (barrels, crates, vases, gold) does not
+block: the wizard walks over it. Mobs and spells are not part of this use case:
 mobs route around blocked terrain through Generate Mob Waves, and fireballs fly over it.
 
 #### Dungeon camera extension
@@ -940,7 +941,8 @@ Move the wizard with WASD or the arrow keys through the dungeon.
 Wave 1 starts as soon as you enter the arena: three slimes appear near the edges and chase you, stopping
 when they reach you. They find their way around walls and water, and around each other instead of stacking.
 Walls and water block the wizard, who slides along them when moving diagonally; a blow
-that knocks you back cannot push you into them either.
+that knocks you back cannot push you into them either. Barrels, crates, vases and other
+clutter do not block anyone: you and the mobs walk straight over them.
 Press and drag the **left mouse button** inside the arena to draw. Release it to submit
 one spell. Each new drag starts a fresh drawing; Left Shift does not group multiple strokes.
 Clicks and tiny drags clear quietly. Press **Escape** during a drag to cancel it; press a
@@ -1414,7 +1416,8 @@ depend on the current working directory. Bundled maps live in `src/main/resource
 and small test maps live in `src/test/resources/maps/`.
 
 Each non-comment line is one row of integer tile IDs, separated by whitespace. ID `0` is water
-and `1` is dirt. Dungeon IDs 100–244 permit walking and IDs 500–832 block it.
+and `1` is dirt. Dungeon IDs 100–244 permit walking and IDs 500–832 block it, except
+the furniture and clutter IDs in `app/MapTiles.WALKABLE_CLUTTER`, which permit walking.
 Blank lines and lines whose first non-whitespace
 character is `#` are skipped. Every tile row must have the same number of columns. The tile size
 is supplied when constructing the reader; the production arena uses 32-pixel tiles.
@@ -1464,7 +1467,8 @@ it back. The original 960 × 640 arena uses a fixed view. When the selected map 
 than the window, the panel follows the wizard in both directions.
 
 `maps/dungeon1.txt` is 126 × 84 tiles at 32 × 32 pixels, giving a 4032 × 2688 world in the
-960 × 640 window. IDs 100–244 are walkable and 500–832 are blocked, with images at
+960 × 640 window. IDs 100–244 are walkable and 500–832 are blocked (except furniture and
+clutter, which is walkable), with images at
 `tiles/dungeon/<ID>.png`. The wizard's top-left corner starts at tile (59, 46), world pixel
 (1888, 1472). Movement, knockback, wave spawning and projectile travel use the loaded map's
 pixel dimensions. The original arena uses its centred spawn when selected.
