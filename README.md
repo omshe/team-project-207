@@ -169,8 +169,9 @@ Extensions:
 - 2c. The player has been defeated (health 0).
   1. The wizard no longer moves.
 - 3a. Blocked ground lies less than one step away in the direction of travel.
-  1. The wizard moves up to the edge of the blocked ground and stops there, touching it but not
-     overlapping it. Pressing towards it again does not move the wizard.
+  1. The wizard walks until its feet reach the edge of the blocked ground and stops there;
+     its feet touch it but do not overlap it, while its head and body may be drawn over a
+     wall. Pressing towards it again does not move the wizard.
   2. The wizard still turns to face the direction pressed and is shown walking.
 - 3b. The player moves diagonally and only one of the two directions is blocked.
   1. The wizard slides along the blocked edge in the open direction.
@@ -845,7 +846,8 @@ Represents the person-controlled character.
 
 *Implemented:* `entity/Player` has position, size, speed, facing, health (10 in the game),
 `takeDamage`, `isAlive`, `knockBack`/`isStunned` for being pushed by a hit, and
-`move(dx, dy, terrain)`, which stops it at walls, water and the map edge. Unlocked spells
+`move(dx, dy, terrain)`, which stops its feet (`getFeetHitbox`, 32 x 16 in the game) at
+walls, water and the map edge while mobs still hit its whole box. Unlocked spells
 and `castSpell` below are still planned; casting lives in the Cast a Spell use case.
 
 Instance variables:
@@ -1078,7 +1080,8 @@ Press F3 to show or hide the mobs' hitboxes.
 
 - `entity/Player`: position, size, speed, facing direction and whether it is moving (no Swing).
   `move(dx, dy, terrain)` steps along x and then y, each limited by the terrain, so the player
-  slides along blocked edges. A knockback slide is limited the same way.
+  slides along blocked edges. A knockback slide is limited the same way. Only the feet box
+  at the bottom of the player collides with terrain; `Main` sets it to 32 x 16.
 - `entity/TileMap.limitHorizontalMove` / `limitVerticalMove`: how far a hitbox may travel along
   one axis before it would overlap non-walkable terrain or leave the map (it stops flush,
   touching but not overlapping). Tiles the hitbox already overlaps are not checked, so a mover
