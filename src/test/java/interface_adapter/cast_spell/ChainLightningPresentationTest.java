@@ -20,7 +20,7 @@ class ChainLightningPresentationTest {
         List<String> messages = new ArrayList<>();
         model.addPropertyChangeListener(event -> messages.add(model.getState().getStatusMessage()));
         presenter.prepareSuccessView(output());
-        assertEquals(List.of("Cast Chain Lightning."), messages);
+        assertEquals(List.of(""), messages);
         List<SpellPathDisplayData> paths = model.drainPaths();
         assertEquals(1, paths.size());
         assertEquals("chain_lightning", paths.get(0).getSpellId());

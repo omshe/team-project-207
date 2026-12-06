@@ -25,10 +25,11 @@ public final class CastSpellViewModel {
     }
 
     /**
-     * Replaces feedback while preserving flight state and queued impacts.
+     * Replaces feedback while preserving flight state and queued impacts. The message is
+     * stamped with the current projectile tick, so the view can fade it out after a while.
      * Call only on the game-loop thread.
      *
-     * @param message the new player-facing message
+     * @param message the new player-facing message, or an empty string to clear it
      * @throws NullPointerException if message is null
      */
     public void setStatusMessage(String message) {
@@ -37,8 +38,10 @@ public final class CastSpellViewModel {
 
     /**
      * Atomically appends new paths and publishes feedback without losing projectile state.
+     * The message is stamped with the current projectile tick, as in
+     * {@link #setStatusMessage(String)}.
      *
-     * @param message casting feedback
+     * @param message casting feedback, or an empty string for none
      * @param paths new path events from this cast only
      * @throws NullPointerException if a value or list element is null
      */
@@ -50,7 +53,8 @@ public final class CastSpellViewModel {
             before = state;
             after = new CastSpellState(
                     before.getAnimationTick(), message, before.getProjectiles(),
-                    before.getMeteorAnimationTick(), before.getMeteorShowers());
+                    before.getMeteorAnimationTick(), before.getMeteorShowers(),
+                    before.getAnimationTick());
             pendingPaths.addAll(newPaths);
             state = after;
         }
@@ -74,7 +78,8 @@ public final class CastSpellViewModel {
         synchronized (this) {
             before = state;
             after = new CastSpellState(tick, before.getStatusMessage(), projectiles,
-                    before.getMeteorAnimationTick(), before.getMeteorShowers());
+                    before.getMeteorAnimationTick(), before.getMeteorShowers(),
+                    before.getMessageTick());
             pendingImpacts.addAll(newImpacts);
             state = after;
         }
@@ -126,7 +131,7 @@ public final class CastSpellViewModel {
         synchronized (this) {
             before = state;
             after = new CastSpellState(before.getAnimationTick(), before.getStatusMessage(),
-                    before.getProjectiles(), tick, showers);
+                    before.getProjectiles(), tick, showers, before.getMessageTick());
             pendingMeteorImpacts.addAll(newImpacts);
             state = after;
         }

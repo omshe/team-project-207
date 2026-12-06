@@ -91,13 +91,13 @@ class CrystalBurstWiringTest {
         }
         assertTrue(victim.isDefeated());
         assertEquals(3, data.getProjectiles().size());
-        assertEquals("Cast Crystal Burst.", model.getState().getStatusMessage());
+        assertEquals("", model.getState().getStatusMessage(), "no refusal");
         SwingUtilities.invokeAndWait(() -> {
             ProjectileLayer layer = new ProjectileLayer(model, configuration.getSprites());
             BufferedImage image = new BufferedImage(300, 220, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = image.createGraphics();
             try {
-                layer.paint(graphics, 220);
+                layer.paint(graphics, 300, 220);
             } finally {
                 graphics.dispose();
             }

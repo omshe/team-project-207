@@ -4,7 +4,6 @@ import interface_adapter.cast_spell.CastSpellState;
 import interface_adapter.cast_spell.CastSpellViewModel;
 import interface_adapter.cast_spell.ProjectileDisplayData;
 import interface_adapter.cast_spell.ProjectileImpactDisplayData;
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -13,15 +12,19 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Draws current projectiles, retained impact animations, and casting feedback.
- * Playback belongs to the view and never changes entities. Paint on Swing's thread.
+ * Draws current projectiles, retained impact animations, and casting feedback: the reason a
+ * cast was refused, as a toast that fades out two seconds later. An accepted cast has no
+ * message. Playback belongs to the view and never changes entities. Paint on Swing's thread.
  */
 public final class ProjectileLayer {
     private static final int TICKS_PER_IMPACT_FRAME = 5;
+    /** How long a refusal stays on screen, in projectile ticks (60 a second). */
+    static final int MESSAGE_TICKS = 120;
 
     private final CastSpellViewModel viewModel;
     private final Map<String, ProjectileSprite> sprites;
     private final List<ImpactPlayback> activeImpacts = new ArrayList<>();
+    private final FeedbackToast toast = new FeedbackToast();
 
     /**
      * Creates a layer with spell visuals registered by identifier.
@@ -54,12 +57,13 @@ public final class ProjectileLayer {
      * Slow rendering may lengthen playback. Repaints within one tick do not advance it.
      *
      * @param graphics the drawing surface
-     * @param panelHeight the game surface height, used to place feedback at the bottom
+     * @param panelWidth the game surface width, used to centre feedback
+     * @param panelHeight the game surface height, used to place feedback near the bottom
      * @throws IllegalStateException if a displayed spell has no registered sprite
      */
-    public void paint(Graphics2D graphics, int panelHeight) {
+    public void paint(Graphics2D graphics, int panelWidth, int panelHeight) {
         CastSpellState state = paintWorld(graphics);
-        paintHud(graphics, panelHeight, state);
+        paintHud(graphics, panelWidth, panelHeight, state);
     }
 
     /** Advances impact playback once and draws world effects using a single casting snapshot. */
@@ -97,14 +101,14 @@ public final class ProjectileLayer {
         return state;
     }
 
-    void paintHud(Graphics2D graphics, int panelHeight, CastSpellState state) {
-        Graphics2D copy = (Graphics2D) graphics.create();
-        try {
-            copy.setColor(Color.ORANGE);
-            copy.drawString(state.getStatusMessage(), 12, panelHeight - 12);
-        } finally {
-            copy.dispose();
-        }
+    /**
+     * Draws the latest refusal as a toast that fades out {@value #MESSAGE_TICKS} ticks after it
+     * appeared, in screen coordinates.
+     */
+    void paintHud(Graphics2D graphics, int panelWidth, int panelHeight, CastSpellState state) {
+        double age = (double) (state.getAnimationTick() - state.getMessageTick())
+                / MESSAGE_TICKS;
+        toast.draw(graphics, state.getStatusMessage(), age, panelWidth, panelHeight);
     }
 
     /** Fails clearly for a visual registration mistake in application wiring. */

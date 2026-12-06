@@ -73,7 +73,7 @@ class ChainLightningWiringTest {
         assertEquals(1, model.getState().getAnimationTick());
         assertEquals(1, model.drainPaths().size());
         assertEquals(2, model.getState().getProjectiles().size());
-        assertEquals("Cast Crystal Burst.", model.getState().getStatusMessage());
+        assertEquals("", model.getState().getStatusMessage(), "no refusal");
         // The game's chain stops after three mobs.
         for (int i = 0; i < 5; i++) {
             assertEquals(i < 3 ? 8 : 10, enemies.get(i).getHealth());

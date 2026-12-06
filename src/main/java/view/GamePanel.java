@@ -179,7 +179,7 @@ public class GamePanel extends JPanel {
             world.dispose();
         }
         enemyWaveLayer.paintHud(g2, wave);
-        projectileLayer.paintHud(g2, getHeight(), spells);
+        projectileLayer.paintHud(g2, getWidth(), getHeight(), spells);
         healthHud.draw(g2, state);
         if (shieldLayer != null) {
             shieldLayer.paintHud(g2);

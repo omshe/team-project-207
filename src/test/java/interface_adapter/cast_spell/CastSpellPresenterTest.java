@@ -50,18 +50,24 @@ class CastSpellPresenterTest {
         assertTrue(viewModel.drainImpacts().isEmpty());
     }
 
-    /** Feedback survives simulation updates and changes with the next cast result. */
+    /**
+     * An accepted cast shows no message. A refusal survives simulation updates, keeps the tick
+     * it appeared on so the view can fade it, and is cleared by the next accepted cast.
+     */
     @Test
-    void feedbackPersistsUntilAnotherCastResult() {
+    void refusalPersistsUntilAnAcceptedCastClearsIt() {
         presenter.prepareSuccessView(new CastSpellOutputData("fireball", "Fireball"));
-        assertEquals("Cast Fireball.", viewModel.getState().getStatusMessage());
+        assertEquals("", viewModel.getState().getStatusMessage());
 
+        presenter.present(new UpdateProjectilesOutputData(4, List.of(), List.of()));
         presenter.prepareFailView("That spell is unavailable.");
-        presenter.present(new UpdateProjectilesOutputData(1, List.of(), List.of()));
+        presenter.present(new UpdateProjectilesOutputData(5, List.of(), List.of()));
         assertEquals("That spell is unavailable.", viewModel.getState().getStatusMessage());
+        assertEquals(4, viewModel.getState().getMessageTick());
+        assertEquals(5, viewModel.getState().getAnimationTick());
 
         presenter.prepareSuccessView(new CastSpellOutputData("fireball", "Fireball"));
-        assertEquals("Cast Fireball.", viewModel.getState().getStatusMessage());
+        assertEquals("", viewModel.getState().getStatusMessage());
     }
 
     /** Impact coordinates already describe centers and must not be offset again. */

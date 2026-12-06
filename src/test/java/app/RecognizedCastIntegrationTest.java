@@ -31,7 +31,7 @@ import view.GamePanel;
 class RecognizedCastIntegrationTest {
     @Test
     void circleQueuesOneFireballAfterIgnoredTap() throws Exception {
-        checkCast("fireball", "Fireball", panel -> {
+        checkCast("fireball", panel -> {
             for (int i = 1; i <= 48; i++) {
                 final double angle = 2 * Math.PI * i / 48;
                 drag(panel, 48 + (int) Math.round(24 * Math.cos(angle)),
@@ -42,7 +42,7 @@ class RecognizedCastIntegrationTest {
 
     @Test
     void diamondQueuesOneCrystalBurstOnRelease() throws Exception {
-        checkCast("crystal_burst", "Crystal Burst", panel -> {
+        checkCast("crystal_burst", panel -> {
             drag(panel, 48, 60, 10);
             drag(panel, 24, 36, 20);
             drag(panel, 48, 12, 30);
@@ -58,7 +58,7 @@ class RecognizedCastIntegrationTest {
         }
     }
 
-    private static void checkCast(String id, String name, Consumer<GamePanel> trace)
+    private static void checkCast(String id, Consumer<GamePanel> trace)
             throws Exception {
         final BlockingQueue<CastSpellInputData> requests = new LinkedBlockingQueue<>();
         final ProjectileConfiguration projectiles = Main.createProjectileConfiguration(
@@ -106,7 +106,7 @@ class RecognizedCastIntegrationTest {
             casts.tick();
             assertEquals(1, requests.size());
             assertEquals(1, storage.getProjectiles().size());
-            assertEquals("Cast " + name + ".", castModel.getState().getStatusMessage());
+            assertEquals("", castModel.getState().getStatusMessage(), "no refusal");
             final CastSpellInputData cast = requests.remove();
             assertEquals(id, cast.getSpellId());
             assertEquals(248, cast.getTargetWorldX());
