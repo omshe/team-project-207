@@ -187,9 +187,6 @@ public class GamePanel extends JPanel {
         if (drawingLayer != null) {
             drawingLayer.paint(g2, getHeight());
         }
-        if (state.isPlayerDefeated()) {
-            DefeatPlaceholder.draw(g2, getWidth(), getHeight());
-        }
         mapLayer.drawError(g2, getWidth());
         displayedViewport = camera;
     }

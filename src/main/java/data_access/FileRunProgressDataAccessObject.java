@@ -29,17 +29,25 @@ import use_case.save_run.SaveRunException;
 import use_case.shared.RunStorageException;
 import use_case.start_run.NewRunDataAccessInterface;
 
-/** Reads and atomically replaces the project's single unfinished-run JSON file. */
+/**
+ * Reads and atomically replaces the project's single unfinished-run JSON file. Saves are
+ * written in format version 2, which adds the enemies defeated so far; version 1 saves, made
+ * before that count was kept, still load, with no enemies defeated.
+ */
 public final class FileRunProgressDataAccessObject
         implements SaveRunDataAccessInterface, LoadRunDataAccessInterface,
         NewRunDataAccessInterface {
-    private static final int FORMAT_VERSION = 1;
+    private static final int FIRST_VERSION = 1;
+    private static final int FORMAT_VERSION = 2;
     private static final String SAVE_DIRECTORY = "saves";
     private static final String SAVE_FILE = "progress.json";
     private static final String TEMP_PREFIX = "progress-";
     private static final String TEMP_SUFFIX = ".tmp";
-    private static final Set<String> FIELD_NAMES =
+    private static final String ENEMIES_DEFEATED = "enemiesDefeated";
+    private static final Set<String> FIRST_FIELD_NAMES =
             Set.of("version", "runId", "waveNumber", "health", "elapsedMillis");
+    private static final Set<String> FIELD_NAMES = Set.of("version", "runId", "waveNumber",
+            "health", "elapsedMillis", ENEMIES_DEFEATED);
 
     private final Path savePath;
 
@@ -143,6 +151,7 @@ public final class FileRunProgressDataAccessObject
             writer.name("waveNumber").value(progress.getWaveNumber());
             writer.name("health").value(progress.getHealth());
             writer.name("elapsedMillis").value(progress.getElapsedMillis());
+            writer.name(ENEMIES_DEFEATED).value(progress.getEnemiesDefeated());
             writer.endObject();
             writer.flush();
             channel.force(true);
@@ -174,17 +183,33 @@ public final class FileRunProgressDataAccessObject
         if (reader.peek() != JsonToken.END_DOCUMENT) {
             throw new LoadRunException("Saved progress contains extra content.");
         }
-        if (!fields.keySet().equals(FIELD_NAMES)) {
+        if (!fields.containsKey("version")) {
             throw new LoadRunException("Saved progress is missing required fields.");
         }
         int version = Integer.parseInt(fields.get("version"));
-        if (version != FORMAT_VERSION) {
+        Set<String> expected = FIELD_NAMES;
+        if (version == FIRST_VERSION) {
+            expected = FIRST_FIELD_NAMES;
+        } else if (version != FORMAT_VERSION) {
             throw new LoadRunException(
                     "Saved progress uses an unsupported version: " + version + ".");
         }
+        for (String name : fields.keySet()) {
+            if (!expected.contains(name)) {
+                throw new LoadRunException(
+                        "Saved progress contains an unknown field: " + name + ".");
+            }
+        }
+        if (!fields.keySet().equals(expected)) {
+            throw new LoadRunException("Saved progress is missing required fields.");
+        }
+        int enemiesDefeated = 0;
+        if (version == FORMAT_VERSION) {
+            enemiesDefeated = Integer.parseInt(fields.get(ENEMIES_DEFEATED));
+        }
         return new RunProgress(fields.get("runId"),
                 Integer.parseInt(fields.get("waveNumber")), Integer.parseInt(fields.get("health")),
-                Long.parseLong(fields.get("elapsedMillis")));
+                Long.parseLong(fields.get("elapsedMillis")), enemiesDefeated);
     }
 
     private SaveRunException saveFailure(Path temporary, String message, Exception cause) {

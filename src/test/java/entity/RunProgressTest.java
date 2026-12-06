@@ -23,6 +23,15 @@ class RunProgressTest {
         assertEquals(SAVED_WAVE, progress.getWaveNumber());
         assertEquals(SAVED_HEALTH, progress.getHealth());
         assertEquals(SAVED_MILLIS, progress.getElapsedMillis());
+        assertEquals(0, progress.getEnemiesDefeated(), "no count was kept");
+    }
+
+    @Test
+    void retainsEnemiesDefeatedAndRefusesNegativeCounts() {
+        assertEquals(31, new RunProgress("run-1", SAVED_WAVE, SAVED_HEALTH, SAVED_MILLIS, 31)
+                .getEnemiesDefeated());
+        assertThrows(IllegalArgumentException.class,
+                () -> new RunProgress("run-1", SAVED_WAVE, SAVED_HEALTH, SAVED_MILLIS, -1));
     }
 
     @Test

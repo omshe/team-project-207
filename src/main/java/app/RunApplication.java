@@ -64,6 +64,7 @@ final class RunApplication {
     private final RunMenuController controller;
     private final GameWindow window;
     private final PauseMenuController pause;
+    private final GameOverFeature gameOver;
 
     RunApplication(String mapName, TileMap terrain, MapLayer map,
                    ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
@@ -111,6 +112,8 @@ final class RunApplication {
                 new PauseGameInteractor(new PauseGamePresenter(screens)),
                 new ResumeGameInteractor(new ResumeGamePresenter(screens)),
                 () -> controller.exit());
+        // The death screen's Quit exits like the pause menu's: a defeated run's save is removed.
+        gameOver = new GameOverFeature(screens, () -> controller.exit());
         MainMenuPanel menu = new MainMenuPanel(new MainMenuController(
                 () -> controller.newRun(), () -> controller.exit()),
                 PlayerSprite.wizard(menuScale), width, height);
@@ -130,6 +133,7 @@ final class RunApplication {
             public void windowClosed(WindowEvent event) {
                 workspace.close();
                 worker.shutdown();
+                gameOver.close();
             }
         });
     }
@@ -144,6 +148,6 @@ final class RunApplication {
                                      ProjectileConfiguration projectiles,
                                      Map<String, EnemySprite> sprites, int width, int height) {
         return new RunSurface(run, terrain, map, projectiles, sprites,
-                width, height, pause, window);
+                width, height, pause, window, gameOver);
     }
 }

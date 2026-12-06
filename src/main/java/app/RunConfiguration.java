@@ -1,6 +1,7 @@
 package app;
 
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.InMemoryRunDataAccessObject;
 import data_access.InMemoryShieldDataAccessObject;
 import entity.Player;
 import entity.RunTimer;
@@ -13,6 +14,7 @@ import interface_adapter.game.GameController;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
+import interface_adapter.game_over.EndRunController;
 import interface_adapter.run.RunTimingController;
 import interface_adapter.shield.ShieldController;
 import interface_adapter.shield.ShieldPresenter;
@@ -44,6 +46,7 @@ final class RunConfiguration {
     private final CastSpellConfiguration casting;
     private final RunTimingController timing;
     private final SaveRunProgressAccessInterface progress;
+    private final InMemoryRunDataAccessObject runData;
 
     RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
                      TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
@@ -64,6 +67,7 @@ final class RunConfiguration {
         RunTimer timer = new RunTimer(elapsedMillis);
         timing = new RunTimingController(new RunTimingInteractor(player, timer, clock, defeat));
         progress = new CurrentRunProgress(runId, player, session.getEnemyWave(), timer);
+        runData = new InMemoryRunDataAccessObject(player, session.getEnemyWave(), timer);
         movement = Main.createMovementController(player, terrain, gameViewModel);
         waves = Main.createWaveController(session, terrain, waveViewModel,
                 defeatTicks, spawnRandom, roster);
@@ -81,8 +85,14 @@ final class RunConfiguration {
     }
 
     GameLoop createLoop(KeyboardInput keyboard, ShieldKey shieldKey, JPanel panel) {
+        return createLoop(keyboard, shieldKey, panel, null);
+    }
+
+    /** Builds the run's loop; endRun, if given, ends the run once timing has counted a tick. */
+    GameLoop createLoop(KeyboardInput keyboard, ShieldKey shieldKey, JPanel panel,
+                        EndRunController endRun) {
         return new GameLoop(movement, shield, shieldKey, waves, casting.getController(),
-                keyboard, panel, timing);
+                keyboard, panel, timing, endRun);
     }
 
     ShieldViewModel getShieldViewModel() {
@@ -111,5 +121,10 @@ final class RunConfiguration {
 
     SaveRunProgressAccessInterface getProgress() {
         return progress;
+    }
+
+    /** Returns this run's data for End a Run and Save Run Card, over the same clock as saves. */
+    InMemoryRunDataAccessObject getRunData() {
+        return runData;
     }
 }

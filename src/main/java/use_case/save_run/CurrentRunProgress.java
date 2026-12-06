@@ -40,6 +40,6 @@ public final class CurrentRunProgress implements SaveRunProgressAccessInterface 
             return Optional.empty();
         }
         return Optional.of(new RunProgress(runId, Math.max(1, wave.getWaveNumber()),
-                player.getHealth(), timer.getElapsedMillis()));
+                player.getHealth(), timer.getElapsedMillis(), wave.getEnemiesDefeated()));
     }
 }

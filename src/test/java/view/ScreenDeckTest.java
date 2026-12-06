@@ -8,6 +8,8 @@ import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -38,6 +40,24 @@ class ScreenDeckTest {
     }
 
     @Test
+    void replacementOverlayRemovesTheOldOne() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ScreenViewModel screens = new ScreenViewModel(Screen.GAME_OVER);
+            ScreenDeck deck = new ScreenDeck(screens);
+            JPanel original = new JPanel();
+            JPanel replacement = new JPanel();
+            deck.addScreen(Screen.GAME, new JPanel());
+            deck.addOverlay(Screen.GAME_OVER, Screen.GAME, original);
+
+            deck.addOverlay(Screen.GAME_OVER, Screen.GAME, replacement);
+
+            assertEquals(null, original.getParent());
+            assertEquals(deck, replacement.getParent());
+            assertTrue(replacement.isVisible());
+        });
+    }
+
+    @Test
     void showsTheActiveScreenAndFollowsChanges() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
@@ -56,6 +76,38 @@ class ScreenDeckTest {
             assertTrue(game.isVisible());
             assertFalse(menu.isVisible());
         });
+    }
+
+    @Test
+    void switchesOnSwingsThreadWhenTheScreenChangesElsewhere() throws Exception {
+        ScreenViewModel screens = new ScreenViewModel(Screen.GAME);
+        JPanel game = new JPanel();
+        JPanel gameOver = new JPanel();
+        boolean[] onSwingThread = new boolean[1];
+        SwingUtilities.invokeAndWait(() -> {
+            ScreenDeck deck = new ScreenDeck(screens);
+            deck.addScreen(Screen.GAME, game);
+            deck.addOverlay(Screen.GAME_OVER, Screen.GAME, gameOver);
+            gameOver.addComponentListener(new ComponentAdapter() {
+                @Override
+                public void componentShown(ComponentEvent event) {
+                    onSwingThread[0] = SwingUtilities.isEventDispatchThread();
+                }
+            });
+        });
+
+        // The game loop ends a run from its own thread.
+        Thread loop = new Thread(() -> screens.setActiveScreen(Screen.GAME_OVER));
+        loop.start();
+        loop.join();
+        SwingUtilities.invokeAndWait(() -> {});
+        SwingUtilities.invokeAndWait(() -> {});
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(gameOver.isVisible());
+            assertTrue(game.isVisible());
+        });
+        assertTrue(onSwingThread[0]);
     }
 
     @Test

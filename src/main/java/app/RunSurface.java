@@ -6,11 +6,13 @@ import entity.FireballSpell;
 import entity.RunProgress;
 import entity.TileMap;
 import interface_adapter.cast_spell.CastSpellController;
+import interface_adapter.game_over.RunResultsViewModel;
 import interface_adapter.pause.PauseMenuController;
 import java.util.Map;
 import java.util.Optional;
 import view.EnemySprite;
 import view.EnemyWaveLayer;
+import view.GameOverPanel;
 import view.GamePanel;
 import view.GameWindow;
 import view.GoldSnapRenderer;
@@ -29,16 +31,21 @@ import view.ShieldKey;
 import view.ShieldLayer;
 import view.SpellPathLayer;
 
-/** Owns the Swing surface, input bindings, and workers attached to one isolated run. */
+/**
+ * Owns the Swing surface, input bindings, and workers attached to one isolated run, including
+ * the death screen shown over its arena once the run ends.
+ */
 final class RunSurface {
     private final RunConfiguration run;
     private final GamePanel panel;
+    private final GameOverPanel gameOverPanel;
     private final GameLoop loop;
     private final Optional<DrawingFeature> drawing;
 
     RunSurface(RunConfiguration run, TileMap terrain, MapLayer map,
                ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
-               int width, int height, PauseMenuController pause, GameWindow window) {
+               int width, int height, PauseMenuController pause, GameWindow window,
+               GameOverFeature gameOver) {
         this.run = run;
         final KeyboardInput keyboard = new KeyboardInput();
         final ShieldKey shieldKey = new ShieldKey();
@@ -71,11 +78,18 @@ final class RunSurface {
             Main.installDevelopmentSpellInputs(panel, casts,
                     new CrystalBurstSpell().getId(), lightning.getId());
         });
-        loop = run.createLoop(keyboard, shieldKey, panel);
+        RunResultsViewModel results = new RunResultsViewModel();
+        gameOverPanel = gameOver.createPanel(run.getRunData(), results, panel);
+        loop = run.createLoop(keyboard, shieldKey, panel,
+                gameOver.createEndRun(run.getRunData(), results));
     }
 
     GamePanel getPanel() {
         return panel;
+    }
+
+    GameOverPanel getGameOverPanel() {
+        return gameOverPanel;
     }
 
     void resume() {

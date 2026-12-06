@@ -235,7 +235,9 @@ class GamePanelTest {
     }
 
     @Test
-    void showsTheDeathPlaceholderOnlyOnceThePlayerIsDefeated() throws Exception {
+    void arenaLooksTheSameOnceThePlayerIsDefeated() throws Exception {
+        // The death screen dims the arena from its own overlay, so the arena itself (which is
+        // also the run card's background) is drawn without any shading.
         SwingUtilities.invokeAndWait(() -> {
             GameViewModel game = new GameViewModel(state(0, 0, 16));
             GamePanel panel = panel(game, 128, 96,
@@ -244,11 +246,8 @@ class GamePanelTest {
             assertEquals(Color.BLUE.getRGB(), paint(panel).getRGB(20, 40));
 
             game.setState(new GameState(0, 0, 16, PlayerAnimation.IDLE, false, 0, 0, 10));
-            BufferedImage defeated = paint(panel);
 
-            // The whole screen is shaded, so the blue tile underneath turns much darker.
-            Color shaded = new Color(defeated.getRGB(20, 40));
-            assertTrue(shaded.getBlue() < 100, "expected a dark overlay, got " + shaded);
+            assertEquals(Color.BLUE.getRGB(), paint(panel).getRGB(20, 40));
         });
     }
 

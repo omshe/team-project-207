@@ -77,6 +77,7 @@ final class RunWorkspace implements NewRunPreparationInterface, RunRestorationIn
                 throw new IllegalStateException("No replacement session can be activated.");
             }
             deck.addScreen(Screen.GAME, prepared.getPanel());
+            deck.addOverlay(Screen.GAME_OVER, Screen.GAME, prepared.getGameOverPanel());
             active = prepared;
             prepared = null;
         });

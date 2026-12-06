@@ -3,6 +3,7 @@ package app;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.game.GameController;
+import interface_adapter.game_over.EndRunController;
 import interface_adapter.run.RunTimingController;
 import interface_adapter.shield.ShieldController;
 import javax.swing.JPanel;
@@ -11,7 +12,8 @@ import view.ShieldKey;
 
 /**
  * Runs the game at a fixed 60 ticks per second on its own thread.
- * Each tick: read input -> update the game (use case) -> ask Swing to repaint.
+ * Each tick: read input -> update the game (use cases) -> count active time -> check for the
+ * end of the run -> ask Swing to repaint.
  * It contains no game rules; it only decides when they run.
  */
 public class GameLoop implements Runnable {
@@ -20,6 +22,7 @@ public class GameLoop implements Runnable {
     private final GameController controller;
     private final EnemyWaveController enemyWaveController;
     private final CastSpellController castSpellController;
+    private final EndRunController endRunController;
     private final KeyboardInput keyboard;
     private final ShieldController shieldController;
     private final ShieldKey shieldKey;
@@ -97,11 +100,35 @@ public class GameLoop implements Runnable {
                     ShieldKey shieldKey, EnemyWaveController enemyWaveController,
                     CastSpellController castSpellController, KeyboardInput keyboard,
                     JPanel screen, RunTimingController timing) {
+        this(controller, shieldController, shieldKey, enemyWaveController, castSpellController,
+                keyboard, screen, timing, null);
+    }
+
+    /**
+     * Creates a loop that also ends the run once the player falls.
+     *
+     * @param controller player movement controller
+     * @param shieldController shield controller, or null for no shield input
+     * @param shieldKey shield input; required when the shield controller is supplied
+     * @param enemyWaveController wave controller
+     * @param castSpellController casting controller
+     * @param keyboard movement input
+     * @param screen panel to repaint
+     * @param timing run timing controller, or null for an untracked simulation
+     * @param endRunController ends the run once the player falls, ticked after timing so the
+     *                         run's time is final; or null for a run without a death screen
+     */
+    public GameLoop(GameController controller, ShieldController shieldController,
+                    ShieldKey shieldKey, EnemyWaveController enemyWaveController,
+                    CastSpellController castSpellController, KeyboardInput keyboard,
+                    JPanel screen, RunTimingController timing,
+                    EndRunController endRunController) {
         this.controller = controller;
         this.shieldController = shieldController;
         this.shieldKey = shieldKey;
         this.enemyWaveController = enemyWaveController;
         this.castSpellController = castSpellController;
+        this.endRunController = endRunController;
         this.keyboard = keyboard;
         this.screen = screen;
         this.timing = timing;
@@ -200,10 +227,15 @@ public class GameLoop implements Runnable {
         }
         enemyWaveController.tick(up, down, left, right);
         castSpellController.tick();
+        // 3. time: count the tick as active play, or stop the clock if the player has fallen
         if (timing != null) {
             timing.tick();
         }
-        // 3. render: Swing calls GamePanel.paintComponent on its own thread
+        // 4. end of run: once the player has fallen, fix the run's results and show them
+        if (endRunController != null) {
+            endRunController.tick();
+        }
+        // 5. render: Swing calls GamePanel.paintComponent on its own thread
         screen.repaint();
     }
 }

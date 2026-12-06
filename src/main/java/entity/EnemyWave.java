@@ -28,11 +28,16 @@ import java.util.List;
  * <p><b>Defeat and removal.</b> Combat defeats an enemy with {@link Enemy#defeat()}; the
  * mob-wave use case later removes it with {@link #removeEnemy(Enemy)}. Touching the player
  * never defeats or removes an enemy.
+ *
+ * <p><b>Run statistics.</b> The wave keeps a running total of enemies defeated across every
+ * wave ({@link #getEnemiesDefeated()}) and knows how many waves have been cleared
+ * ({@link #getWavesCleared()}), for the run's final results.
  */
 public class EnemyWave {
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<EnemyProjectile> projectiles = new ArrayList<>();
     private int waveNumber;
+    private int defeatedAndRemoved;
     private boolean restartPending;
     private int clearHeal;
 
@@ -48,10 +53,28 @@ public class EnemyWave {
      * @throws IllegalArgumentException if waveNumber is below one
      */
     public EnemyWave(int waveNumber) {
+        this(waveNumber, 0);
+    }
+
+    /**
+     * Creates an empty encounter waiting to restart the saved wave with fresh enemies, keeping
+     * the enemies defeated before it was saved in the run's total. While the restart is
+     * pending, the waves before the saved one count as cleared.
+     *
+     * @param waveNumber      positive saved wave number
+     * @param enemiesDefeated enemies defeated before the save, over every wave; not negative
+     * @throws IllegalArgumentException if waveNumber is below one or enemiesDefeated is
+     *     negative
+     */
+    public EnemyWave(int waveNumber, int enemiesDefeated) {
         if (waveNumber < 1) {
             throw new IllegalArgumentException("Wave number must be at least one.");
         }
+        if (enemiesDefeated < 0) {
+            throw new IllegalArgumentException("Enemies defeated must not be negative.");
+        }
         this.waveNumber = waveNumber;
+        defeatedAndRemoved = enemiesDefeated;
         restartPending = true;
     }
 
@@ -157,7 +180,43 @@ public class EnemyWave {
      *     the current wave
      */
     public boolean removeEnemy(Enemy enemy) {
-        return enemies.remove(enemy);
+        boolean removed = enemies.remove(enemy);
+        if (removed && enemy.isDefeated()) {
+            defeatedAndRemoved = defeatedAndRemoved + 1;
+        }
+        return removed;
+    }
+
+    /**
+     * Returns how many enemies have been defeated since the encounter began, over every wave.
+     * Each enemy counts once, from the moment it is defeated, whether it is still fading out or
+     * has already been removed.
+     *
+     * @return the total, 0 before any enemy is defeated
+     */
+    public int getEnemiesDefeated() {
+        return defeatedAndRemoved + getDefeatedEnemies().size();
+    }
+
+    /**
+     * Returns how many waves have been cleared. A wave counts as cleared once every one of its
+     * enemies has been defeated, even if some are still fading out.
+     *
+     * @return the number of cleared waves: 0 before the first wave, the waves before the saved
+     *     one while a restart is pending, then the current wave number if none of its enemies
+     *     is alive, or one less while some of them are
+     */
+    public int getWavesCleared() {
+        if (restartPending) {
+            return waveNumber - 1;
+        }
+        if (!hasStarted()) {
+            return 0;
+        }
+        if (getActiveEnemies().isEmpty()) {
+            return waveNumber;
+        }
+        return waveNumber - 1;
     }
 
     /**
