@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.game.GameController;
-import interface_adapter.game_over.EndRunController;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.AfterEach;
@@ -26,7 +25,6 @@ class GameLoopPauseTest {
             new GameController(input -> {}),
             new EnemyWaveController(input -> {}),
             new CastSpellController(input -> {}, () -> {}),
-            new EndRunController(() -> {}),
             new KeyboardInput(),
             new CountingScreen(ticks));
 

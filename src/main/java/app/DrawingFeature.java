@@ -86,11 +86,6 @@ final class DrawingFeature {
         }
 
         @Override
-        public void windowClosing(WindowEvent event) {
-            close();
-        }
-
-        @Override
         public void windowClosed(WindowEvent event) {
             close();
         }

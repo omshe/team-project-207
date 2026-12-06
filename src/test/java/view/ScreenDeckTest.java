@@ -23,6 +23,41 @@ import org.junit.jupiter.api.Test;
 /** Checks that the deck shows the active screen and closes its window on request. */
 class ScreenDeckTest {
     @Test
+    void replacementArenaRemovesTheOldCard() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ScreenViewModel screens = new ScreenViewModel(Screen.GAME);
+            ScreenDeck deck = new ScreenDeck(screens);
+            JPanel original = new JPanel();
+            JPanel replacement = new JPanel();
+            deck.addScreen(Screen.GAME, original);
+
+            deck.addScreen(Screen.GAME, replacement);
+
+            assertEquals(null, original.getParent());
+            assertTrue(replacement.isVisible());
+            assertEquals(1, replacement.getParent().getComponentCount());
+        });
+    }
+
+    @Test
+    void replacementOverlayRemovesTheOldOne() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ScreenViewModel screens = new ScreenViewModel(Screen.GAME_OVER);
+            ScreenDeck deck = new ScreenDeck(screens);
+            JPanel original = new JPanel();
+            JPanel replacement = new JPanel();
+            deck.addScreen(Screen.GAME, new JPanel());
+            deck.addOverlay(Screen.GAME_OVER, Screen.GAME, original);
+
+            deck.addOverlay(Screen.GAME_OVER, Screen.GAME, replacement);
+
+            assertEquals(null, original.getParent());
+            assertEquals(deck, replacement.getParent());
+            assertTrue(replacement.isVisible());
+        });
+    }
+
+    @Test
     void showsTheActiveScreenAndFollowsChanges() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
@@ -148,7 +183,7 @@ class ScreenDeckTest {
     }
 
     @Test
-    void closesItsWindowAsTheCloseButtonWould() throws Exception {
+    void disposesApprovedClosureWithoutRepeatingTheCloseRequest() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "needs a display for a JFrame");
         SwingUtilities.invokeAndWait(() -> {
             ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
@@ -158,6 +193,7 @@ class ScreenDeckTest {
             try {
                 frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
                 frame.add(deck);
+                frame.pack();
                 frame.addWindowListener(new WindowAdapter() {
                     @Override
                     public void windowClosing(WindowEvent event) {
@@ -167,7 +203,8 @@ class ScreenDeckTest {
 
                 screens.requestClose();
 
-                assertEquals(1, closings.get());
+                assertEquals(0, closings.get());
+                assertFalse(frame.isDisplayable());
             } finally {
                 frame.dispose();
             }

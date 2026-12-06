@@ -15,6 +15,7 @@ import java.util.List;
  * <p>The encounter goes through these states:
  * <ol>
  *   <li><b>Not started</b>: wave number 0 and no enemies.</li>
+ *   <li><b>Restart pending</b>: a saved wave number with no enemies; its first spawn is due.</li>
  *   <li><b>Active</b>: a wave has started and at least one of its enemies remains, alive
  *       or defeated.</li>
  *   <li><b>Cleared</b>: a wave has started and all of its enemies have been removed. The next
@@ -37,15 +38,35 @@ public class EnemyWave {
     private final List<EnemyProjectile> projectiles = new ArrayList<>();
     private int waveNumber;
     private int defeatedAndRemoved;
+    private boolean restartPending;
     private int clearHeal;
 
+    /** Creates a fresh encounter waiting to start wave one. */
+    public EnemyWave() {
+    }
+
     /**
-     * Returns whether the first wave has ever started.
+     * Creates an empty encounter waiting to restart the saved wave with fresh enemies.
+     * No wave is considered cleared while that restart is pending.
      *
-     * @return {@code true} once {@link #startNextWave(List)} has succeeded at least once
+     * @param waveNumber positive saved wave number
+     * @throws IllegalArgumentException if waveNumber is below one
+     */
+    public EnemyWave(int waveNumber) {
+        if (waveNumber < 1) {
+            throw new IllegalArgumentException("Wave number must be at least one.");
+        }
+        this.waveNumber = waveNumber;
+        restartPending = true;
+    }
+
+    /**
+     * Returns whether enemies have been spawned in this encounter.
+     *
+     * @return true after the first successful spawn, false while a saved restart is pending
      */
     public boolean hasStarted() {
-        return waveNumber > 0;
+        return waveNumber > 0 && !restartPending;
     }
 
     /**
@@ -68,7 +89,8 @@ public class EnemyWave {
     }
 
     /**
-     * Starts the next wave with the given enemies and increases the wave number by one.
+     * Starts the due wave with the given enemies. A pending restart retains its saved number;
+     * normal progression increases the wave number by one.
      *
      * @param enemies the new wave's enemies; the list is copied, so later changes to it do not
      *                affect this wave
@@ -80,8 +102,8 @@ public class EnemyWave {
     }
 
     /**
-     * Starts the next wave with the given enemies and the health clearing it will earn, and
-     * increases the wave number by one.
+     * Starts the due wave with the given enemies and the health clearing it will earn.
+     * A pending restart retains its saved number; normal progression increases it by one.
      *
      * @param enemies   the new wave's enemies; the list is copied, so later changes to it do not
      *                  affect this wave
@@ -104,13 +126,26 @@ public class EnemyWave {
         }
         this.enemies.addAll(enemies);
         this.clearHeal = clearHeal;
-        waveNumber = waveNumber + 1;
+        waveNumber = getNextWaveNumber();
+        restartPending = false;
+    }
+
+    /**
+     * Returns the wave to spawn next, retaining a pending continuation's wave number.
+     *
+     * @return saved wave while restarting, otherwise the next wave in progression
+     */
+    public int getNextWaveNumber() {
+        if (restartPending) {
+            return waveNumber;
+        }
+        return waveNumber + 1;
     }
 
     /**
      * Returns the health clearing the current (or just cleared) wave earns the player.
      *
-     * @return the heal given when the wave started; 0 before the first wave
+     * @return the heal given when the wave started; 0 before the first spawn or pending restart
      */
     public int getClearHeal() {
         return clearHeal;
@@ -165,7 +200,7 @@ public class EnemyWave {
     /**
      * Returns the current wave number.
      *
-     * @return 0 before the first wave, then 1, 2, ... for each wave started
+     * @return 0 before a new run, otherwise the current or pending saved wave number
      */
     public int getWaveNumber() {
         return waveNumber;

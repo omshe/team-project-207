@@ -24,7 +24,6 @@ import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
-import interface_adapter.game_over.EndRunController;
 import interface_adapter.shield.ShieldController;
 import interface_adapter.shield.ShieldPresenter;
 import interface_adapter.shield.ShieldViewModel;
@@ -86,7 +85,7 @@ class ShieldWiringTest {
                 shieldData).getController();
         SwingUtilities.invokeAndWait(() -> surface = new JPanel());
         loop = new GameLoop(movement, shieldController, shieldKey, enemies, casting,
-                new EndRunController(() -> {}), new KeyboardInput(), surface);
+                new KeyboardInput(), surface);
     }
 
     @Test

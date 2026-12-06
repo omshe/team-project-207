@@ -6,7 +6,6 @@ import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Window;
-import java.awt.event.WindowEvent;
 import java.util.EnumMap;
 import java.util.Map;
 import javax.swing.JComponent;
@@ -46,28 +45,36 @@ public class ScreenDeck extends JLayeredPane {
     /**
      * Registers the component that draws a full screen. The active screen stays the one showing.
      *
-     * @param screen    which screen the component draws; register each screen only once
+     * @param screen    which screen the component draws; replaces any previous full screen
      * @param component the screen's view; must not be null
      */
     public void addScreen(Screen screen, JComponent component) {
-        screens.put(screen, component);
+        JComponent previous = screens.put(screen, component);
+        if (previous != null) {
+            cardPanel.remove(previous);
+        }
         cardPanel.add(component, screen.name());
         arrange();
+        revalidate();
     }
 
     /**
      * Registers the component that draws an overlay screen. While the overlay is active, its
      * base screen shows underneath it, so the overlay should be at least partly transparent.
      *
-     * @param screen    which screen the overlay draws; register each screen only once
+     * @param screen    which screen the overlay draws; replaces any previous overlay for it
      * @param base      the full screen shown underneath; should also be registered
      * @param component the overlay's view; must not be null
      */
     public void addOverlay(Screen screen, Screen base, JComponent component) {
-        overlays.put(screen, component);
+        JComponent previous = overlays.put(screen, component);
+        if (previous != null) {
+            remove(previous);
+        }
         overlayBases.put(screen, base);
         add(component, JLayeredPane.PALETTE_LAYER);
         arrange();
+        revalidate();
     }
 
     /**
@@ -119,11 +126,11 @@ public class ScreenDeck extends JLayeredPane {
         }
     }
 
-    /** Closes the window as its close button would, so its close operation runs. */
+    /** Disposes the window after an approved close without requesting another exit save. */
     private void closeWindow() {
         Window window = SwingUtilities.getWindowAncestor(this);
         if (window != null) {
-            window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));
+            window.dispose();
         }
     }
 }

@@ -26,7 +26,6 @@ import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
-import interface_adapter.game_over.EndRunController;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
@@ -163,8 +162,7 @@ class MapMovementIntegrationTest {
             panel[0].dispatchEvent(new MouseEvent(panel[0], MouseEvent.MOUSE_PRESSED,
                     0, 0, 850, 160, 1, false, MouseEvent.BUTTON1));
         });
-        GameLoop loop = new GameLoop(movement, waves, casting, new EndRunController(() -> {}),
-                new KeyboardInput(), panel[0]);
+        GameLoop loop = new GameLoop(movement, waves, casting, new KeyboardInput(), panel[0]);
         for (int tick = 0; tick < 8; tick++) {
             loop.tick();
         }

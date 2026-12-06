@@ -11,6 +11,8 @@ public enum Screen {
     GAME,
     /** The pause menu, shown over the frozen arena. */
     PAUSED,
+    /** Saving before exit, or a retry prompt after a failed exit. */
+    PERSISTENCE,
     /** The death screen with the run's results, shown over the frozen arena once a run ends. */
     GAME_OVER
 }

@@ -15,7 +15,7 @@ public class EndRunController {
         this.endRun = endRun;
     }
 
-    /** Handles one tick of the run: times it, and ends it if the player has fallen. */
+    /** Handles one tick of the run: ends it if the player has fallen. */
     public void tick() {
         endRun.execute();
     }

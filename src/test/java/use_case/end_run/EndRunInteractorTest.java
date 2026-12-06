@@ -3,34 +3,35 @@ package use_case.end_run;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.Enemy;
 import entity.EnemyWave;
 import entity.Player;
 import entity.Run;
+import entity.RunTimer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Checks how a run is timed and ended, with in-memory storage and a recording presenter. */
+/** Checks when a run ends and what it ends with, with in-memory storage and a recording view. */
 class EndRunInteractorTest {
-    private static final int TICKS_PER_SECOND = 60;
+    private static final long NANOS_PER_MILLI = 1_000_000;
 
     private final Player player = new Player(0, 0, 10, 1, 3);
     private final EnemyWave wave = new EnemyWave();
     private final Run run = new Run();
     private final List<EndRunOutputData> shown = new ArrayList<>();
+    private RunTimer timer = new RunTimer(0);
     private final EndRunInteractor interactor = new EndRunInteractor(new FakeStorage(),
-            outputData -> shown.add(outputData), TICKS_PER_SECOND);
+            outputData -> shown.add(outputData));
 
     @Test
-    void eachTickTheAlivePlayerSurvivesCountsAndNothingIsShown() {
+    void nothingIsShownWhileThePlayerLives() {
+        play(Duration.ofSeconds(90));
         tick(90);
 
-        assertEquals(90, run.getTicksSurvived());
         assertTrue(shown.isEmpty());
         assertNull(run.getSummary());
     }
@@ -44,7 +45,7 @@ class EndRunInteractorTest {
         Enemy second = new Enemy(50, 0, 10, 10, 2);
         wave.startNextWave(List.of(second, new Enemy(90, 0, 10, 10, 2)));
         second.defeat();
-        tick(3 * TICKS_PER_SECOND + 30);
+        play(Duration.ofMillis(3500));
 
         player.takeDamage(3);
         tick(1);
@@ -61,16 +62,17 @@ class EndRunInteractorTest {
 
     @Test
     void laterTicksChangeNothingOnceTheRunHasEnded() {
-        tick(10);
+        play(Duration.ofSeconds(10));
         player.takeDamage(3);
         tick(1);
         final Object ended = run.getSummary();
 
+        play(Duration.ofSeconds(5));
         tick(100);
 
         assertSame(ended, run.getSummary());
         assertEquals(1, shown.size());
-        assertEquals(10, run.getTicksSurvived());
+        assertEquals(Duration.ofSeconds(10), run.getSummary().getTimeSurvived());
     }
 
     @Test
@@ -86,9 +88,20 @@ class EndRunInteractorTest {
     }
 
     @Test
-    void rejectsNonPositiveTickRate() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new EndRunInteractor(new FakeStorage(), outputData -> {}, 0));
+    void continuedRunCountsTheTimePlayedBeforeItWasSaved() {
+        timer = new RunTimer(Duration.ofMinutes(4).toMillis());
+        play(Duration.ofSeconds(7));
+
+        player.takeDamage(3);
+        tick(1);
+
+        assertEquals(Duration.ofSeconds(4 * 60 + 7), shown.get(0).getTimeSurvived());
+    }
+
+    /** Plays for the given active time, as run timing does while the arena shows. */
+    private void play(Duration time) {
+        timer.resume(0);
+        timer.pause(time.toMillis() * NANOS_PER_MILLI);
     }
 
     private void tick(int times) {
@@ -97,7 +110,7 @@ class EndRunInteractorTest {
         }
     }
 
-    /** In-memory storage holding this test's run, player and wave. */
+    /** In-memory storage holding this test's run, player, wave and clock. */
     private final class FakeStorage implements EndRunDataAccessInterface {
         @Override
         public Run getRun() {
@@ -112,6 +125,11 @@ class EndRunInteractorTest {
         @Override
         public EnemyWave getEnemyWave() {
             return wave;
+        }
+
+        @Override
+        public RunTimer getRunTimer() {
+            return timer;
         }
     }
 }
