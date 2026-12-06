@@ -2,13 +2,16 @@ package data_access;
 
 import entity.Enemy;
 import entity.EnemyWave;
+import entity.MeteorShower;
 import entity.Player;
 import entity.Projectile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import use_case.cast_spell.CastMeteorShowerDataAccessInterface;
 import use_case.cast_spell.CastSpellDataAccessInterface;
 import use_case.cast_spell.EnemyTargetingDataAccessInterface;
+import use_case.cast_spell.UpdateMeteorShowersDataAccessInterface;
 import use_case.cast_spell.UpdateProjectilesDataAccessInterface;
 
 /**
@@ -16,11 +19,13 @@ import use_case.cast_spell.UpdateProjectilesDataAccessInterface;
  */
 public final class InMemoryCastSpellDataAccessObject
         implements CastSpellDataAccessInterface, UpdateProjectilesDataAccessInterface,
-        EnemyTargetingDataAccessInterface {
+        EnemyTargetingDataAccessInterface, CastMeteorShowerDataAccessInterface,
+        UpdateMeteorShowersDataAccessInterface {
 
     private final Player player;
     private final EnemyWave enemyWave;
     private final List<Projectile> projectiles = new ArrayList<>();
+    private final List<MeteorShower> meteorShowers = new ArrayList<>();
 
     /**
      * Creates storage using the same objects as movement and enemy-wave updates.
@@ -73,5 +78,29 @@ public final class InMemoryCastSpellDataAccessObject
     @Override
     public boolean isPlayerDefeated() {
         return !player.isAlive();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean hasActiveMeteorShower() {
+        return !meteorShowers.isEmpty();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void addMeteorShower(MeteorShower shower) {
+        meteorShowers.add(Objects.requireNonNull(shower));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public List<MeteorShower> getMeteorShowers() {
+        return List.copyOf(meteorShowers);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean removeMeteorShower(MeteorShower shower) {
+        return meteorShowers.remove(shower);
     }
 }

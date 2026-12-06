@@ -36,7 +36,6 @@ class AudioFeatureTest {
         List<String> paths = new ArrayList<>(files.values());
         paths.addAll(AudioFeature.screenSoundFiles().values());
         paths.addAll(AudioFeature.screenMusicFiles().values());
-        paths.add(AudioFeature.DEATH_THEME);
         for (String path : paths) {
             URL resource = AudioFeature.class.getResource(path);
             assertNotNull(resource, "missing " + path);
@@ -47,9 +46,21 @@ class AudioFeatureTest {
     }
 
     @Test
-    void installLoadsEverySoundWithoutError() {
+    void loadsAndConnectsEverySoundWithoutError() {
         // Without audio output the clips load as empty and the game simply runs silently.
-        AudioFeature.install(new ScreenViewModel(Screen.MAIN_MENU), new SoundViewModel());
+        AudioFeature.load().connect(new ScreenViewModel(Screen.MAIN_MENU), new SoundViewModel());
+    }
+
+    @Test
+    void deathScreenPlaysTheDeathTheme() {
+        assertEquals(AudioFeature.DEATH_THEME,
+                AudioFeature.screenMusicFiles().get(Screen.GAME_OVER));
+    }
+
+    @Test
+    void silentSoundsHaveNoMusic() {
+        assertTrue(AudioFeature.silent()
+                .connect(new ScreenViewModel(Screen.MAIN_MENU), new SoundViewModel()).isEmpty());
     }
 
     @Test

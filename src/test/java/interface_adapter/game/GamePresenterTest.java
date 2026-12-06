@@ -80,7 +80,7 @@ class GamePresenterTest {
     }
 
     @Test
-    void knockbackPlaysTheHurtAnimationFromItsFirstFrame() {
+    void landedHitPlaysTheHurtAnimationFromItsFirstFrame() {
         presenter.present(new UpdateGameOutputData(0, 0, 48, true, false, 10, 10, false));
         presenter.present(new UpdateGameOutputData(0, 0, 48, false, false, 9, 10, true));
 

@@ -42,6 +42,7 @@ Copied unchanged (44.1 kHz mono 16-bit WAV at -6 dB peak), renamed for the momen
 | `slime-defeated.wav` | A slime is defeated; also any mob without its own sound | `Death Screams/Alien/sfx_deathscream_alien6.wav` |
 | `orc-defeated.wav` | An armored orc is defeated | `Death Screams/Human/sfx_deathscream_human11.wav` |
 | `skeleton-archer-defeated.wav` | A skeleton archer is defeated | `Death Screams/Robot/sfx_deathscream_robot1.wav` |
+| `werebear-defeated.wav` | The werebear boss is defeated | `Death Screams/Alien/sfx_deathscream_alien1.wav` |
 | `orc-axe-strike.wav` | An orc's axe lands | `Weapons/Melee/sfx_wpn_sword1.wav` |
 | `skeleton-archer-arrow.wav` | An archer's arrow flies | `Weapons/Lasers/sfx_wpn_laser8.wav` |
 | `player-hurt.wav` | The wizard loses health | `General Sounds/Negative Sounds/sfx_sounds_damage2.wav` |

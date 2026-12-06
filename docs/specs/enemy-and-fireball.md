@@ -4,40 +4,57 @@
 
 ## Overview
 
-This milestone adds the first enemy (Aayaan), the first spell, a fireball (Omer), and a tile map loaded from a text file (Seran), on top of the core loop that already moves the player with WASD. Everything below is a starting proposal: numbers and designs marked *proposed* are defaults to confirm or change when we talk them through (see Open questions).
+This document began as Jordan Lin's November 16 enemy/fireball/map milestone proposal.
+The current spell contract below extends the existing **Prepare a Spell** and **Cast a Spell**
+goals (README Use Cases 3 and 4). Fireball, Crystal Burst, Chain Lightning and Meteor Shower
+are available effects of Cast a Spell. No per-spell user story or use case is added.
 
-| Owner | Feature | Branch (proposed) | Done when |
-| --- | --- | --- | --- |
-| Aayaan | Enemy that chases the player | `feat/enemy` | An animated enemy walks to the player and stops on contact |
-| Omer | Fireball spell | `feat/fireball-spell` | The development shortcut launches an animated fireball toward the pointer |
-| Seran | Tile map from a text file | `feat/tile-map` | The game draws a dirt-and-water map read from a file of tile numbers |
+| Owner | Responsibility |
+| --- | --- |
+| Aayaan | Enemies, mob waves, navigation, health/damage integration and combat balance |
+| Omer | Drawing, recognition and spell casting/effects |
+| Seran | Map loading, world integration and camera |
+| Jordan | Player systems, health UI and screens |
 
-All three features build on `feature/core-loop` (the movable player), which is open as PR #2 and not on `main` yet. Branch from it, or wait until it merges. Commits follow Conventional Commits, and each feature goes in by pull request with one teammate reviewing.
+The dated enemy updates and original map checkpoint are retained as historical context,
+including their original verification evidence. They are not claims about a current test
+run. Use the [README](../../README.md) for the current combined game and the spell section
+below for current casting behavior. Older one-enemy/no-health and one-screen assumptions
+do not override the later implementation.
 
 ## How new features plug in
 
-No feature needs a new architecture. The enemy and the fireball add to the same once-per-tick path the player already uses, so work through it in the order shown. The map is the exception: it loads once at startup through a new `data_access` package, and the tick path then reads it. Lines starting with `+` are new this milestone (proposed).
+Player movement, mob waves and casting have separate use-case boundaries and view models.
+The map loads through its own use case at startup. `GameLoop` schedules controllers; it
+does not implement recognition, collision or damage policy.
+
+This diagram shows runtime flow. Output boundaries are owned by the use-case layer and
+implemented by outer presenters; the arrows do not represent outward source dependencies.
 
 ```mermaid
-flowchart LR
-    Input["<b>KeyboardInput</b><br/>view<br/>WASD held flags<br/>+ MouseInput (Omer)"]
-    Loop["<b>GameLoop</b><br/>app<br/>60 ticks/s, polls input<br/>+ passes strokes, clicks"]
-    Controller["<b>GameController</b><br/>interface adapter<br/>keys to UpdateGameInputData<br/>+ stroke and aim point"]
-    Interactor["<b>UpdateGameInteractor</b><br/>use case<br/>moves and clamps player<br/>+ enemy chase (Aayaan)<br/>+ fireball flight (Omer)"]
-    Entities["<b>Entities</b><br/>entity<br/>Player<br/>+ Enemy (Aayaan)<br/>+ Fireball (Omer)"]
-    Presenter["<b>GamePresenter</b><br/>interface adapter<br/>OutputData to GameState<br/>+ enemy, fireball data"]
-    ViewModel["<b>GameViewModel</b><br/>interface adapter<br/>holds latest GameState<br/>+ enemy, fireball lists"]
-    Panel["<b>GamePanel</b><br/>view<br/>draws the player box<br/>+ enemy and fire sprites"]
-
-    Input --> Loop --> Controller --> Interactor
-    Interactor --> Entities
-    Interactor --> Presenter --> ViewModel --> Panel
-    Loop -. "repaint() every tick" .-> Panel
+flowchart TB
+    Drawing["view: mouse drag / release"] --> Prepare["capture + worker recognition through use-case ports"]
+    Prepare --> Queue["cast controller: immutable ID / world-aim queue"]
+    Dev["view: development left-click / E / F"] --> Queue
+    Loop["GameLoop: player, then mobs, then casting"] --> Queue
+    Queue --> Dispatch["void casting input boundary / dispatcher"]
+    Dispatch --> Handlers["registered projectile / Chain / Meteor handlers"]
+    Queue --> Updates["projectile update, then Meteor update"]
+    Handlers --> Output["use-case output ports implemented by cast presenter"]
+    Updates --> Output
+    Output --> State["immutable display state + separate retained event queues"]
+    State --> Panel["view: projectile / path / meteor layers"]
 ```
 
-Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` reads them 60 times a second and calls the controller. The interactor applies the game rules to the entities, and the presenter turns the result into a `GameState` that `GamePanel` draws. Imports only point inward (`view` → `interface_adapter` → `use_case` → `entity`). The use case reaches the presenter only through the `UpdateGameOutputBoundary` interface.
+Source dependencies point inward: `app` wires concrete collaborators, `view` uses
+`interface_adapter`, adapters use `use_case` boundaries, and use cases depend on entities
+and their own ports. The shared DAO implements narrow use-case data-access interfaces.
+Neither entities nor interactors depend on image, Swing, presenter or DAO implementations.
 
 ## Aayaan: first enemy
+
+The following dated notes preserve Aayaan's implementation history. Later dates supersede
+earlier proposals; current spell targeting/damage is specified in Omer's section below.
 
 > **Update (2026-11-30, Aayaan): pathfinding.** Wall following could not get mobs out of the
 > dungeon's rooms and corridors. Chasing is now a `ChaseStrategy`. The game uses
@@ -61,10 +78,101 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 > spawn 385 to 811 px away and 23 of 30 reach a still player within 60 s (previously about 1 in
 > 3). Mobs trapped behind room walls were left for grid pathfinding (see the pathfinding note).
 
+> **Update (2026-12-03, Aayaan): werebear rework after playtesting.** The first version was
+> lopsided: too strong up close (360-degree swipes and an unbroken chain of moves) and harmless
+> at range (it only walked at 1.46 px per tick against the player's 4, and the slam fired on its
+> timer from anywhere, so it usually hit nothing).
+>
+> - **Aimed claws:** swipe and combo blows hit a `StrikeZone`, a 28 px strip running 40 px
+>   past the boss's edge on the side nearest the aim, centred across on the aim point (kept
+>   within the boss's extent). The aim is locked when the blow starts and the strip is shaded on
+>   the ground, so a sidestep or getting behind the boss dodges it. Too close but off to one
+>   side, the boss sidesteps to line up instead of swiping.
+> - **Combo:** after the first claw it locks on the player's position and dashes in a straight
+>   line there at 3x speed (was a 2x chase that followed the player), from up to 4 tiles (was 3).
+> - **Slam:** now sends a ground-bound 40 px shockwave (`GroundWave`) at 5 px per tick for up to
+>   10 tiles, 4 damage; walls and water stop it. It is only started when the player is beyond
+>   swipe reach and the wave would reach them along clear ground (`CombatContext.hasGroundPath`),
+>   so it no longer whiffs. Cooldown 5 s calm, 3.5 s enraged (was 6 s and 4 s).
+> - **Leap** (new): for a player 5 to 10 tiles away, every 6 s (4 s enraged). It marks a landing
+>   spot beside the player (padded 16 px), crouches 0.2 s, flies over anything for 0.6 s along a
+>   48 px arc, and deals 2 if the player is still there. It plays the walk sheet, since the pack
+>   has no jump.
+> - **Lockout:** 0.5 s (0.3 s enraged) after every move before another may start.
+> - **Shove:** `ShovingBehavior` wraps the boss; a touching player is knocked back with no damage.
+> - **Health:** 20, plus 5 per return (was 25 + 10).
+>
+> **Follow-up (2026-12-03, Aayaan): review fixes and boss bar.** An independent review found
+> three edge cases, now fixed: a shockwave could hurt the player through a wall corner within a
+> single step (a ground-bound missile now has to reach the player without crossing a wall or
+> water); another mob could walk onto the leap's landing spot mid-flight (the spot is now
+> claimed until touchdown and counts as occupied for spacing); and the combo dash could slide
+> along a wall and curve back (it now charges in a straight line and stops when blocked). The
+> boss bar's per-point segments were uneven (20 health into 224 px on a 4 px grid), so it now
+> shows quarter notches and a pale stretch of lost health after each hit; the boss gets no
+> small bar over its head.
+>
+> The straight dash then turned out to be stopped dead by the boss's own mobs, which crowd the
+> player: on the real map, 64 of 70 measured dashes were cut short, most without moving at all.
+> The dash now barges through other mobs (`CombatContext.getGroundSpace()`, which checks only
+> the world and walkable ground); in the same measurement only 2 of 24 dashes failed to move,
+> both against a wall. After playtesting, the user preferred the dash sliding along walls
+> ("wall dashing was pretty cool"), so the review's no-slide fix was reverted and the dash
+> slides along walls again, still heading for its locked point.
+>
+> **Follow-up (2026-12-05, Aayaan): second review fixes.** A later independent review of the
+> merged boss found more edge cases, now fixed:
+>
+> - A shockwave stepping diagonally past a wall tile's corner could still slip through, since
+>   only the ends of each step were checked. Ground paths (a ground-bound missile's flight and
+>   `hasGroundPath`) now check the whole rectangle the box sweeps through on each piece of the
+>   step, so a box may stop a few pixels early beside a corner but never crosses one.
+> - A missile with only part of a step of range left could hit a player beyond its range.
+>   `EnemyProjectile.getNextStepReach()` gives the share of the next step it can still fly,
+>   and only contact within that share counts.
+> - The boss shoved a touching player every tick, so a player pinned against the world's edge
+>   (or a wall), whom the push could not separate from it, stayed stunned for good. It now
+>   shoves once per contact: `Enemy` records whether it touched the player on its latest turn.
+> - Squaring up to a close player off to one side returned even when a wall blocked the
+>   sidestep, which froze the boss in place (600 ticks in the review's case). It now chases
+>   instead, which can route around the wall.
+> - `CombatContext` carried three boss-only capabilities, which every ordinary mob's test
+>   double had to stub. They moved to `BossCombatContext`, and `EnemyBehavior<C>` names the
+>   narrowest context a behaviour needs; the interactor gives every mob the full one.
+> - `WaveRoster` promised that every chosen kind is in `getKinds()`, but a returning boss is a
+>   tougher copy. The contract now matches kinds by type ID, as the interactor already did.
+
+> **Update (2026-12-03, Aayaan): werebear boss and hit feedback.**
+>
+> - **Flinch:** `Enemy.takeDamage` now marks a surviving enemy as hurt and restarts a hurt
+>   timer, which the interactor advances each tick. Each mob's sprite plays its pack Hurt sheet
+>   (four frames with a built-in red flash) once from that hit, unless an attack is playing, so
+>   wind-ups stay readable. The flinch is only visual: it does not interrupt movement or
+>   attacks, because the game was already too easy to kite.
+> - **Boss waves:** `BossWaveRoster` wraps the normal roster. Every fifth wave is built exactly
+>   as usual, then its first slime (or its last mob, if it rolled none) becomes the werebear.
+>   The boss has 20 health, plus 5 per earlier boss wave (lowered from 25 + 10 after playtesting), and clearing its wave heals 3 (the
+>   wave records its heal as it starts, so the interactor stays stateless).
+> - **Size:** the werebear's idle and walk art spans 21 x 19 sheet pixels. Drawn at exactly 3x,
+>   its hitbox is 63 x 57, which still fits the dungeon's 2-tile corridors: route cells are
+>   tile-aligned, so any box up to 64 px routes like the orc. In a 12-spot probe (3 mobs each,
+>   40 s, still player), werebear-sized mobs got within 2 tiles 32/36 times, the same as
+>   orc-sized ones.
+> - **Moves** (`TimedMove` Strategy, picked by `BossBehavior`, timed to the art at 6 ticks per
+>   frame): slam (Attack03, spikes on frame 5, 4 damage within 2 tiles) whenever its own
+>   cooldown is over, wherever the player is, the first one coming a whole cooldown after the
+>   boss appears; swipe (Attack01, claw on frame 5, 3 damage within 40 px); lunge combo
+>   (Attack02, blows on frames 4 and 9, 2 damage each, chasing at twice its speed in between),
+>   started from up to 3 tiles away. Swipe and combo share one cooldown.
+> - **Enraged:** at half health (and not mid-move) it plays a roar (its Hurt sheet), speeds up
+>   by 30% for good and switches from the calm pace (2 s attacks, 6 s slams) to the enraged one
+>   (1.2 s and 4 s). It is drawn tinted red, and its health panel's fill turns orange and its portrait red.
+
 > **Update (2026-12-02, Aayaan): later waves are faster.** Playtesting showed the player
 > (4 px per tick, at least 2.2x any mob) could kite whole waves in circles. Every wave after the
-> first now multiplies each kind's base speed by `1 + min((n - 1) * 0.03, 0.30)`: +3% per wave,
-> capped at +30% from wave 11 (slime 2.34, archer 1.95, orc 1.56). `MobWaveSettings` holds the
+> first now multiplies each kind's base speed by `1 + min((n - 1) * 0.0375, 0.30)`: +3.75% per
+> wave, capped at +30% from wave 9 (slime 2.34, archer 1.95, orc 1.56; tuned 2026-12-05 from
+> +3% and wave 11). `MobWaveSettings` holds the
 > gain and cap and the interactor applies them when it builds a wave. Ramping speed was chosen
 > over a flat speed change (5-10% barely closes a 2.2x gap and makes wave 1 harsher) and over
 > slowing the player (feels sluggish, and the player is another teammate's code).
@@ -85,8 +193,9 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 >   wave; they hit the player (with knockback) or vanish at the world's edge.
 > - **Waves:** `ScriptedWaveRoster` makes wave 1 all slimes, wave 2 slimes plus one archer,
 >   wave 3 one orc, one archer and slimes, and from wave 4 on rolls each mob: archer 35%, orc
->   25%, slime otherwise. Both chances grow 2 points per wave (`MobOdds`) up to 50% and 40%,
->   reached from wave 12, so difficulty keeps rising while at least 10% of mobs stay slimes.
+>   25%, slime otherwise. Both chances grow 2.5 points per wave (`MobOdds`) up to 50% and 40%,
+>   reached from wave 10 (tuned 2026-12-05 from 2 points and wave 12), so difficulty keeps
+>   rising while at least 10% of mobs stay slimes.
 >   Wave sizes still grow 3, 4, 5, ... up to 10.
 > - **Wave-clear healing:** each wave after the first starts by healing the player 1
 >   (`MobWaveSettings.getHealPerWave`, capped at max health by `Player.heal`). The amount
@@ -163,6 +272,11 @@ Key presses and mouse strokes are only recorded by the `view` layer. `GameLoop` 
 >
 > The original proposal is kept below for history.
 
+### Original enemy proposal (historical)
+
+The remainder of this enemy proposal predates the dated updates above. It is retained as
+design rationale, not current acceptance criteria or a request to change enemy systems.
+
 One enemy appears, walks toward the player using an animated sprite, and stops when it reaches them. It has no HP, does no damage and cannot die yet.
 
 **Behaviour (proposed)**
@@ -202,95 +316,277 @@ movement and pathfinding remain Aayaan's work.
 - [ ] Diagonal movement is not faster than straight movement
 - [ ] A unit test drives `UpdateGameInteractor` with a fake presenter and checks that the enemy gets closer each tick and stops at contact
 
-## Omer: first spell (fireball)
+## Omer: Prepare and Cast a Spell
 
-Cast a Spell is implemented independently of Prepare a Spell.
-
-The projectile entity, launch use case, and shared in-memory storage are
-implemented and unit tested. Simulation, input integration, and rendering
-are the next implementation steps.
+Drawing capture, local recognition, queued casting, projectile simulation, Chain Lightning
+and Meteor Shower are connected in the current source. Recognition and casting remain
+separate responsibilities under README Use Cases 3 and 4.
 
 ### Development input
 
-Launch with the VM option `-Dspellbook.developmentCasting=true` to enable the temporary
-left-click Fireball shortcut. Each click supplies the spell ID and a fixed world reference point.
-The default drawing session reserves primary mouse input for strokes.
+Normal play uses drawing. Launching with `-Dspellbook.developmentCasting=true` replaces
+drawing input with development controls: left-click Fireball, fresh E press Crystal Burst,
+and fresh F press Chain Lightning. All capture the pointer through the displayed camera and
+queue one fixed world aim. E/F repeat presses do not cast until release; an inaccessible,
+missing or out-of-surface pointer consumes the press without a request. If a key was held
+when focus was lost, release it after returning before pressing again. Focus return does
+not cast or remove legitimate queued requests. `Main.installDevelopmentSpellInputs` assigns
+no Meteor shortcut. Its star glyph casts Meteor Shower in normal drawing mode.
 
 ### Drawing and recognition integration
 
-[Prepare a Spell capture](drawing-capture.md) collects one stroke per left-button drag.
-Releasing the button submits a deliberate stroke and fixes its bounding-box centre in the world.
-Local recognition supplies an accepted, registered spell ID and its fixed aim to Cast a
-Spell. A rejection produces zero cast requests.
+[Prepare a Spell capture](drawing-capture.md) collects one continuous left-button drag.
+Release inside the arena submits it once. Each new drag starts a separate drawing; Left
+Shift has no submission/grouping role and multiple drags do not combine into one cast.
+The immutable drawing's bounds centre is converted to world coordinates using the last
+painted viewport at release. Camera/player movement during recognition cannot change it.
+Camera movement alone does not cancel a drag.
 
-### Projectile behavior
+Escape during a drag cancels only; a fresh idle Escape pauses. Leaving the surface, focus
+loss, deactivation, surface removal, resize or display-scale changes cancel an unfinished
+drag. Clicks/tiny drags below the six-logical-pixel capture span clear quietly. Nonfinite
+input or exceeding the 50,000-point limit clears the gesture and reports failure. Full or
+closed delivery queues show retry feedback without submitting or overwriting another drawing.
 
-1. Launch from the player's current centre.
-2. Calculate the initial direction using the supplied world reference point.
-3. Maintain constant velocity, including after passing through that point.
-4. On the first enemy contact, remove the projectile and emit one impact event
-   containing the spell identity and collision position.
-5. On world exit, remove the projectile without an impact event.
+One worker processes admitted immutable drawings in FIFO order. Clean source rendering and
+CNN preprocessing are distinct: local ONNX inference uses the frozen `vector-64-v1` contract
+from original vectors. It recognizes eight stable labels; the current combined registry
+makes four available:
 
-Enemy movement leaves the projectile's velocity fixed.
-Since 2026-11-30 the contacted enemy loses the projectile's damage instead of being defeated
-outright, and a Fireball also damages every living enemy in its 96 px blast (see Aayaan's
-2026-11-30 update).
+| Glyph | Recognition/cast ID | Effect name | Availability |
+| --- | --- | --- | --- |
+| Circle | `fireball` | Fireball | Current checkout |
+| Diamond | `crystal_burst` | Crystal Burst | Current checkout |
+| Zigzag | `chain_lightning` | Chain Lightning | Current checkout |
+| Existing star / pentagram | `starburst` | Meteor Shower | Current checkout |
 
-### Animation
+Meteor Shower replaces the original Starburst effect, retaining the trained star label
+and glyph. There is no second selectable Starburst alongside it. An accepted `starburst`
+prediction now queues Meteor Shower without changing the model label.
+`RecognitionInteractor` compares the accepted ID with the dispatcher's available-ID set.
+`RecognitionPresenter` returns on Swing's thread and queues exactly one accepted cast with
+the original aim. Uncertainty or the Fireball completeness gate requests a redraw; an
+unavailable label produces named feedback; model failure reports retry feedback. These
+outcomes queue no cast. There is no persistent ready spell, second aiming click or expiry
+timer between preparation and casting. Closed-session results are discarded.
 
-The view owns image loading, frame selection, rotation, and animation timing.
+### Shared casting contract and failure behavior
 
-The supplied fireball sheet contains seven visible frames in a 700 × 100 image.
-Store the prepared resource under src/main/resources/sprites/spells/fireball/.
+`CastSpellInputData` contains a stable spell ID and captured world aim. One thread-safe
+`CastSpellController` queue accepts recognition and development requests. On a game tick,
+`CastSpellDispatcher` selects the registered void `CastSpellInputBoundary`; handlers send
+one success or failure through `CastSpellOutputBoundary`. `CastSpellConfiguration` derives
+recognition availability from that same combined registry, including non-projectile effects.
 
-Proposed playback for visual verification:
-- Loop frames 1–4 throughout flight.
-- Play frames 5–7 once on enemy impact, ending with the circular frame.
-- Start with five game ticks per frame and adjust after viewing it in-game.
-- Remove the impact visual after its final frame has been displayed.
+Unknown IDs, nonfinite aim or a defeated player produce feedback without starting an effect.
+Fireball/Crystal additionally require a finite, nonzero direction from the player's current
+centre; coincident aim fails. Chain permits finite coincident aim but must find a first
+eligible enemy. Meteor accepts any finite centre, including empty space or the player's
+position; it does not clamp or recenter the circle at world boundaries. No new mana or
+cooldown gate is implemented here.
+
+All damage uses the existing numeric `Enemy.takeDamage(int)` API. Defeated enemies are not
+targets; enemies reaching 0 health follow the existing defeat/death-animation lifecycle.
+Removing them and starting later waves remain Generate Mob Waves responsibilities.
+
+### Fireball and Crystal Burst projectile behavior
+
+1. Launch one projectile from the player's current centre and derive normalized velocity
+   from the fixed world aim. Velocity remains constant through and beyond the aim point.
+2. Use swept hitbox contact to select the earliest living eligible enemy before world exit.
+   Equal contact times keep enemy-list order. Remove the projectile and emit one impact event.
+3. Fireball applies 1 damage to the direct target and every other living enemy whose hitbox
+   strictly overlaps its 96 × 96 square blast centred on the collision. The direct target is
+   guaranteed; other targets are deduplicated by identity, and selection precedes damage.
+4. Crystal's core applies 3 damage and creates three shards in a forward fan at −25°, 0° and
+   +25°. Each shard applies 1 on its own first eligible contact. Shards ignore the core's
+   target; each is independent and does not split. This guarantees no core-plus-shard hit
+   on the same enemy, not a general ban on different shards hitting a surviving enemy.
+5. Children are published immediately and first move on the next tick. Projectiles crossing
+   the world boundary disappear without an impact. They cross water and walls without using
+   terrain walkability as a projectile blocker. Missed enemies do not cause steering.
+
+Initial speed/hitbox settings in `Main`: Fireball 8 world px/tick with a 24 × 16 hitbox,
+Crystal core 8 with 16 × 16, shards 10 with 8 × 8. Damage and dimensions are configuration,
+not promises that every future spell shares these values. Core and shard retain spell ID
+`crystal_burst` and distinct projectile types. See [Crystal Burst](crystal-burst.md).
+
+### Chain Lightning
+
+Chain Lightning uses the zigzag glyph and stable ID `chain_lightning`. The selected Gold
+Snap visual draws angular gold-white bolts, amber glow and cosmetic splinters.
+
+`ChainLightningCastInteractor` takes the living-enemy list and selects the candidate
+nearest the captured aim, within both aim tolerance and caster-to-target reach, whose
+centre is visible in a straight line from the caster's centre. A hidden candidate near
+the aim is skipped for a visible one. Each next target is the nearest unvisited living
+enemy within jump range and visible from the previous target's centre. Distances use
+hitbox centres; ties keep source order, and identity tracking prevents repeats.
+
+The interactor owns `LineOfSightDataAccessInterface`. `TerrainLineOfSightDataAccessObject`
+implements it through `TileMap.isLineWalkable`, using the same terrain walkability as
+mobs. Every crossed tile must be open; a line through a corner also needs both side tiles
+open. Thus walls and water can block the first strike or any later jump. Fireball,
+Crystal Burst and Meteor Shower still pass over terrain.
+
+Current defaults in `Main` are up to **three distinct enemies**, 320-world-pixel initial
+reach, 128-pixel aim tolerance, 192-pixel jump range and 2 damage each (10, 4 and 6 tiles
+respectively on the 32-pixel map). These are configurable combat values. No candidate in
+range reports the existing no-enemy-near-aim failure. If every nearby candidate is hidden,
+feedback says "Walls or water block the lightning." Both failures produce no damage/path.
+A hidden next candidate is skipped for the nearest visible one in jump range; if none
+remains, the shorter chain succeeds.
+
+The whole chain and its world coordinates are captured before applying numeric damage
+once per target on the game-loop thread. There is no projectile flight or later collision.
+The immutable path starts at the caster centre and includes the captured target centres;
+later movement cannot move or retarget it. `SpellPathLayer` drains path events and retains
+cosmetic playback. Gold Snap shows all segments together, with eight poses at two
+projectile-animation ticks per pose under normal painting. Slow paints may lengthen the
+fade, never delay or repeat damage. The terrain checks are Aayaan's contribution to this
+casting path.
+
+### Meteor Shower
+
+Meteor Shower displays that name with the unchanged `starburst` ID and existing star glyph.
+The accepted medium-v3 pattern uses a fixed captured-world-aim circle of **240 world pixels
+radius**, with **24 staggered landings**. Independent falling visuals lead to scheduled
+ground impacts; they are not Fireball/Crystal simulated projectiles and cannot hit in flight.
+
+The `Main` wiring supplies validated immutable `MeteorShowerSettings`: radius 240,
+local splash 96 × 96 world pixels, initial damage 1 and lifetime 360 ticks (6 seconds at 60 Hz).
+The splash is an independent setting initially matching Fireball's 3 × 3 tile footprint;
+future Fireball tuning does not automatically change it.
+
+Only one shower falls at a time. While a shower is active, another Meteor cast is refused
+with "A meteor shower is already falling." and changes nothing; a cast succeeds again once
+the active shower expires at age 360.
+
+`referenceLandings()` stores the approved offsets, including intentionally repeated
+positions. Current landing ages, in simulation ticks at 60 Hz, are:
+
+```text
+60, 72, 73, 87, 88, 100, 104, 114, 127, 140, 154, 167,
+181, 183, 194, 199, 208, 215, 221, 234, 248, 261, 275, 288
+```
+
+The first update publishes age zero, then age advances once per update. The first impact
+is at 1 second and the last at 4.8 seconds; the shower expires at age 360. Descents last
+43.2 ticks (about 0.72 seconds) from an offset of (−150, −265) relative to the landing.
+Four retained impact poses have nominal holds of 7, 7, 8 and 7 ticks (about 0.48 seconds),
+putting the final normal-rate flash near 5.28 seconds. Slow/missed paints may extend a
+flash: each consumed event starts at pose zero and advances at most one pose per paint.
+Authoritative hits still occur at the scheduled simulation ages and never wait for paint.
+
+At each due landing, `UpdateMeteorShowersInteractor` takes fresh living-enemy targets.
+Eligibility requires strict hitbox overlap with the landing's square splash **and** the
+overall circle; exact tangency is excluded using the existing hitbox tolerance. This is a
+hitbox-overlap rule, not an enemy-centre-inside rule. Identity deduplication permits one hit
+per enemy per landing while keeping different enemies at the same position distinct.
+Selection completes before damage for that landing. Surviving targets may be hit again
+by other landings; late entrants may be hit, and targets that leave the area are excluded.
+A target wholly outside the overall circle is protected even when a square crosses its edge.
+
+Empty casts and missed landings retain the full visual schedule. A landing point outside
+world bounds applies no damage and still emits its impact visual. Walls do not intercept
+descents, shift the centre or alter terrain. Standing in the circle, descents and fading
+flashes apply no damage; only due ground landings do. Multiple casts retain independent
+centres, ages and schedules. No health, enemy movement, world or camera redesign is needed.
+
+### Animation and presentation
+
+The current checkout supplies projectile snapshots/impacts, Chain paths, Meteor shower
+snapshots and independent Meteor impact events.
+
+Views own image loading, frame selection, rotation and cosmetic playback. Fireball's
+seven-frame sheet loops zero-based frames 0–3 at five ticks per flight frame and plays
+frames 4–6 once on contact. Crystal uses the selected Obsidian Lance strips. Meteor loads
+two transparent four-frame 128-pixel strips with fixed origins, drawing flight at 128 and
+impact at 160 pixels; those visual sizes do not define collision geometry.
+
+`CastSpellPresenter` converts immutable output values into immutable adapter state.
+`CastSpellViewModel` retains separate projectile-impact, Chain-path and Meteor-impact
+queues, plus independent projectile and Meteor snapshots/ticks;
+`MeteorShowerLayer` consumes that queue and owns cosmetic playback. Each has one rendering consumer that retains events until
+cosmetic playback finishes, so a slower renderer does not lose events. Feedback updates,
+projectile snapshots/tick and Meteor snapshots/tick preserve one another's state and queues.
+Chain cosmetics use the projectile animation tick; Meteor has an independent animation
+tick and per-cast simulation ages. Renderers read display values, never live entities.
 
 ### Responsibilities
 
 | Layer | Responsibility |
 | --- | --- |
-| entity | Projectile position, fixed velocity, and hitbox |
-| use_case/cast_spell | Launch validation, movement, collision, expiration, and impact output |
-| data_access | Shared player, enemy wave, and projectile storage |
-| interface_adapter/cast_spell | Controllers, presenters, and immutable display state |
-| view | Temporary input, flight animation, and impact playback |
-| app | Dependency wiring and controller scheduling |
+| `entity` | Spell identity, projectile fixed velocity/hitbox, immutable Chain/Meteor settings, per-cast Meteor centre/age/schedule state, existing enemy numeric health |
+| `use_case/prepare_spell` | Capture lifecycle, immutable submission/aim, recognition routing and use-case-owned input/output/admission ports |
+| `use_case/cast_spell` | Dispatcher, launch/target validation, terrain-gated Chain selection/damage, projectile simulation and scheduled Meteor impacts; narrow data ports and immutable output |
+| `data_access` | Shared session player/wave/projectile/shower storage, bounded drawing delivery, terrain line-of-sight adapter and local ONNX recognition adapter |
+| `interface_adapter` | Drawing/cast controllers, presenters, immutable display state and independent retained event queues |
+| `view` | Swing controls, camera-transformed drawing, sprite/path/meteor playback and feedback |
+| `app` | One combined registry, recognition availability, concrete dependency wiring and controller scheduling |
 
-### Threading
+### Threading and clock ownership
 
-Mouse events arrive on Swing's thread, but the game loop runs on its own thread. A finished stroke is a list of points, so it can't be shared through a `volatile` boolean the way WASD keys are. Hand it over through a thread-safe queue such as `ConcurrentLinkedQueue`, so a stroke is never read while it is still being built and never lost between ticks.
+Swing owns input/capture and drawing presentation. A bounded queue transfers immutable
+drawings to one background worker; recognition returns through its presenter on Swing's
+thread and queues accepted casts. Neither drawing nor inference blocks the simulation.
 
-The completed-stroke handoff applies when Prepare a Spell is implemented.
+`GameLoop` schedules player movement, then enemy waves, then the casting controller, then
+repaint. The casting controller drains cast requests, updates projectiles, then updates
+Meteor showers. All target selection, numeric damage, projectile mutation and shower
+scheduling happen on that game-loop thread through use-case boundaries.
 
-For Cast a Spell, mouse input queues an immutable request containing the
-spell ID and captured world aim point. The game loop processes each request
-once through the casting controller. Projectile creation, movement, collision
-checks, and removal happen on the game-loop thread. The view reads display
-snapshots and renders flight and impact animations.
+The projectile updater owns its tick (also used for Chain cosmetics). The Meteor updater
+owns a separate tick, and each `MeteorShower` owns its age/next landing; its insertion and
+update ports are separate. Meteor's tick continues while the player is alive even if its
+active list is empty, allowing retained flashes to finish. Pause skips updates with no
+catch-up. Player defeat freezes simulation ages, damage and both animation ticks. Painting
+at a frozen tick cannot advance an existing playback pose or apply another hit.
 
-When Prepare a Spell is implemented, drawing recognition runs in a background worker.
-Successful recognition supplies a casting request through the same queue.
+### Behavior to verify when changing casting
 
-### Acceptance checklist
+These are maintenance criteria, not a report of a test run performed for this document.
 
-- [ ] One valid request launches one projectile.
-- [ ] Movement speed is consistent in every direction.
-- [ ] Flight continues beyond the original aim point.
-- [ ] Collision detection catches enemies crossed between tick positions.
-- [ ] Enemy contact produces exactly one impact event and defeats exactly one enemy (changed
-  from "preserves the enemy" on 2026-11-23).
-- [ ] World exit produces no impact event.
-- [ ] Flight animation loops and impact animation plays once.
-- [ ] Multiple projectiles and impact animations can coexist.
-- [ ] Player movement and enemy pursuit continue working.
-- [ ] Tests cover launch, simulation, expiration, and presentation.
+- A drawing accepted for an available ID queues one cast at the captured aim; rejected,
+  unavailable, cancelled and failed drawings queue none.
+- Projectile direction stays fixed; swept contact catches crossed enemies; world exit has
+  no impact. Fireball splash and Crystal's core-target exclusion retain their own rules.
+- Chain chooses at most three distinct living targets with clear terrain lines, applies
+  numeric damage immediately and publishes one fixed cosmetic path.
+- A hidden first or next candidate is skipped for a visible one in range. No first
+  candidate reports range failure; all nearby candidates hidden report the wall/water
+  failure. No visible next candidate ends a valid shorter chain.
+- Meteor preserves the 240-radius/24-landing schedule, resolves fresh targets per landing,
+  permits survivor/late-entry hits, protects wholly outside targets and animates misses.
+  Only one shower falls at a time; a second cast is refused until the first expires.
+- Descending/standing/fading Meteor visuals cause no damage. Pause/defeat freeze clocks.
+- Mixed spell feedback, snapshots, event queues and rendering retain independent state.
+- Balance changes use the existing configuration and health API; teammate ownership remains
+  unchanged. No additional use case is needed for another registered spell effect.
+
+### Source references
+
+- [Drawing wiring and mode selection](../../src/main/java/app/DrawingFeature.java)
+- [Combined registration and defaults](../../src/main/java/app/Main.java)
+- [Casting configuration](../../src/main/java/app/CastSpellConfiguration.java)
+- [Dispatcher](../../src/main/java/use_case/cast_spell/CastSpellDispatcher.java)
+- [Chain handler](../../src/main/java/use_case/cast_spell/ChainLightningCastInteractor.java)
+- [Terrain line-of-sight port](../../src/main/java/use_case/cast_spell/LineOfSightDataAccessInterface.java)
+- [Terrain line-of-sight adapter](../../src/main/java/data_access/TerrainLineOfSightDataAccessObject.java)
+- [Tile line traversal](../../src/main/java/entity/TileMap.java)
+- [Meteor settings and reference schedule](../../src/main/java/entity/MeteorShowerSettings.java)
+- [Meteor cast handler](../../src/main/java/use_case/cast_spell/CastMeteorShowerInteractor.java)
+- [Meteor updater](../../src/main/java/use_case/cast_spell/UpdateMeteorShowersInteractor.java)
+- [Presentation state and event queues](../../src/main/java/interface_adapter/cast_spell/CastSpellViewModel.java)
 
 ## Seran: tile map
+
+> **Historical map MVP checkpoint (November 2026).** The following original map scope,
+> evidence and acceptance steps are preserved for Seran. They describe `level1.txt` and
+> the original one-screen terrain, not the current dungeon/camera or today's test results.
+> The current dungeon and shared camera transform are documented in the README. To repeat
+> the original-map steps, select that map in application wiring; the old left-click Fireball
+> check additionally requires development casting mode. Normal left-button input draws.
 
 The world becomes a grid of 32 px tiles read from a text file where each number is one tile type: 0 = water, 1 = dirt. The 960 × 640 window holds exactly 30 × 20 tiles, so a screen-sized map is a file of 20 lines with 30 numbers each. The map loads once at startup. It is not part of the per-tick path.
 
@@ -490,33 +786,51 @@ were bent, and no new dependencies were added.
 
 ## Shared pieces and coordination
 
-The enemy and the fireball both edit the same five files: `UpdateGameInteractor`, `UpdateGameOutputData`, `GameState`, `GamePresenter` and `GamePanel`. Agreeing on these shared pieces first avoids painful merge conflicts.
+The implemented use cases share the existing player, enemy wave, terrain and session
+storage through inner-layer ports. Separate player, enemy and casting view models avoid
+one presenter overwriting another's snapshots. No combined `GameWorld` entity is required
+by the current casting contract.
 
-| Shared piece | Proposed owner | Why it is shared |
+| Shared piece | Existing responsibility | Integration rule |
 | --- | --- | --- |
-| Hitbox overlap check (axis-aligned boxes) in `entity` | Aayaan | The enemy stops on contact, and the fireball disappears on hitting the enemy |
-| Sprite-sheet loader in `view` (load PNG, cut frames, pick frame by tick) | Aayaan | Enemy and fireball are both animated |
-| `GameState` shape: lists of enemy and fireball snapshots | Both, agreed up front | Both add fields to it and to `UpdateGameOutputData` |
-| Order of steps inside one tick | Both, agreed up front | The fireball's hit check needs the enemy's position for that tick |
-| Tile size (32 px) and `TileMap.isWalkable` | Seran | Player movement and the enemy's pathfinding both ask the map which tiles block them |
+| `entity/Hitbox` | Aayaan's shared domain geometry | Reuse swept contact, strict overlap and tolerance rules |
+| `view/SpriteSheet` | Shared sprite loader delivered with enemy work | Images and animation stay in the view |
+| Numeric health, damage, enemy defeat/removal | Aayaan's combat integration; Jordan's player/UI work | Spell handlers call the existing numeric API; wave lifecycle remains in Generate Mob Waves |
+| Map walkability and world/camera integration | Seran | Enemy navigation and Chain line-of-sight use terrain; spell visuals use the existing transform |
+| Drawing, recognition and effect scheduling | Omer | One combined casting registry/queue with immutable boundary data |
 
-**Proposed tick order** inside `UpdateGameInteractor.execute`:
+**Current tick order**, scheduled by `GameLoop` through controllers:
 
-1. Move and clamp the player
-2. Handle a finished stroke (ready a spell) and a click (launch a fireball)
-3. Move the enemy toward the player, stopping on contact
-4. Move fireballs and remove any that hit the enemy or left the screen
-5. Send everything to the presenter
+1. Read movement keys and update the player.
+2. Update mob waves, movement and attacks.
+3. Drain queued casts through the shared dispatcher.
+4. Update projectile movement/contacts, then resolve scheduled Meteor impacts.
+5. Request repaint; each layer reads its own immutable display state and retained events.
 
 **Conventions to keep**
 
-- Coordinates are pixels with the origin at the top-left, and y grows downward.
-- Entities store positions as `double`. Only the presenter rounds to `int`.
-- Entities never import Swing. The use case talks to the presenter only through `UpdateGameOutputBoundary`.
+- World coordinates are pixels, origin at top-left, y increasing downward. Positions use
+  doubles; presenters/views handle display formatting.
+- The last painted viewport converts drawing/cursor coordinates to world aim once.
+  Painting subtracts the current camera origin; fixed captured paths/landings do not move
+  with the player. HUD and drawing ink stay in screen coordinates.
+- Use-case input/output/data-access interfaces belong to the use-case layer. Dependencies
+  point inward; output travels through interfaces implemented by outer presenters.
+- `SplashTargetSelector` shares living square-overlap
+  selection between projectile splash and Meteor. Fireball's direct-target guarantee, Crystal's ignored core target, and
+  Meteor's overall-circle/world-bound checks remain with their respective callers.
 
 ## Out of scope
 
-These wait for a later milestone, so none of the three features should build them now:
+The spell update does not redesign enemies, player movement, health UI, maps or camera.
+Future mana/cooldown gates, status effects, upgrades, chests and sound remain separate work.
+Initial numeric damage, Chain ranges and Meteor splash/timing are configurable; later
+balance changes remain with the combat owner and do not imply a new health system.
+
+### Original milestone exclusions (historical)
+
+The November 16 proposal excluded the following. Several have since been implemented;
+this list records original scope rather than current restrictions:
 
 - HP, damage and death, for both the player and enemies
 - Waves, more than one enemy, and different enemy types
@@ -524,33 +838,27 @@ These wait for a later milestone, so none of the three features should build the
 - Upgrades, chests and sound
 - Maps bigger than one screen, a scrolling camera, and tile types beyond water and dirt
 
-## Open questions
+## Resolved decisions and remaining tuning
 
-Settle these with Aayaan, Omer and Seran before coding starts, then tick each one off and update the sections above.
+The earlier recognition/casting questions are settled by the current implementation:
 
-**For Aayaan**
+- **Recognizer:** a local ONNX CNN, with frozen vector preprocessing and rejection policy,
+  replaces the earlier circle-check/$1 alternatives.
+- **Submission and aim:** one left-button drag submits on release, using its bounds centre
+  and the displayed camera. Left Shift/multiple-stroke grouping and a second aiming click
+  are not the current controls.
+- **Readiness:** an accepted available ID immediately queues one cast; there is no stored
+  ready Fireball or readiness-expiry timer.
+- **Use-case split:** Prepare a Spell owns capture/recognition; Cast a Spell owns supported
+  effects, through the shared dispatcher. Player updates and Generate Mob Waves remain
+  separate goals. Per-spell registration does not introduce duplicate user stories.
+- **Shared world:** the current ports share existing entities and dimensions without a
+  new `GameWorld`. Shared `Hitbox` and `SpriteSheet` helpers are already present.
+- **Enemy/map integration:** enemy art, movement, wave spawning and navigation are documented
+  in Aayaan's dated updates and the README. The original map uses 32-pixel tiles and
+  whitespace-separated IDs. Water blocks enemies and Chain Lightning; projectiles and meteors cross it. Original
+  solid-colour artwork and deferred camera scope belong to the historical map checkpoint,
+  not a proposal to remove the dungeon/camera.
 
-- [x] Terrain decision: enemies should respect water. Integrating movement/pathfinding remains part of the enemy feature.
-- [ ] Where does the sprite art come from (made ourselves or a free asset pack), and what size are the frames?
-- [ ] Is 2 px per tick the right enemy speed, and should it stop on touching or a few pixels before?
-
-**For Omer**
-
-- [ ] Simple circle check or the $1 Unistroke Recognizer?
-- [ ] Does aiming fire on a separate click, or on the release of a second drag?
-- [ ] Does a ready fireball expire after a few seconds if not used?
-- [ ] A new `cast_spell` use case, or fold everything into `update_game`?
-
-**For Seran**
-
-- [x] Use 32 × 32 px tiles.
-- [x] Player collision is deferred; the map is only drawn for now.
-- [x] Fireballs fly over water.
-- [x] Use one solid-colour 32 × 32 PNG per terrain type: green dirt and blue water. Artwork comes later.
-- [x] Use whitespace-separated numbers so IDs can contain more than one digit.
-
-**For both**
-
-- [ ] Does each person need their own use case for the course rubric? If yes, how do we split `update_game`?
-- [ ] Should `Player`, `Enemy` and the fireballs move into a single `GameWorld` entity now, or later?
-- [ ] Who writes the shared hitbox check and sprite loader, and by when?
+Future balance can tune the current named settings with the responsible teammates. Those
+choices do not reopen settled recognition, input, aim or architecture decisions.

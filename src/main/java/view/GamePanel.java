@@ -27,6 +27,8 @@ public class GamePanel extends JPanel {
     private final HealEffectSprite healEffect;
     private DrawingLayer drawingLayer;
     private SpellPathLayer spellPathLayer;
+    private MeteorShowerLayer meteorShowerLayer;
+    private ShieldLayer shieldLayer;
     private boolean followPlayer;
     private CameraViewport displayedViewport;
     private final PropertyChangeListener mapListener = event -> repaint();
@@ -81,6 +83,27 @@ public class GamePanel extends JPanel {
      */
     public void setSpellPathLayer(SpellPathLayer layer) {
         spellPathLayer = layer;
+        repaint();
+    }
+
+    /**
+     * Installs meteor-only playback alongside the existing projectile and path renderers.
+     *
+     * @param layer meteor renderer, or null to remove it
+     */
+    public void setMeteorShowerLayer(MeteorShowerLayer layer) {
+        meteorShowerLayer = layer;
+        repaint();
+    }
+
+    /**
+     * Installs the player's shield: drawn on the wizard, with its recharge icon under the health
+     * bar. Call on the Swing thread.
+     *
+     * @param layer shield renderer, or null to remove it
+     */
+    public void setShieldLayer(ShieldLayer layer) {
+        shieldLayer = layer;
         repaint();
     }
 
@@ -142,9 +165,15 @@ public class GamePanel extends JPanel {
             wave = enemyWaveLayer.paintWorld(world);
             playerSprite.draw(world, state);
             healEffect.draw(world, state, wave);
+            if (shieldLayer != null) {
+                shieldLayer.paintWorld(world, state);
+            }
             spells = projectileLayer.paintWorld(world);
             if (spellPathLayer != null) {
                 spellPathLayer.paintWorld(world);
+            }
+            if (meteorShowerLayer != null) {
+                meteorShowerLayer.paintWorld(world);
             }
         } finally {
             world.dispose();
@@ -152,11 +181,11 @@ public class GamePanel extends JPanel {
         enemyWaveLayer.paintHud(g2, wave);
         projectileLayer.paintHud(g2, getHeight(), spells);
         healthHud.draw(g2, state);
+        if (shieldLayer != null) {
+            shieldLayer.paintHud(g2);
+        }
         if (drawingLayer != null) {
             drawingLayer.paint(g2, getHeight());
-        }
-        if (state.isPlayerDefeated()) {
-            DefeatPlaceholder.draw(g2, getWidth(), getHeight());
         }
         mapLayer.drawError(g2, getWidth());
         displayedViewport = camera;

@@ -4,25 +4,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
-import interface_adapter.sound.SoundCue;
-import interface_adapter.sound.SoundEvent;
-import interface_adapter.sound.SoundViewModel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Checks which track plays, and how loud, as screens change and the player falls. */
+/** Checks which track plays, and how loud, as screens change and runs end and start. */
 class MusicPlayerTest {
     private static final double FULL = 1.0;
     private static final double QUIET = MusicPlayer.BACKGROUND_VOLUME;
 
     private final List<String> log = new ArrayList<>();
-    private final SoundViewModel sounds = new SoundViewModel();
     private final ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
-    private final MusicPlayer music = new MusicPlayer(screens, sounds,
-            Map.of(Screen.MAIN_MENU, track("menu"), Screen.GAME, track("arena")),
-            track("death"));
+    private final MusicPlayer music = new MusicPlayer(screens, Map.of(
+            Screen.MAIN_MENU, track("menu"),
+            Screen.GAME, track("arena"),
+            Screen.GAME_OVER, track("death")));
 
     private MusicTrack track(String name) {
         return new MusicTrack() {
@@ -83,27 +80,37 @@ class MusicPlayerTest {
     }
 
     @Test
-    void defeatSwitchesToTheDeathThemeOnEveryScreen() {
+    void deathScreenSwitchesToTheDeathTheme() {
         screens.setActiveScreen(Screen.GAME);
         takeLog();
 
-        sounds.announce(SoundCue.of(SoundEvent.PLAYER_DEFEATED));
-        screens.setActiveScreen(Screen.PAUSED);
-        sounds.announce(SoundCue.of(SoundEvent.PLAYER_DEFEATED));
+        screens.setActiveScreen(Screen.GAME_OVER);
 
-        assertEquals(List.of("death at " + FULL, "arena stops", "death loops",
-                "death at " + FULL), takeLog());
+        assertEquals(List.of("death at " + FULL, "arena stops", "death loops"), takeLog());
     }
 
     @Test
-    void otherCuesLeaveTheMusicAlone() {
-        screens.setActiveScreen(Screen.GAME);
+    void leavingTheDeathScreenQuietsTheDeathThemeUntilTheMenu() {
+        screens.setActiveScreen(Screen.GAME_OVER);
         takeLog();
 
-        sounds.announce(SoundCue.of(SoundEvent.PLAYER_HURT));
-        sounds.announce(SoundCue.of(SoundEvent.ENEMY_DEFEATED, "slime"));
+        screens.setActiveScreen(Screen.PERSISTENCE);
+        screens.setActiveScreen(Screen.MAIN_MENU);
 
-        assertEquals(List.of(), takeLog());
+        assertEquals(List.of("death at " + QUIET, "menu at " + FULL, "death stops",
+                "menu loops"), takeLog());
+    }
+
+    @Test
+    void newRunAfterDefeatPlaysTheArenaThemeAgain() {
+        screens.setActiveScreen(Screen.GAME);
+        screens.setActiveScreen(Screen.GAME_OVER);
+        screens.setActiveScreen(Screen.MAIN_MENU);
+        takeLog();
+
+        screens.setActiveScreen(Screen.GAME);
+
+        assertEquals(List.of("arena at " + FULL, "menu stops", "arena loops"), takeLog());
     }
 
     @Test

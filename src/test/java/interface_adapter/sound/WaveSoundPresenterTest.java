@@ -56,7 +56,7 @@ class WaveSoundPresenterTest {
 
     private static EnemyOutputData hurt(String typeId, int ticksSinceHurt) {
         return new EnemyOutputData(0, 0, SIZE, SIZE, false, false, false, 0, 2, 5, typeId, false,
-                0, new EnemyOutputData.Status(true, ticksSinceHurt));
+                0, new EnemyOutputData.Status("", true, ticksSinceHurt, false, false));
     }
 
     private static EnemyOutputData attacking(String typeId, int ticksIntoAttack) {

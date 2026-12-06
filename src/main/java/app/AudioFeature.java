@@ -20,8 +20,8 @@ import view.SoundEffectPlayer;
 
 /**
  * The game's sound sheet: which file plays for each spell, mob, hit and screen, and which music
- * plays where. {@link #install} loads every file and connects the players to the screens and
- * the sound cues; {@code Main} starts the music once the window shows.
+ * plays where. {@code Main} calls {@link #load} once at startup to read every file, and the
+ * application calls {@link #connect} to play them for its screens and sound cues.
  *
  * <p>The files are CC0 chiptune music and 8-bit sound effects by Juhani Junkala, under
  * {@code src/main/resources/audio} (see {@code audio/CREDITS.md} there). To change a sound,
@@ -42,7 +42,16 @@ final class AudioFeature {
     private static final double DEATH_THEME_VOLUME = 0.6;
     private static final double SOUND_EFFECT_VOLUME = 1.0;
 
-    private AudioFeature() {
+    private final Map<SoundCue, SoundEffect> cueSounds;
+    private final Map<Screen, SoundEffect> screenSounds;
+    private final Map<Screen, MusicTrack> screenTracks;
+
+    private AudioFeature(Map<SoundCue, SoundEffect> cueSounds,
+                         Map<Screen, SoundEffect> screenSounds,
+                         Map<Screen, MusicTrack> screenTracks) {
+        this.cueSounds = Map.copyOf(cueSounds);
+        this.screenSounds = Map.copyOf(screenSounds);
+        this.screenTracks = Map.copyOf(screenTracks);
     }
 
     /**
@@ -78,6 +87,8 @@ final class AudioFeature {
         files.put(SoundCue.of(SoundEvent.ENEMY_DEFEATED, Main.ORC), SFX + "orc-defeated.wav");
         files.put(SoundCue.of(SoundEvent.ENEMY_DEFEATED, Main.ARCHER),
                 SFX + "skeleton-archer-defeated.wav");
+        files.put(SoundCue.of(SoundEvent.ENEMY_DEFEATED, Main.WEREBEAR),
+                SFX + "werebear-defeated.wav");
         files.put(SoundCue.of(SoundEvent.ENEMY_DEFEATED), SFX + "slime-defeated.wav");
         files.put(SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.ORC), SFX + "orc-axe-strike.wav");
         files.put(SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.ARCHER),
@@ -103,14 +114,16 @@ final class AudioFeature {
 
     /**
      * Returns the music each screen plays. The pause menu has none, so the arena music keeps
-     * playing quietly behind it; once the player falls, {@link #DEATH_THEME} plays instead.
+     * playing quietly behind it; the death screen plays {@link #DEATH_THEME} from the moment
+     * the player falls until the player leaves for the main menu.
      *
      * @return classpath paths of WAV files, by screen
      */
     static Map<Screen, String> screenMusicFiles() {
         return Map.of(
                 Screen.MAIN_MENU, MENU_THEME,
-                Screen.GAME, ARENA_THEME);
+                Screen.GAME, ARENA_THEME,
+                Screen.GAME_OVER, DEATH_THEME);
     }
 
     /**
@@ -126,18 +139,14 @@ final class AudioFeature {
     }
 
     /**
-     * Loads every sound and connects the players: sound effects follow the cues and screen
-     * changes from now on, and the returned music player follows the active screen once started.
-     * Sounds that cannot be loaded on this computer are left out.
+     * Loads every sound once. Sounds that cannot be loaded on this computer are left out, so
+     * the game plays whatever it can and runs silently without audio output.
      *
-     * @param screens the active-screen state shared with the window
-     * @param sounds  the cues announced by the sound presenters
-     * @return the music player, not yet playing (call
-     *     {@link MusicPlayer#playForActiveScreen()} once the window shows); empty if this
-     *     computer cannot play all of the music, in which case the game has no music
+     * @return the loaded sounds, ready to {@link #connect}; without music if this computer
+     *     cannot play all of it
      * @throws IllegalStateException if a sound file is missing or is not audio Java can read
      */
-    static Optional<MusicPlayer> install(ScreenViewModel screens, SoundViewModel sounds) {
+    static AudioFeature load() {
         // A file used by several cues (such as a fallback) is loaded once and shared.
         Map<String, Optional<AudioClip>> loaded = new HashMap<>();
         Map<SoundCue, SoundEffect> cueSounds = new HashMap<>();
@@ -152,21 +161,52 @@ final class AudioFeature {
                             path -> AudioClip.load(path, SOUND_EFFECT_VOLUME))
                     .ifPresent(clip -> screenSounds.put(file.getKey(), clip));
         }
-        // The player keeps itself alive through the listeners it registers.
-        new SoundEffectPlayer(sounds, screens, cueSounds, screenSounds);
-
         Map<Screen, MusicTrack> screenTracks = new EnumMap<>(Screen.class);
         for (Map.Entry<Screen, String> file : screenMusicFiles().entrySet()) {
-            Optional<AudioClip> track = AudioClip.load(file.getValue(), THEME_VOLUME);
+            Optional<AudioClip> track = AudioClip.load(file.getValue(),
+                    musicVolume(file.getValue()));
             if (track.isEmpty()) {
-                return Optional.empty();
+                return new AudioFeature(cueSounds, screenSounds, Map.of());
             }
             screenTracks.put(file.getKey(), track.get());
         }
-        Optional<AudioClip> death = AudioClip.load(DEATH_THEME, DEATH_THEME_VOLUME);
-        if (death.isEmpty()) {
+        return new AudioFeature(cueSounds, screenSounds, screenTracks);
+    }
+
+    /**
+     * Returns sounds that play nothing, for an application that must stay quiet, such as one
+     * started by a test.
+     *
+     * @return an empty sound sheet
+     */
+    static AudioFeature silent() {
+        return new AudioFeature(Map.of(), Map.of(), Map.of());
+    }
+
+    /**
+     * Starts playing these sounds: sound effects follow the cues and screen changes from now on,
+     * and the returned music player follows the active screen once started. Call it once.
+     *
+     * @param screens the active-screen state shared with the window
+     * @param sounds  the cues announced by every run's sound presenters
+     * @return the music player, not yet playing (call
+     *     {@link MusicPlayer#playForActiveScreen()} once the window shows); empty if there is
+     *     no music to play
+     */
+    Optional<MusicPlayer> connect(ScreenViewModel screens, SoundViewModel sounds) {
+        // The player keeps itself alive through the listeners it registers.
+        new SoundEffectPlayer(sounds, screens, cueSounds, screenSounds);
+        if (screenTracks.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new MusicPlayer(screens, sounds, screenTracks, death.get()));
+        return Optional.of(new MusicPlayer(screens, screenTracks));
+    }
+
+    /** Returns how loud a music file plays at full volume (see the volumes above). */
+    private static double musicVolume(String path) {
+        if (DEATH_THEME.equals(path)) {
+            return DEATH_THEME_VOLUME;
+        }
+        return THEME_VOLUME;
     }
 }

@@ -16,6 +16,7 @@ public final class CastSpellViewModel {
     private final PropertyChangeSupport changeSupport = new PropertyChangeSupport(this);
     private final List<ProjectileImpactDisplayData> pendingImpacts = new ArrayList<>();
     private final List<SpellPathDisplayData> pendingPaths = new ArrayList<>();
+    private final List<MeteorImpactDisplayData> pendingMeteorImpacts = new ArrayList<>();
     private CastSpellState state = CastSpellState.empty();
 
     /** Returns the latest immutable snapshot without consuming any impacts. */
@@ -48,7 +49,8 @@ public final class CastSpellViewModel {
         synchronized (this) {
             before = state;
             after = new CastSpellState(
-                    before.getAnimationTick(), message, before.getProjectiles());
+                    before.getAnimationTick(), message, before.getProjectiles(),
+                    before.getMeteorAnimationTick(), before.getMeteorShowers());
             pendingPaths.addAll(newPaths);
             state = after;
         }
@@ -71,7 +73,8 @@ public final class CastSpellViewModel {
         CastSpellState after;
         synchronized (this) {
             before = state;
-            after = new CastSpellState(tick, before.getStatusMessage(), projectiles);
+            after = new CastSpellState(tick, before.getStatusMessage(), projectiles,
+                    before.getMeteorAnimationTick(), before.getMeteorShowers());
             pendingImpacts.addAll(newImpacts);
             state = after;
         }
@@ -102,6 +105,43 @@ public final class CastSpellViewModel {
     public synchronized List<SpellPathDisplayData> drainPaths() {
         List<SpellPathDisplayData> result = List.copyOf(pendingPaths);
         pendingPaths.clear();
+        return result;
+    }
+
+    /**
+     * Publishes meteor state and appends new impacts without altering paths or projectiles.
+     * Call once per meteor update on the game-loop thread.
+     *
+     * @param tick independent nonnegative meteor simulation tick
+     * @param showers immutable-value snapshots of active showers
+     * @param impacts newly resolved ground impacts only
+     * @throws NullPointerException if a list or element is null
+     * @throws IllegalArgumentException if tick is negative
+     */
+    public void updateMeteorShowers(long tick, List<MeteorShowerDisplayData> showers,
+                                   List<MeteorImpactDisplayData> impacts) {
+        List<MeteorImpactDisplayData> newImpacts = List.copyOf(impacts);
+        CastSpellState before;
+        CastSpellState after;
+        synchronized (this) {
+            before = state;
+            after = new CastSpellState(before.getAnimationTick(), before.getStatusMessage(),
+                    before.getProjectiles(), tick, showers);
+            pendingMeteorImpacts.addAll(newImpacts);
+            state = after;
+        }
+        changeSupport.firePropertyChange(STATE_PROPERTY, before, after);
+    }
+
+    /**
+     * Consumes only new meteor impacts, independently of projectile impacts and Chain paths.
+     * Drain before reading state and retain the values in the single meteor renderer.
+     *
+     * @return immutable meteor impact events in publication order
+     */
+    public synchronized List<MeteorImpactDisplayData> drainMeteorImpacts() {
+        List<MeteorImpactDisplayData> result = List.copyOf(pendingMeteorImpacts);
+        pendingMeteorImpacts.clear();
         return result;
     }
 

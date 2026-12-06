@@ -10,8 +10,10 @@ import java.awt.image.BufferedImage;
  * trough with a red fill inside it.
  *
  * <p>An enemy at full health gets no bar, so a screen of untouched enemies stays uncluttered
- * (and 1-health enemies, which die to any hit, never show one). Once damaged, the bar is split
- * into one segment per point of health, so it shows how many hits are left.
+ * (and 1-health enemies, which die to any hit, never show one). A boss never gets one either:
+ * its health has its own large bar at the top of the screen ({@link BossHealthBar}). Once
+ * damaged, the bar is split into one segment per point of health, so it shows how many hits are
+ * left.
  */
 public class EnemyHealthBar {
     /** Bar height, and the gap between the bar's bottom edge and the hitbox's top edge. */
@@ -47,10 +49,11 @@ public class EnemyHealthBar {
      * Returns whether an enemy shows a health bar.
      *
      * @param enemy the enemy's display values
-     * @return {@code true} if it is alive and has lost some health
+     * @return {@code true} if it is alive, not a boss, and has lost some health
      */
     static boolean showsBar(EnemyDisplayData enemy) {
-        return !enemy.isDefeated() && enemy.getHealth() < enemy.getMaxHealth();
+        return !enemy.isDefeated() && !enemy.isBoss()
+                && enemy.getHealth() < enemy.getMaxHealth();
     }
 
     /**

@@ -4,7 +4,8 @@ package entity;
  * The player character. Holds only data and rules (position, size, speed, facing, health).
  * Knows nothing about Swing, threads or the screen.
  *
- * <p><b>Health.</b> The player starts with its maximum health. {@link #takeDamage(int)} lowers
+ * <p><b>Health.</b> New players start at maximum health; continued players use saved living health.
+ * {@link #takeDamage(int)} lowers
  * it, never below 0, and {@link #heal(int)} restores it, never above the maximum. At 0 the
  * player is defeated: {@link #isAlive()} turns false for good, and a defeated player no longer
  * moves, takes damage or heals.
@@ -12,7 +13,10 @@ package entity;
  * <p><b>Knockback.</b> {@link #knockBack(double, double, double, int)} pushes the player a set
  * distance over a set number of ticks. While the push lasts the player is <em>stunned</em>:
  * each {@link #move(int, int)} call slides it one equal part of the push and ignores the
- * requested direction, then control returns.
+ * requested direction, then control returns. A push on its own is harmless, such as a shove or
+ * a blow the player's shield took. {@link #takeHit(int, double, double, double, int)} is a
+ * blow that lands: it removes health and pushes, and while that push lasts the player is
+ * <em>hurt</em> ({@link #isHurt()}).
  */
 public class Player {
     /** Health used by the constructor that does not take one: the game's starting health. */
@@ -31,6 +35,8 @@ public class Player {
     private double knockbackStepY;
     /** Ticks of knockback left; while above 0 the player is stunned. */
     private int knockbackTicksLeft;
+    /** Whether the current knockback came with lost health, so the player is hurt. */
+    private boolean knockbackHurts;
 
     /**
      * Creates a player with {@link #DEFAULT_MAX_HEALTH} health that starts facing right and not
@@ -56,16 +62,34 @@ public class Player {
      * @throws IllegalArgumentException if {@code maxHealth} is below 1
      */
     public Player(double x, double y, int size, double speed, int maxHealth) {
+        this(x, y, size, speed, maxHealth, maxHealth);
+    }
+
+    /**
+     * Creates a fresh living player with saved health and no movement or knockback state.
+     *
+     * @param x normal starting x position in pixels
+     * @param y normal starting y position in pixels
+     * @param size width and height of the player box in pixels
+     * @param speed movement distance per tick in pixels
+     * @param maxHealth positive maximum health
+     * @param initialHealth saved health, from one through maxHealth
+     * @throws IllegalArgumentException if maximum or initial health is out of range
+     */
+    public Player(double x, double y, int size, double speed, int maxHealth, int initialHealth) {
         if (maxHealth < 1) {
             throw new IllegalArgumentException("Player health must be at least 1, got "
                     + maxHealth);
+        }
+        if (initialHealth < 1 || initialHealth > maxHealth) {
+            throw new IllegalArgumentException("Initial health must be within the living range.");
         }
         this.positionX = x;
         this.positionY = y;
         this.size = size;
         this.speed = speed;
         this.maxHealth = maxHealth;
-        this.health = maxHealth;
+        this.health = initialHealth;
     }
 
     /**
@@ -137,8 +161,9 @@ public class Player {
     }
 
     /**
-     * Starts pushing the player away from a hit. The push replaces any knockback still going on,
-     * and does nothing to a defeated player or when the distance or duration is 0.
+     * Starts a harmless push away from a hit: the player is stunned but not hurt. The push
+     * replaces any knockback still going on, and does nothing to a defeated player or when the
+     * distance or duration is 0.
      *
      * <p>The push points along ({@code awayX}, {@code awayY}); only the direction of that vector
      * matters. If it has no length (the attacker is exactly on the player), the player is pushed
@@ -154,10 +179,7 @@ public class Player {
      *     finite or negative, or the tick count is negative
      */
     public void knockBack(double awayX, double awayY, double distance, int ticks) {
-        if (!Double.isFinite(awayX) || !Double.isFinite(awayY) || !Double.isFinite(distance)
-                || distance < 0 || ticks < 0) {
-            throw new IllegalArgumentException("Knockback must be finite and not negative");
-        }
+        requireValidKnockback(awayX, awayY, distance, ticks);
         if (!isAlive() || distance == 0 || ticks == 0) {
             return;
         }
@@ -175,6 +197,45 @@ public class Player {
         knockbackStepX = directionX * distance / ticks;
         knockbackStepY = directionY * distance / ticks;
         knockbackTicksLeft = ticks;
+        knockbackHurts = false;
+    }
+
+    /**
+     * Lands a blow on the player: removes health as {@link #takeDamage(int)} does, then pushes
+     * it as {@link #knockBack(double, double, double, int)} does. If the blow removed health and
+     * the push started, the player is hurt for as long as the push lasts.
+     *
+     * @param damage   how much health to remove; must not be negative
+     * @param awayX    horizontal part of the push direction
+     * @param awayY    vertical part of the push direction
+     * @param distance how far the push moves the player in total, in pixels
+     * @param ticks    over how many ticks the push is spread
+     * @throws IllegalArgumentException if the damage is negative, or the push is invalid as
+     *     described for {@link #knockBack(double, double, double, int)}; the player is then left
+     *     unchanged
+     */
+    public void takeHit(int damage, double awayX, double awayY, double distance, int ticks) {
+        // Check the whole blow first, so a rejected one changes nothing.
+        if (damage < 0) {
+            throw new IllegalArgumentException("Damage must not be negative, got " + damage);
+        }
+        requireValidKnockback(awayX, awayY, distance, ticks);
+        int healthBefore = health;
+        takeDamage(damage);
+        knockBack(awayX, awayY, distance, ticks);
+        boolean lostHealth = health < healthBefore;
+        if (lostHealth && isStunned()) {
+            knockbackHurts = true;
+        }
+    }
+
+    /** Rejects a push with a direction or distance that is not finite, or a negative size. */
+    private static void requireValidKnockback(double awayX, double awayY, double distance,
+                                              int ticks) {
+        if (!Double.isFinite(awayX) || !Double.isFinite(awayY) || !Double.isFinite(distance)
+                || distance < 0 || ticks < 0) {
+            throw new IllegalArgumentException("Knockback must be finite and not negative");
+        }
     }
 
     /**
@@ -184,6 +245,17 @@ public class Player {
      */
     public boolean isStunned() {
         return knockbackTicksLeft > 0;
+    }
+
+    /**
+     * Returns whether the player is being knocked back by a blow that cost it health, as
+     * opposed to a harmless push.
+     *
+     * @return {@code true} while the push from {@link #takeHit} lasts; {@code false} during a
+     *     harmless push or when not pushed at all
+     */
+    public boolean isHurt() {
+        return isStunned() && knockbackHurts;
     }
 
     /**

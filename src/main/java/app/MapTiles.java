@@ -14,9 +14,9 @@ import java.util.Map;
 /** Configures terrain types and their classpath images for the bundled maps. */
 final class MapTiles {
     private static final int FIRST_WALKABLE = 100;
-    private static final int LAST_WALKABLE = 233;
+    private static final int LAST_WALKABLE = 244;
     private static final int FIRST_BLOCKED = 500;
-    private static final int LAST_BLOCKED = 756;
+    private static final int LAST_BLOCKED = 832;
     private static final TileType WATER = new WaterTileType();
     private static final TileType DIRT = new DirtTileType();
     private static final Map<Integer, String> ARENA_IMAGES = Map.of(

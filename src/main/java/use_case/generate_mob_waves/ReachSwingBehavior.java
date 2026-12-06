@@ -18,7 +18,7 @@ import entity.Hitbox;
  * </ol>
  * "Within reach" means the gap between the two hitboxes is at most the reach on both axes.
  */
-public final class ReachSwingBehavior implements EnemyBehavior {
+public final class ReachSwingBehavior implements EnemyBehavior<CombatContext> {
     private final int damage;
     private final double reach;
     private final int strikeTicks;
