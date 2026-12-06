@@ -85,14 +85,17 @@ class RunMenuPanelTest {
 
             TitleMenuItem play = item(menu, MainMenuPanel.PLAY_LABEL);
             TitleMenuItem continueChoice = item(menu, RunMenuPanel.CONTINUE_LABEL);
+            TitleMenuItem tutorial = item(menu, MainMenuPanel.TUTORIAL_LABEL);
             TitleMenuItem exit = item(menu, MainMenuPanel.EXIT_LABEL);
             assertTrue(play.getY() < continueChoice.getY());
-            assertTrue(continueChoice.getY() < exit.getY());
+            assertTrue(continueChoice.getY() < tutorial.getY());
+            assertTrue(tutorial.getY() < exit.getY());
 
             play.doClick();
             continueChoice.doClick();
+            tutorial.doClick();
             exit.doClick();
-            assertEquals(List.of("new", "continue", "exit"), requests);
+            assertEquals(List.of("new", "continue", "tutorial", "exit"), requests);
         });
     }
 
@@ -109,6 +112,7 @@ class RunMenuPanelTest {
             assertEquals(REPLACE, prompt.getMessage());
             assertFalse(item(menu, MainMenuPanel.PLAY_LABEL).isEnabled());
             assertFalse(item(menu, RunMenuPanel.CONTINUE_LABEL).isEnabled());
+            assertFalse(item(menu, MainMenuPanel.TUTORIAL_LABEL).isEnabled());
             assertFalse(item(menu, MainMenuPanel.EXIT_LABEL).isEnabled());
             assertEquals("", menu.getStatus(), "the question is asked in the prompt");
 
@@ -135,6 +139,7 @@ class RunMenuPanelTest {
 
             assertFalse(item(menu, MainMenuPanel.PLAY_LABEL).isEnabled());
             assertFalse(item(menu, RunMenuPanel.CONTINUE_LABEL).isEnabled());
+            assertFalse(item(menu, MainMenuPanel.TUTORIAL_LABEL).isEnabled());
             assertFalse(item(menu, MainMenuPanel.EXIT_LABEL).isEnabled());
             assertEquals("Preparing new run...", menu.getStatus());
 
@@ -159,7 +164,8 @@ class RunMenuPanelTest {
 
     private MainMenuPanel menu() {
         return new MainMenuPanel(new MainMenuController(() -> requests.add("new"),
-                () -> requests.add("exit")), PlayerSprite.wizard(WIZARD_SCALE), WIDTH, HEIGHT);
+                () -> requests.add("exit"), () -> requests.add("tutorial")),
+                PlayerSprite.wizard(WIZARD_SCALE), WIDTH, HEIGHT);
     }
 
     /** A controller whose use cases only record what was asked, run straight away. */

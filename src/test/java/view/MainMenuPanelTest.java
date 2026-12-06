@@ -37,6 +37,15 @@ class MainMenuPanelTest {
     }
 
     @Test
+    void tutorialChoiceOpensTheTutorial() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            button(menu(), MainMenuPanel.TUTORIAL_LABEL).doClick();
+
+            assertEquals(List.of("tutorial"), choices);
+        });
+    }
+
+    @Test
     void exitChoiceQuitsTheGame() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             button(menu(), MainMenuPanel.EXIT_LABEL).doClick();
@@ -51,25 +60,27 @@ class MainMenuPanelTest {
             MainMenuPanel menu = laidOut(menu());
 
             JButton play = button(menu, MainMenuPanel.PLAY_LABEL);
+            JButton tutorial = button(menu, MainMenuPanel.TUTORIAL_LABEL);
             JButton exit = button(menu, MainMenuPanel.EXIT_LABEL);
             assertTrue(play.getY() > HEIGHT / 3, "choices sit below the title");
-            assertTrue(exit.getY() >= play.getY() + play.getHeight());
+            assertTrue(tutorial.getY() >= play.getY() + play.getHeight());
+            assertTrue(exit.getY() >= tutorial.getY() + tutorial.getHeight());
             assertEquals(WIDTH / 2, play.getX() + play.getWidth() / 2, 1);
             assertEquals(WIDTH / 2, exit.getX() + exit.getWidth() / 2, 1);
         });
     }
 
     @Test
-    void addsNewChoicesBetweenNewRunAndExit() throws Exception {
+    void addsNewChoicesBetweenNewRunAndTutorial() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             MainMenuPanel menu = menu();
             TitleMenuItem added = menu.addChoice("Continue", () -> choices.add("continue"));
             laidOut(menu);
 
             JButton play = button(menu, MainMenuPanel.PLAY_LABEL);
-            JButton exit = button(menu, MainMenuPanel.EXIT_LABEL);
+            JButton tutorial = button(menu, MainMenuPanel.TUTORIAL_LABEL);
             assertTrue(added.getY() > play.getY());
-            assertTrue(added.getY() < exit.getY());
+            assertTrue(added.getY() < tutorial.getY());
             added.doClick();
             assertEquals(List.of("continue"), choices);
         });
@@ -95,12 +106,16 @@ class MainMenuPanelTest {
             TitleMenuItem unavailable = menu.addChoice("Continue", () -> {});
             unavailable.setEnabled(false);
             TitleMenuItem play = item(menu, MainMenuPanel.PLAY_LABEL);
-            TitleMenuItem exit = item(menu, MainMenuPanel.EXIT_LABEL);
+            TitleMenuItem tutorial = item(menu, MainMenuPanel.TUTORIAL_LABEL);
             assertTrue(play.isHighlighted());
 
             press(menu, MenuSelection.DOWN);
-            assertTrue(exit.isHighlighted(), "the disabled choice is skipped");
+            assertTrue(tutorial.isHighlighted(), "the disabled choice is skipped");
             assertFalse(play.isHighlighted());
+
+            press(menu, MenuSelection.DOWN);
+            TitleMenuItem exit = item(menu, MainMenuPanel.EXIT_LABEL);
+            assertTrue(exit.isHighlighted());
 
             press(menu, MenuSelection.DOWN);
             assertTrue(play.isHighlighted(), "the highlight wraps to the top");
@@ -111,12 +126,13 @@ class MainMenuPanelTest {
     }
 
     @Test
-    void disablingTheActionsFadesNewRunAndExit() throws Exception {
+    void disablingTheActionsFadesNewRunTutorialAndExit() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             MainMenuPanel menu = menu();
             menu.setActionsEnabled(false);
 
             assertFalse(button(menu, MainMenuPanel.PLAY_LABEL).isEnabled());
+            assertFalse(button(menu, MainMenuPanel.TUTORIAL_LABEL).isEnabled());
             assertFalse(button(menu, MainMenuPanel.EXIT_LABEL).isEnabled());
             assertEquals(TitleMenuItem.UNAVAILABLE,
                     item(menu, MainMenuPanel.PLAY_LABEL).labelColor());
@@ -195,7 +211,8 @@ class MainMenuPanelTest {
 
     private MainMenuPanel menu(PlayerSprite wizard) {
         MainMenuController controller = new MainMenuController(
-                () -> choices.add("play"), () -> choices.add("exit"));
+                () -> choices.add("play"), () -> choices.add("exit"),
+                () -> choices.add("tutorial"));
         return new MainMenuPanel(controller, wizard, WIDTH, HEIGHT);
     }
 

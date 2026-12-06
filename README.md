@@ -130,6 +130,10 @@ As a player, I want each spell, mob attack, hit and defeat to make its own sound
 As a player, I want to try again straight from the death screen, so that I can start a new run
 the moment I fall without quitting and reopening the game.
 
+### User Story 16 — Jordan Lin
+As a new player, I want to see how to cast each spell and how to block before I start a run, so
+that I know what to draw and which key to hold before the first wave reaches me.
+
 ---
 
 ## Use Cases
@@ -527,7 +531,7 @@ Name: Start a run
 Primary actor: Player
 
 Preconditions: The game is open and shows the main menu (the SpellBound title, the wizard and
-the New Run, Continue and Exit choices).
+the New Run, Continue, Tutorial and Exit choices).
 
 Trigger: The player chooses New Run.
 
@@ -541,6 +545,7 @@ Main success scenario:
 
 Extensions:
 - 1a. The player chooses Exit instead: see Use Case 8. No run starts.
+- 1b. The player chooses Tutorial instead: see Use Case 14. No run starts.
 - 2a. Unfinished saved data exists: the game asks whether to replace it. If the player
   confirms, a fresh run starts and the previous unfinished save is removed. If the player
   cancels, nothing starts and the saved data remains unchanged.
@@ -824,6 +829,35 @@ Extensions:
 - 5a. The fresh run cannot be put in place: the death screen stays and says why. The old save
   is already gone; the player can choose Retry again or Quit.
 
+### Use Case 14
+Name: Read the tutorial
+
+Primary actor: Player
+
+Preconditions: The game shows the main menu (Use Case 7).
+
+Trigger: The player chooses Tutorial.
+
+Success outcome: The player sees how to cast every spell and how to block, then comes back to
+the main menu with the same choices and saved run as before. No run has started.
+
+Main success scenario:
+1. The player chooses Tutorial.
+2. The game replaces the main menu with the tutorial. The menu music keeps playing.
+3. The first step tells the player to draw a spell where they want it to fire. For each spell
+   the player can cast (Fireball, Crystal Burst, Chain Lightning and Meteor Shower) it shows
+   the shape to draw, next to the wizard casting that spell at slimes. Each spell plays its own flight and
+   impact, over and over.
+4. The second step tells the player to hold Space to block. It shows the wizard's raised
+   shield absorbing a skeleton archer's arrow in a white flash and breaking, then coming back.
+5. The player chooses Back.
+6. The game shows the main menu again, with Tutorial still highlighted.
+
+Extensions:
+- 1a. The menu is checking, loading or replacing saved progress, or asking whether to replace
+  a saved run: Tutorial cannot be picked until that finishes, like the other choices.
+- 5a. The player presses Escape: the game shows the main menu, as for Back.
+
 ---
 
 ## Minimal Viable Product (MVP)
@@ -997,8 +1031,9 @@ Requires JDK 11+ (17 recommended).
 - Maven: `mvn compile exec:java -Dexec.mainClass=app.Main`. Maven supplies the ONNX Runtime and Gson classpath.
 
 The game opens on the title screen. Choose **New Run** to enter the arena, **Continue** to pick
-up a saved run, or **Exit** to close the game: click a choice, or move the fireball cursor with
-the arrow keys (or W and S) and press Enter or Space. During a run, press **Escape** to pause: choose **Resume** (or press
+up a saved run, **Tutorial** to see how to cast each spell and how to block, or **Exit** to close
+the game: click a choice, or move the fireball cursor with the arrow keys (or W and S) and press
+Enter or Space. On the tutorial, choose **Back** (or press Escape) to return. During a run, press **Escape** to pause: choose **Resume** (or press
 Escape again) to carry on, or **Quit** to close the game.
 
 Move the wizard with WASD or the arrow keys through the dungeon.
@@ -1204,12 +1239,13 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
   pausing and resuming. The basic `StartRunInteractor` and `QuitGameInteractor` publish screen
   transitions; the running application routes New Run and Quit through persistence-aware startup
   and exit boundaries described above.
-- `interface_adapter/screen`: `Screen` (the screens the window can show: `MAIN_MENU`, `GAME`,
-  `PAUSED`, `PERSISTENCE` and `GAME_OVER`) and `ScreenViewModel` (the active screen, plus a
+- `interface_adapter/screen`: `Screen` (the screens the window can show: `MAIN_MENU`,
+  `TUTORIAL`, `GAME`, `PAUSED`, `PERSISTENCE` and `GAME_OVER`) and `ScreenViewModel` (the active screen, plus a
   close request, with property-change notifications). `ScreenDeck` switches screens on Swing's
   thread even when the game loop changes the active screen.
-- `interface_adapter/main_menu`: `MainMenuController` (New Run -> Start a Run, Exit -> Quit the
-  Game), `StartRunPresenter` (makes `GAME` active) and `QuitGamePresenter` (asks for the window
+- `interface_adapter/main_menu`: `MainMenuController` (New Run -> Start a Run, Tutorial -> Read
+  the Tutorial, Exit -> Quit the Game; see [Tutorial](#architecture-tutorial-jordan)),
+  `StartRunPresenter` (makes `GAME` active) and `QuitGamePresenter` (asks for the window
   to close).
 - `interface_adapter/pause`: `PauseMenuController` (Escape -> Pause, Resume -> Resume, Quit ->
   the same Quit the Game use case), `PauseGamePresenter` (makes `PAUSED` active) and
@@ -1235,8 +1271,9 @@ fonts. It shows the same use cases as before (Start a run, Continue an unfinishe
 game); only their presentation changed, so no use case or adapter rules moved.
 
 - `MainMenuPanel` is the Swing screen: it owns the choices, keyboard focus, the optional prompt
-  and a 60 fps animation timer, and centres a 960 x 640 `TitleScene`. Choices other than New Run
-  and Exit are added between them with `addChoice`; one question box with `addPrompt`.
+  and a 60 fps animation timer, and centres a 960 x 640 `TitleScene`. Its own choices are New
+  Run, Tutorial and Exit; others (Continue, Check save again) are added between New Run and
+  Tutorial with `addChoice`; one question box with `addPrompt`.
 - `TitleScene` paints the layers back to front: `TitleBackdrop` (a 15 x 10 hall laid out from
   `tiles/dungeon` IDs, drawn at 2x and dimmed), `TitleLighting` (flickering torch pools and
   flames, a violet glow behind the title, a shade behind the choices and a vignette),
@@ -1364,6 +1401,47 @@ fallen one, because each run already owns its player, wave, timer and results.
     icon (skull, hourglass, banner and crown, each a `PixelIcon` built from rows of pixels),
     and the saved card's preview appears beside it. `StoneFrame` is the frame it shares with
     `MenuPrompt`.
+
+### Architecture (Tutorial, Jordan)
+
+![The tutorial: each spell's shape beside the wizard casting it, and Space to block](docs/images/tutorial-screen.png)
+
+Read the Tutorial (Use Case 14) is a use case of its own, shaped like Pause and Resume: opening
+and closing the tutorial change no game state, so each interactor only asks its presenter to
+switch screens. The tutorial's content is fixed text and art, so it lives in `view` like the
+title screen's lettering, and no view model carries it.
+
+- `use_case/read_tutorial`: `OpenTutorialInteractor` and `CloseTutorialInteractor`, each with
+  its own input and output boundary (no input or output data).
+- `interface_adapter/tutorial`: `OpenTutorialPresenter` (makes `TUTORIAL` active),
+  `CloseTutorialPresenter` (makes `MAIN_MENU` active again) and `TutorialController` (Back and
+  Escape -> close). `MainMenuController.tutorial()` opens it.
+- `view`:
+  - `MainMenuPanel` shows Tutorial just above Exit, and disables it with its other choices while
+    saved progress is busy.
+  - `TutorialPanel` is the Swing screen: the Back choice (a `TitleMenuItem` set to
+    `pickWithEnterOnly`, so trying out Space does not leave), Escape, and a 60 fps timer that
+    restarts the demos each time the screen opens. It centres a 960 x 640 `TutorialScene`.
+  - `TutorialScene` paints the title screen's hall, the heading, and two numbered steps: four
+    `SpellCard`s under "Draw your spell where you want it to fire", and a `ShieldDemo` under
+    "Hold Space to block".
+  - `SpellCard` shows a spell's name, its shape traced in wand ink (`SpellGlyph`, sharing
+    `DrawingLayer`'s ink colours), and a stage where `CastingWizard` plays one of the wizard's
+    attack sheets (`Motion.THRUST` or `Motion.RAISE`) every three seconds. The cards take turns,
+    30 ticks apart. What follows the cast comes from a `SpellDemo`, so a new spell is shown by
+    adding a demo: `ProjectileDemo` (Fireball, and the crystal of `CrystalBurstDemo`, which then
+    fans out three shards), `ChainLightningDemo` and `MeteorShowerDemo`. Each one draws with the
+    arena's own sprite (`FireballSprite`, `CrystalSprite`, `GoldSnapRenderer`,
+    `MeteorShowerSprite`) at slimes (`DemoSlime`) that flinch when hit.
+  - `ShieldDemo` shows a held Space key, the wizard's raised shield drawn as `ShieldLayer` draws
+    it, and a skeleton archer whose arrow lands in a white flash. The block breaks the shield,
+    which comes back after one second (the arena's is 5 seconds).
+  - `AnchoredFigure` lines frames from any of a character's sheets up on one body centre and
+    feet row, so the wizard and the archer never jump between animations; `DemoStage` passes a
+    card's ground and staff tip to its demo.
+- `app`: `RunApplication` wires both use cases and registers `TutorialPanel` as the `TUTORIAL`
+  screen. `AudioFeature` gives `TUTORIAL` the menu theme and loads each music file once, so the
+  theme carries on from the menu without restarting.
 
 ### Architecture (Prepare a Spell)
 
