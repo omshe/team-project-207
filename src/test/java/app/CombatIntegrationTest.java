@@ -59,8 +59,7 @@ class CombatIntegrationTest {
         wave = new EnemyWave();
         gameView = new GameViewModel(new GameState(456, 296, 48, PlayerAnimation.IDLE, false, 0,
                 10, 10));
-        updateGame = new UpdateGameInteractor(player, () -> terrain, 960, 640,
-                new GamePresenter(gameView));
+        updateGame = new UpdateGameInteractor(player, 960, 640, new GamePresenter(gameView));
         mobWaves = new GenerateMobWavesInteractor(
                 new InMemoryEnemyWaveDataAccessObject(player, wave, terrain),
                 new EnemyWavePresenter(new EnemyWaveViewModel()),
