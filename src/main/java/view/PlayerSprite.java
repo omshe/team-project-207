@@ -86,6 +86,15 @@ public class PlayerSprite {
     }
 
     /**
+     * Returns how large the sprite is drawn, so effects can be drawn to match it.
+     *
+     * @return screen pixels per sheet pixel, at least 1
+     */
+    public int getScale() {
+        return scale;
+    }
+
+    /**
      * Draws the player's current frame, centred on the player box with its feet on the box's
      * bottom edge.
      *

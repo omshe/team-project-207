@@ -52,13 +52,28 @@ public class HealEffectSprite {
         if (!isPlaying(wave)) {
             return;
         }
-        BufferedImage frame = animation.frameAt((int) wave.getTicksSinceHeal());
         double boxCenterX = player.getPlayerX() + player.getPlayerSize() / 2.0;
         int feetBottom = player.getPlayerY() + player.getPlayerSize();
-        int left = (int) Math.round(boxCenterX - EFFECT_CENTER_X * SCALE);
-        int top = feetBottom - FEET_Y * SCALE;
-        int size = FRAME_SIZE * SCALE;
-        world.drawImage(frame, left, top, left + size, top + size,
+        drawAt(world, boxCenterX, feetBottom, SCALE, (int) wave.getTicksSinceHeal());
+    }
+
+    /**
+     * Draws one frame of the effect lined up with a wizard drawn at a given scale: centred on
+     * the wizard's body with its ring around their feet. The frames loop, so a tick that keeps
+     * counting plays the effect over and over, as on the title screen.
+     *
+     * @param graphics where to draw
+     * @param centerX  x of the wizard's body centre
+     * @param feetY    y of the ground under the wizard's feet
+     * @param scale    screen pixels per sheet pixel, the same as the wizard's; at least 1
+     * @param tick     ticks since the effect started; 0 or more
+     */
+    public void drawAt(Graphics2D graphics, double centerX, int feetY, int scale, int tick) {
+        BufferedImage frame = animation.frameAt(tick);
+        int left = (int) Math.round(centerX - EFFECT_CENTER_X * scale);
+        int top = feetY - FEET_Y * scale;
+        int size = FRAME_SIZE * scale;
+        graphics.drawImage(frame, left, top, left + size, top + size,
                 0, 0, FRAME_SIZE, FRAME_SIZE, null);
     }
 }

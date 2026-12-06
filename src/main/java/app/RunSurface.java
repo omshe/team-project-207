@@ -92,6 +92,11 @@ final class RunSurface {
         return gameOverPanel;
     }
 
+    /** Whether this surface's run has ended (the player fell); read it on Swing's thread. */
+    boolean isOver() {
+        return run.getRunData().getRun().isOver();
+    }
+
     void resume() {
         loop.resume();
         loop.start();
@@ -111,5 +116,6 @@ final class RunSurface {
         loop.stop();
         run.getCasting().getController().closeInput();
         drawing.ifPresent(feature -> feature.close());
+        gameOverPanel.release();
     }
 }

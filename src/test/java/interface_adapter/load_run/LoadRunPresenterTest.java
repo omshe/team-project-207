@@ -30,6 +30,7 @@ class LoadRunPresenterTest {
     void startsUnavailableWithoutSavedValuesOrMessage() {
         assertUnavailable();
         assertEquals("", viewModel.getState().getMessage());
+        assertFalse(viewModel.getState().isFailed());
     }
 
     @Test
@@ -78,6 +79,7 @@ class LoadRunPresenterTest {
 
         assertUnavailable();
         assertEquals("No unfinished run is available.", viewModel.getState().getMessage());
+        assertFalse(viewModel.getState().isFailed(), "a missing save is not a failure");
         assertTrue(previous.isAvailable());
         assertEquals(SAVED_HEALTH, previous.getHealth());
     }
@@ -91,10 +93,12 @@ class LoadRunPresenterTest {
         assertUnavailable();
         assertEquals("Unable to load progress: Saved progress is unreadable.",
                 viewModel.getState().getMessage());
+        assertTrue(viewModel.getState().isFailed());
 
         presenter.prepareSuccessView(output);
 
         assertTrue(viewModel.getState().isAvailable());
+        assertFalse(viewModel.getState().isFailed());
         assertEquals("", viewModel.getState().getMessage());
         assertEquals(SAVED_WAVE, viewModel.getState().getWaveNumber());
     }

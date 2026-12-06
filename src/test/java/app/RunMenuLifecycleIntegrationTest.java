@@ -90,7 +90,7 @@ class RunMenuLifecycleIntegrationTest {
         assertFalse(onUi(() -> button("Continue").isEnabled()));
         assertEquals(WIDTH, onUi(() -> window.getContentPane().getWidth()));
         assertEquals(HEIGHT, onUi(() -> window.getContentPane().getHeight()));
-        click("Play");
+        click("New Run");
         await(() -> arena() != null, "New run did not appear");
 
         requestClose();
@@ -131,14 +131,14 @@ class RunMenuLifecycleIntegrationTest {
         storage().save(original);
         final String previous = Files.readString(savePath());
         open();
-        click("Play");
+        click("New Run");
         click("Cancel");
         click("Exit");
         awaitClosed();
         assertEquals(previous, Files.readString(savePath()));
 
         open();
-        click("Play");
+        click("New Run");
         click("Replace saved run");
         await(() -> arena() != null, "Replacement run did not start");
         assertFalse(Files.exists(savePath()));
@@ -157,7 +157,7 @@ class RunMenuLifecycleIntegrationTest {
         Files.writeString(savePath(), "broken");
         open();
         assertFalse(onUi(() -> button("Continue").isEnabled()));
-        click("Play");
+        click("New Run");
         click("Cancel");
         assertEquals("broken", Files.readString(savePath()));
 
@@ -223,7 +223,8 @@ class RunMenuLifecycleIntegrationTest {
                     .map(candidate -> GameWindow.class.cast(candidate)).findFirst().orElseThrow();
         });
         windows.add(window);
-        await(() -> button("Play") != null && button("Play").isEnabled(), "Menu did not settle");
+        await(() -> button("New Run") != null && button("New Run").isEnabled(),
+                "Menu did not settle");
     }
 
     private void click(String label) throws Exception {

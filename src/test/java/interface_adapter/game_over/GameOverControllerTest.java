@@ -15,8 +15,7 @@ class GameOverControllerTest {
 
     @Test
     void saveRunCardSendsTheDestinationAndBackground() {
-        GameOverController controller = new GameOverController(input -> saves.add(input),
-                () -> calls.add("quit"));
+        GameOverController controller = controller();
 
         controller.saveRunCard("/cards/run.png", new byte[] {7});
 
@@ -28,12 +27,21 @@ class GameOverControllerTest {
 
     @Test
     void quitQuitsTheGame() {
-        GameOverController controller = new GameOverController(input -> saves.add(input),
-                () -> calls.add("quit"));
+        GameOverController controller = controller();
 
         controller.quit();
 
         assertEquals(List.of("quit"), calls);
+        assertEquals(List.of(), saves);
+    }
+
+    @Test
+    void retryAsksForFreshRun() {
+        GameOverController controller = controller();
+
+        controller.retry();
+
+        assertEquals(List.of("retry"), calls);
         assertEquals(List.of(), saves);
     }
 
@@ -45,5 +53,10 @@ class GameOverControllerTest {
         controller.tick();
 
         assertEquals(List.of("tick", "tick"), calls);
+    }
+
+    private GameOverController controller() {
+        return new GameOverController(input -> saves.add(input), () -> calls.add("retry"),
+                () -> calls.add("quit"));
     }
 }
