@@ -215,7 +215,7 @@ Success outcome: A wave of mobs appears inside the world, away from the player, 
 Main Success Scenario:
 1. The player enters the arena. The first wave is due straight away, whether or not the player moves.
 2. The game places a wave of mobs at random spots just outside the player's view (one to five tiles past the edge of the screen, all around the player), on walkable ground, with a small gap between mobs, so they arrive from off-screen wherever the player is in the dungeon. On a map small enough to fit on one screen, they instead spawn near the world's edges, never right beside the player. Wave 1 is all slimes; in wave 2 one slime is a skeleton archer; wave 3 has one armored orc, one archer and slimes; from wave 4 on, each mob is an archer 35% of the time, an orc 25% of the time, and otherwise a slime, and both chances grow by 2.5 percentage points every wave until archers reach 50% and orcs 40% (from wave 10), so later waves keep getting harder while at least 1 in 10 mobs stays a slime. Every fifth wave (5, 10, 15, ...) is a boss wave: it is made exactly like any other wave, except that one of its slimes is replaced by a werebear boss (if the wave rolled no slimes, one other mob is replaced instead). The boss has 20 health in wave 5 and 5 more in each later boss wave.
-3. The game shows the current wave number. During a boss wave, the boss's health also appears in the top-right corner until the boss is defeated: a mirror image of the player's health panel, with the boss's portrait, its health on the bar and its name underneath. The bar is marked in quarters, and each hit's lost health shows pale for a moment before it drains away. The boss gets no small health bar over its head.
+3. The game shows the current wave number under the player's health bar. As each wave starts, its heading ("Wave 3") fades in across the upper middle of the screen and fades out about two seconds later. A boss wave is announced instead by a warning: a dark band edged with scrolling yellow-and-black hazard stripes opens across the screen, "WARNING" flashes between two warning signs with "The Werebear approaches" under it, the screen's edges pulse red and a siren sounds; after about three seconds the band closes. During a boss wave, the boss's health appears in a wide bar at the bottom centre of the screen until the boss is defeated, with the boss's portrait in a round frame at its left end, its name above it, and its health as "current / max" above the right end. The bar fills up as the boss arrives, is marked in quarters, shakes when the boss is hit, and shows each hit's lost health pale for a moment before it drains away. Once the boss is enraged, the bar turns orange, its trim glows red, its portrait is tinted red and an "Enraged" tag appears beside its name. The boss gets no small health bar over its head.
 4. Every update, each living mob takes its turn, no faster diagonally than straight, staying on walkable ground and never stepping onto another mob. Slimes and orcs move toward the player's current position: straight at them when nothing is in the way, otherwise along the shortest walkable route around walls and water, worked out one tile at a time. An archer walks toward a player more than 5 tiles away, backs away from one closer than 3 tiles, and holds its ground in between.
 5. A slime that reaches the player stops right beside them, without overlapping them.
 6. When the player moves away, the mob starts moving again.
@@ -301,8 +301,10 @@ Main success scenario:
 2. The game shows the stroke as wand ink while the player can continue moving.
 3. The player releases the left mouse button.
 4. The game submits that stroke once, fixes its world aim at the centre of its bounds
-   using the displayed camera, and confirms submission as the visible ink fades.
+   using the displayed camera, and lets the visible ink fade. No message confirms the
+   submission.
 5. The game recognizes the spell. If available, it queues one cast toward the fixed aim.
+   The spell's own effect and sound confirm the cast; no message appears.
    Current castable glyphs are a circle (Fireball), diamond (Crystal Burst), zigzag
    (Chain Lightning), and star (Meteor Shower).
 
@@ -319,10 +321,15 @@ Extensions:
 - 3a. A click or tiny drag clears quietly, with no submission or redraw prompt.
 - 4a. The game cannot accept or deliver the drawing. It reports failure and allows a new attempt.
 
+Every extension of step 5 fizzles the drawing where it was drawn: the fading ink shakes,
+flashes red and crumbles into ash, smoke and embers, "FIZZLE!" pops up over it with the
+reason underneath, and a fizzle sound plays. No spell is cast, and play continues.
+
 - 5a. Recognition is uncertain or the drawing fails the Fireball completeness check.
-  The game prompts the player to redraw.
-- 5b. The spell is recognized but unavailable. The game names it and explains its status.
-- 5c. Local recognition fails. The game shows retry feedback and play continues.
+  The reason is "Unknown rune", prompting the player to redraw.
+- 5b. The spell is recognized but unavailable. The reason names it: "Frost Lock is not
+  learned yet".
+- 5c. Local recognition fails. The reason is "Recognition failed. Try again".
 
 ### Use Case 4
 
@@ -335,7 +342,8 @@ Preconditions: A game is active, and the player has finished a spell drawing.
 Trigger: The game recognizes the drawing as a spell (Prepare a Spell, Use Case 3).
 
 Success outcome: Fireball, Crystal Burst, Chain Lightning or Meteor Shower appears at
-the intended place or travels toward it. Enemies hit by the spell lose health.
+the intended place or travels toward it. Enemies hit by the spell lose health. No message
+confirms the cast: the spell itself does.
 
 Main success scenario:
 
@@ -363,6 +371,10 @@ Main success scenario:
    Meteor circle, falling trails and fading flashes cause no extra damage.
 
 Extensions:
+
+Each refusal below appears as a short message on a small stone plaque near the bottom of
+the screen, above the boss bar, which fades out after two seconds (sooner if a cast is
+accepted), and the refusal sound plays.
 
 - 1a. The game cannot use the spell or aim point: it shows feedback and no spell starts.
 - 1b. The player has been defeated: the game shows feedback and no spell starts.
@@ -1006,8 +1018,9 @@ Lightning**, or a star for **Meteor Shower**. Meteor uses the existing star glyp
 is no separate Starburst spell. The local recognizer supports eight shapes, and these
 four spells are available to cast. Recognition automatically starts one cast aimed at
 the centre of the drawing, using the view shown when you released the button. That aim
-stays fixed while you move. An unavailable spell is named; an unrecognized drawing
-prompts a redraw, and recognition failure shows retry feedback.
+stays fixed while you move. A drawing that casts nothing fizzles out where you drew it,
+with "FIZZLE!" and the reason (an unknown rune, a spell you have not learned yet, or a
+recognition failure); a refused cast shows why for two seconds near the bottom of the screen.
 
 To test spells directly, launch with `-Dspellbook.developmentCasting=true`
 (IntelliJ Run Configuration → VM options). This selects development input in place of drawing:
@@ -1051,9 +1064,11 @@ dodge it). From wave 4 on, each mob is an archer 35% of the time and an orc 25% 
 and those chances grow every wave up to 50% and 40%, so the game keeps getting harder. Every
 wave is also 3.75% faster than the one before, up to 30% faster than wave 1 from wave 9 on.
 Each time a new wave starts you regain 1 health (never above 10), shown by a green "+1 HP"
-beside your health bar.
+beside your health bar, and the wave's number fades in across the screen.
 Every fifth wave, one slime is replaced by a werebear boss (a 63 x 57 body, drawn 1.35 times
-as wide so it towers over the wizard; 20 health, 5 more each time it returns), with its own health panel in the top-right corner. Up close it swipes for 3;
+as wide so it towers over the wizard; 20 health, 5 more each time it returns). A flashing
+hazard-striped WARNING and a siren announce it, and its health bar runs along the bottom of
+the screen. Up close it swipes for 3;
 a little further out it claws and dashes straight at you for a second claw (2 + 2). The red
 strip on the ground shows where a claw will land: step sideways out of it. From range it
 slams a shockwave along the ground at you (4; sidestep it or put a wall between you) and leaps
@@ -1365,7 +1380,13 @@ fallen one, because each run already owns its player, wave, timer and results.
   existing FIFO until preparation finishes; if preparation fails, real submissions retain lazy
   initialization and normal failure feedback. Session cleanup runs on that same worker.
 - `RecognitionInteractor` handles accepted, rejected, unavailable and failed results.
-  `RecognitionPresenter` delivers feedback or queues one cast at the original aim.
+  `RecognitionPresenter` queues one cast at the original aim, or, for any other outcome,
+  marks the drawing as fizzled with its reason ("Unknown rune", "Frost Lock is not learned
+  yet", "Recognition failed. Try again") in `DrawingViewModel`.
+  `RecognitionSoundPresenter` wraps it and announces the fizzle sound for every outcome but a
+  cast. `DrawingLayer` plays the fizzle over the fading ink (it shakes, flashes red and turns
+  to ash, with smoke, embers and "FIZZLE!" over the reason, kept on screen near an edge), and
+  shows other messages, such as a rejected capture, on a `FeedbackToast`.
   `data_access/recognition` implements the frozen model, raster and rejection contracts.
 
 See the [capture specification](docs/specs/drawing-capture.md) for the source image and
@@ -1392,6 +1413,10 @@ enemy combat and balance ownership; Jordan owns player/health UI; Seran owns wor
 integration. Spell effects do not add a separate health, movement or terrain system.
 
 `CastSpellPresenter` publishes immutable display snapshots and feedback in `CastSpellViewModel`.
+An accepted cast publishes no message (the spell's effect confirms it) and clears any earlier
+refusal. A refusal is stamped with the animation tick it arrived on, and `ProjectileLayer`
+shows it on a `FeedbackToast` (a stone plaque above the boss bar) that fades out two seconds
+later.
 Projectile impacts, Chain paths and Meteor impacts each have a separate retained queue and
 one rendering consumer. Shower snapshots and their simulation/animation clock preserve
 existing feedback, projectile state and queued events. The projectile simulation tick also
@@ -1704,21 +1729,30 @@ Runs every tick right after the player moves, as its own use case.
   checks walkability against the loaded `TileMap` (every tile under the area must be walkable).
 - `interface_adapter/enemy_wave`: `EnemyWaveController` (keys -> direction),
   `EnemyWavePresenter` (result -> rounded, immutable `EnemyWaveState`, with each mob's attack,
-  hurt and rage values, its lift and danger zone, each missile's type, and a
-  `BossBarDisplayData` for the first living boss), `EnemyWaveViewModel`.
+  hurt and rage values, its lift and danger zone, each missile's type, a
+  `BossBarDisplayData` for the first living boss, and a `WaveBannerDisplayData`: the wave's
+  heading, the ticks since it started and, for a boss wave, the warning line "The Werebear
+  approaches"; a wave starts when the presented wave number goes up, so a continued run
+  announces its wave too), `EnemyWaveViewModel`.
 - `view`: `EnemyWaveLayer` (draws danger zones as red patches on the ground, mobs by type ID,
   their missiles by type through the `MissileSprite` interface (`ArrowSprite`,
-  `ShockwaveSprite`: bursting spikes cut from the werebear's slam), health bars, the wave
-  heading and the optional hitbox outlines inside `GamePanel`), `HitboxOverlayKey` (F3 toggles the
+  `ShockwaveSprite`: bursting spikes cut from the werebear's slam), health bars and the
+  optional hitbox outlines inside `GamePanel`; its `paintHud` draws the wave badge, the boss
+  bar and the wave announcement over everything else: `WaveBanner` fades the wave's heading
+  in and out over 2 seconds, and `BossWarningBanner` replaces it on a boss wave with 3 seconds
+  of hazard stripes, a flashing "WARNING" between pixel-art warning signs, and a red pulse
+  along the screen's edges), `HitboxOverlayKey` (F3 toggles the
   outlines), `EnemySprite` (chooses death, attack (one sheet per named move where a mob has
   several), hurt (a one-time, red-flashing flinch after surviving a hit), walk or idle frames,
   tints an enraged mob red, raises a jumping mob over its shadow, fits the art to the hitbox
   (or to a set multiple of it: the werebear is drawn 1.35 times its body's width, since a wider
   body would not fit the dungeon's 2-tile passages), mirrors it; `SlimeSprite` is the
-  slime's), `BossHealthBar` (the boss's health in the top-right corner, mirroring the player's wooden HUD:
-  portrait panel, bar draining away from it, health on the bar, name underneath, quarter
-  notches instead of one segment per point of health, and a pale stretch showing each hit's
-  lost health before it drains; orange fill and a red-tinted portrait once enraged), `ArrowSprite` (draws an arrow turned to its
+  slime's), `BossHealthBar` (the boss's health in a wide, gold-trimmed bar at the bottom
+  centre, drawn on a 2 px pixel grid: the boss's portrait in a round medallion over its left
+  end, its name above, `current / max` above the right end, quarter notches instead of one
+  segment per point of health, a charge-up as the boss arrives, a shake on each hit and a pale
+  stretch showing the lost health before it drains; orange fill, glowing red trim, a
+  red-tinted portrait and an "Enraged" tag once enraged), `ArrowSprite` (draws an arrow turned to its
   flight), `HealEffectSprite` (plays the priest heal effect on the wizard for 0.6 s after a
   wave-clear heal, timed from the wave state's ticks since the heal), `SpriteSheet` (loads a
   classpath PNG strip). Art: `src/main/resources/sprites/` (see `CREDITS.md` there).
@@ -1733,10 +1767,10 @@ Runs every tick right after the player moves, as its own use case.
   `GamePanel` draws `PlayerHealthHud` (the wooden panel and red bar in the top-left). Once the
   player is defeated, End a Run shows `GameOverPanel` over the arena.
   `EnemyDisplayData` carries each mob's health, and `EnemyWaveLayer` draws an `EnemyHealthBar`
-  above each damaged, living mob and moves the wave heading under the HUD. The presenter turns
+  above each damaged, living mob and the wave badge under the HUD, beside the shield icon. The presenter turns
   the health regained for clearing a wave into "+1 HP" text, which `EnemyWaveLayer` shows beside
-  the health bar, rising and fading over 1.5 seconds. Both bars are split
-  into one segment per point of health, and the player's shows its health as `current / max`.
+  the health bar, rising and fading over 1.5 seconds. The player's bar is split
+  into one segment per point of health and shows its health as `current / max`.
   Both bars load Jordan's art from `src/main/resources/ui/hud/` (through `HudImage`).
   `RunSurface` creates the player's HUD; `Main.createEnemyWaveLayer` supplies the enemy and
   boss bars for each arena.
@@ -1760,15 +1794,16 @@ use case, interactor or game rule. Each sound presenter wraps the presenter that
 every result on unchanged, then announces the moments worth hearing on a `SoundViewModel`, and
 two view classes play them.
 
-- `interface_adapter/sound`: `SoundEvent` (spell cast or refused, projectile impact, meteor
-  impact, mob hurt, defeated or attacking, wave started, player healed, hurt or defeated, shield
-  raised or blocked) and `SoundCue` (an event plus the spell, projectile type or mob type it is
+- `interface_adapter/sound`: `SoundEvent` (spell cast, refused or fizzled, projectile impact,
+  meteor impact, mob hurt, defeated or attacking, wave started, boss approaching, player
+  healed, hurt or defeated, shield raised or blocked) and `SoundCue` (an event plus the spell, projectile type or mob type it is
   about, and optionally a detail such as which attack: `ENEMY_ATTACK(werebear/slam)`);
   `SoundViewModel` (announces each cue to its listeners); `CastSoundPresenter`,
-  `ImpactSoundPresenter`, `MeteorSoundPresenter`, `WaveSoundPresenter`, `ShieldSoundPresenter`
-  and `PlayerSoundPresenter` (wrap the cast, projectile, meteor shower, mob-wave, shield and
-  player presenters). The wave presenter sounds a mob's hurt or defeat on the one tick its timer
-  is first presented (1), and an attack on the ticks listed for it: the orc's axe landing, the
+  `ImpactSoundPresenter`, `MeteorSoundPresenter`, `WaveSoundPresenter`, `ShieldSoundPresenter`,
+  `PlayerSoundPresenter` and `RecognitionSoundPresenter` (wrap the cast, projectile, meteor
+  shower, mob-wave, shield, player and spell-recognition presenters). The wave presenter sounds
+  the boss warning instead of the wave start when a new wave brings a boss, a mob's hurt or
+  defeat on the one tick its timer is first presented (1), and an attack on the ticks listed for it: the orc's axe landing, the
   archer's arrow flying, and the werebear's swipe, both claws of its combo, its slam, its leap
   landing and its roar. It sounds each at most once per kind of mob per tick, and nothing while
   the wave stands frozen after the player's defeat. The meteor presenter sounds one impact on
@@ -1788,10 +1823,13 @@ two view classes play them.
   the window opens (a missing sound file is reported like any other startup error);
   `RunApplication` owns the one `SoundViewModel`, calls `connect` to start the players, and
   starts the music once the window shows. `RunConfiguration` wraps each run's presenters with
-  the sound presenters, so every new or continued run starts with fresh ones. Applications and
+  the sound presenters, so every new or continued run starts with fresh ones, and
+  `RunSurface` hands the run's `SoundViewModel` to `DrawingFeature`, which wraps the
+  recognition presenter. Applications and
   runs built by tests stay silent.
 - Files: `src/main/resources/audio/music` and `audio/sfx`, CC0 chiptunes and 8-bit effects by
-  Juhani Junkala (sources and processing in `audio/CREDITS.md`). They are WAV because Java Sound
+  Juhani Junkala, plus the boss-warning siren, synthesized for this game (sources and
+  processing in `audio/CREDITS.md`). They are WAV because Java Sound
   plays PCM WAV without extra libraries; MP3 or OGG would need a decoder dependency, and MP3
   pads its start and end with silence, which breaks seamless loops. The music is stored as
   22.05 kHz mono, 5.5 MB for all three tracks.
