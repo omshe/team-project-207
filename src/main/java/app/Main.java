@@ -1,9 +1,13 @@
 package app;
 
 import data_access.CachingMapDataAccessObject;
+import data_access.DevMiniToolsRunCardRenderer;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.InMemoryRunDataAccessObject;
+import data_access.LocalRunCardFileWriter;
+import data_access.RenderJobLimits;
 import entity.ChainLightningSettings;
 import entity.ChainLightningSpell;
 import entity.CrystalBurstSpell;
@@ -26,6 +30,12 @@ import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
+import interface_adapter.game_over.EndRunController;
+import interface_adapter.game_over.EndRunPresenter;
+import interface_adapter.game_over.GameOverController;
+import interface_adapter.game_over.RunCardViewModel;
+import interface_adapter.game_over.RunResultsViewModel;
+import interface_adapter.game_over.SaveRunCardPresenter;
 import interface_adapter.main_menu.MainMenuController;
 import interface_adapter.main_menu.QuitGamePresenter;
 import interface_adapter.main_menu.StartRunPresenter;
@@ -34,10 +44,15 @@ import interface_adapter.pause.PauseMenuController;
 import interface_adapter.pause.ResumeGamePresenter;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import javax.swing.SwingUtilities;
 import use_case.cast_spell.CastSpellInputBoundary;
@@ -47,6 +62,7 @@ import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
 import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
+import use_case.end_run.EndRunInteractor;
 import use_case.generate_mob_waves.ArrowShot;
 import use_case.generate_mob_waves.ContactBehavior;
 import use_case.generate_mob_waves.EnemyKind;
@@ -67,8 +83,10 @@ import use_case.load_map.MapLoadingException;
 import use_case.pause_game.PauseGameInteractor;
 import use_case.quit_game.QuitGameInteractor;
 import use_case.resume_game.ResumeGameInteractor;
+import use_case.save_run_card.SaveRunCardInteractor;
 import use_case.start_run.StartRunInteractor;
 import use_case.update_game.UpdateGameInteractor;
+import view.ArenaSnapshot;
 import view.ArrowSprite;
 import view.ChainLightningCastInput;
 import view.CrystalCastInput;
@@ -77,6 +95,7 @@ import view.EnemyHealthBar;
 import view.EnemySprite;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
+import view.GameOverPanel;
 import view.GamePanel;
 import view.GameWindow;
 import view.GoldSnapRenderer;
@@ -95,6 +114,7 @@ import view.ProjectileSprite;
 import view.ScreenDeck;
 import view.SlimeSprite;
 import view.SpellPathLayer;
+import view.SwingRunCardDestinationChooser;
 
 /** Assembles the game, prepares its map, and starts it on Swing's event thread. */
 public class Main {
@@ -111,6 +131,14 @@ public class Main {
     private static final int MENU_WIZARD_SCALE = 6;
     // The player starts with 10 health; each slime hit takes 1.
     private static final int PLAYER_MAX_HEALTH = 10;
+    // Save Run Card, rendered by DevMiniTools: 10 s to connect, 30 s for any one response, and
+    // 120 s for the whole render (submit, wait for the job, download), checking the job every
+    // 1.5 s at most 60 times. These are our limits, not the service's; tune them after testing.
+    private static final int RUN_CARD_CONNECT_SECONDS = 10;
+    private static final int RUN_CARD_REQUEST_SECONDS = 30;
+    private static final int RUN_CARD_DEADLINE_SECONDS = 120;
+    private static final int RUN_CARD_POLL_MILLIS = 1500;
+    private static final int RUN_CARD_MAX_POLLS = 60;
 
     // Provisional targeting defaults; damage starts at 1 for the combat teammate to tune.
     private static final int LIGHTNING_MAX_TARGETS = 4;
@@ -302,9 +330,13 @@ public class Main {
         panel.addFocusListener(keyboard.focus());
         panel.addKeyListener(new HitboxOverlayKey(enemyWaveLayer));
 
-        // Screens: the window opens on the main menu.
+        // Screens: the window opens on the main menu. End a Run and Save Run Card share the
+        // same player and enemy wave, and keep the run in memory.
         ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
-        ScreenDeck deck = buildScreens(screens, panel);
+        InMemoryRunDataAccessObject runData = new InMemoryRunDataAccessObject(player,
+                session.getEnemyWave());
+        RunResultsViewModel runResults = new RunResultsViewModel();
+        ScreenDeck deck = buildScreens(screens, panel, runData, runResults);
         GameWindow window = new GameWindow(deck);
         DrawingFeature.installRecognition(panel,
                         new MouseCastInput(pointerCast(panel, castSpellController,
@@ -317,21 +349,27 @@ public class Main {
         window.setVisible(true);
         deck.showActiveScreen();
 
+        EndRunController endRunController = new EndRunController(new EndRunInteractor(runData,
+                new EndRunPresenter(runResults, screens), GameLoop.TICKS_PER_SECOND));
         GameLoop loop = new GameLoop(controller, enemyWaveController, castSpellController,
-                keyboard, panel);
+                endRunController, keyboard, panel);
         runLoopOnlyInArena(screens, loop);
     }
 
     /**
-     * Builds the main menu, the arena and the pause menu, and the use cases that move between
-     * them: Play shows the arena, Escape in the arena pauses, Resume returns to it, and Exit or
-     * Quit closes the game.
+     * Builds the main menu, the arena, the pause menu and the death screen, and the use cases
+     * that move between them: Play shows the arena, Escape in the arena pauses, Resume returns
+     * to it, the end of a run shows the death screen, and Exit or Quit closes the game.
      *
-     * @param screens the shared active-screen state
-     * @param arena   the game panel, shown as the GAME screen
+     * @param screens    the shared active-screen state
+     * @param arena      the game panel, shown as the GAME screen
+     * @param runData    the current run, whose results the death screen saves as a card
+     * @param runResults the finished run's results, shown on the death screen
      * @return the deck holding every screen, following {@code screens}
      */
-    private static ScreenDeck buildScreens(ScreenViewModel screens, GamePanel arena) {
+    private static ScreenDeck buildScreens(ScreenViewModel screens, GamePanel arena,
+                                           InMemoryRunDataAccessObject runData,
+                                           RunResultsViewModel runResults) {
         QuitGameInteractor quitGame = new QuitGameInteractor(new QuitGamePresenter(screens));
         MainMenuController menuController = new MainMenuController(
                 new StartRunInteractor(new StartRunPresenter(screens)), quitGame);
@@ -345,7 +383,49 @@ public class Main {
                 PlayerSprite.wizard(MENU_WIZARD_SCALE), SCREEN_WIDTH, SCREEN_HEIGHT));
         deck.addScreen(Screen.GAME, arena);
         deck.addOverlay(Screen.PAUSED, Screen.GAME, new PausePanel(pauseController));
+        deck.addOverlay(Screen.GAME_OVER, Screen.GAME,
+                buildGameOverPanel(arena, runData, runResults, quitGame));
         return deck;
+    }
+
+    /**
+     * Builds the death screen and the Save Run Card use case behind it: cards are rendered by
+     * DevMiniTools from a snapshot of the arena, written to the local disk, and saved on a
+     * background thread (which also does all the waiting for the render) so the window stays
+     * responsive.
+     *
+     * @param arena      the game panel, captured for the card's background
+     * @param runData    the current run, whose results go on the card
+     * @param runResults the finished run's results to show
+     * @param quitGame   the use case the Quit button runs
+     * @return the death screen
+     */
+    private static GameOverPanel buildGameOverPanel(GamePanel arena,
+                                                    InMemoryRunDataAccessObject runData,
+                                                    RunResultsViewModel runResults,
+                                                    QuitGameInteractor quitGame) {
+        RunCardViewModel runCard = new RunCardViewModel();
+        // Never follows redirects, so every request stays on the address the service gave.
+        HttpClient http = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(RUN_CARD_CONNECT_SECONDS))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        RenderJobLimits limits = new RenderJobLimits(
+                Duration.ofSeconds(RUN_CARD_REQUEST_SECONDS),
+                Duration.ofSeconds(RUN_CARD_DEADLINE_SECONDS),
+                Duration.ofMillis(RUN_CARD_POLL_MILLIS), RUN_CARD_MAX_POLLS);
+        SaveRunCardInteractor saveRunCard = new SaveRunCardInteractor(runData,
+                new DevMiniToolsRunCardRenderer(http,
+                        URI.create(DevMiniToolsRunCardRenderer.ENDPOINT), limits),
+                new LocalRunCardFileWriter(), new SaveRunCardPresenter(runCard));
+        Executor cardWorker = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "run-card");
+            thread.setDaemon(true);
+            return thread;
+        });
+        return new GameOverPanel(new GameOverController(saveRunCard, quitGame), runResults,
+                runCard, new SwingRunCardDestinationChooser(),
+                new ArenaSnapshot(arena, ArenaSnapshot.FALLBACK_RESOURCE), cardWorker);
     }
 
     /**

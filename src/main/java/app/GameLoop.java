@@ -3,20 +3,24 @@ package app;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.game.GameController;
+import interface_adapter.game_over.EndRunController;
 import javax.swing.JPanel;
 import view.KeyboardInput;
 
 /**
  * Runs the game at a fixed 60 ticks per second on its own thread.
- * Each tick: read input -> update the game (use case) -> ask Swing to repaint.
+ * Each tick: read input -> update the game (use cases) -> check for the end of the run -> ask
+ * Swing to repaint.
  * It contains no game rules; it only decides when they run.
  */
 public class GameLoop implements Runnable {
-    private static final int TICKS_PER_SECOND = 60;
+    /** How many ticks the loop runs each second. */
+    static final int TICKS_PER_SECOND = 60;
 
     private final GameController controller;
     private final EnemyWaveController enemyWaveController;
     private final CastSpellController castSpellController;
+    private final EndRunController endRunController;
     private final KeyboardInput keyboard;
     private final JPanel screen;
     private volatile boolean running;
@@ -29,15 +33,17 @@ public class GameLoop implements Runnable {
      * @param controller          the player's controller, ticked first
      * @param enemyWaveController the mob-wave controller, ticked after the player
      * @param castSpellController launches casts and updates projectiles after enemies
+     * @param endRunController    times the run and ends it once the player falls, ticked last
      * @param keyboard            where the held keys are read from each tick
      * @param screen              the panel to repaint after each tick
      */
     public GameLoop(GameController controller, EnemyWaveController enemyWaveController,
-                    CastSpellController castSpellController,
+                    CastSpellController castSpellController, EndRunController endRunController,
                     KeyboardInput keyboard, JPanel screen) {
         this.controller = controller;
         this.enemyWaveController = enemyWaveController;
         this.castSpellController = castSpellController;
+        this.endRunController = endRunController;
         this.keyboard = keyboard;
         this.screen = screen;
     }
@@ -115,7 +121,9 @@ public class GameLoop implements Runnable {
         controller.tick(up, down, left, right);
         enemyWaveController.tick(up, down, left, right);
         castSpellController.tick();
-        // 3. render: Swing calls GamePanel.paintComponent on its own thread
+        // 3. end of run: count the tick survived, or end the run if the player has fallen
+        endRunController.tick();
+        // 4. render: Swing calls GamePanel.paintComponent on its own thread
         screen.repaint();
     }
 }

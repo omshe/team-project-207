@@ -22,6 +22,7 @@ import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
+import interface_adapter.game_over.EndRunController;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -84,7 +85,8 @@ class CastSpellWiringTest {
             surface.addMouseListener(new MouseCastInput(casting, fireball.getId()));
         });
 
-        loop = new GameLoop(movement, enemies, casting, keyboard, surface);
+        loop = new GameLoop(movement, enemies, casting, new EndRunController(() -> {}), keyboard,
+                surface);
     }
 
     /** Movement runs before launch, and a consumed press never repeats on later ticks. */

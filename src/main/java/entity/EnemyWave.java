@@ -27,11 +27,16 @@ import java.util.List;
  * <p><b>Defeat and removal.</b> Combat defeats an enemy with {@link Enemy#defeat()}; the
  * mob-wave use case later removes it with {@link #removeEnemy(Enemy)}. Touching the player
  * never defeats or removes an enemy.
+ *
+ * <p><b>Run statistics.</b> The wave keeps a running total of enemies defeated across every
+ * wave ({@link #getEnemiesDefeated()}) and knows how many waves have been cleared
+ * ({@link #getWavesCleared()}), for the run's final results.
  */
 public class EnemyWave {
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<EnemyProjectile> projectiles = new ArrayList<>();
     private int waveNumber;
+    private int defeatedAndRemoved;
 
     /**
      * Returns whether the first wave has ever started.
@@ -92,7 +97,39 @@ public class EnemyWave {
      *     the current wave
      */
     public boolean removeEnemy(Enemy enemy) {
-        return enemies.remove(enemy);
+        boolean removed = enemies.remove(enemy);
+        if (removed && enemy.isDefeated()) {
+            defeatedAndRemoved = defeatedAndRemoved + 1;
+        }
+        return removed;
+    }
+
+    /**
+     * Returns how many enemies have been defeated since the encounter began, over every wave.
+     * Each enemy counts once, from the moment it is defeated, whether it is still fading out or
+     * has already been removed.
+     *
+     * @return the total, 0 before any enemy is defeated
+     */
+    public int getEnemiesDefeated() {
+        return defeatedAndRemoved + getDefeatedEnemies().size();
+    }
+
+    /**
+     * Returns how many waves have been cleared. A wave counts as cleared once every one of its
+     * enemies has been defeated, even if some are still fading out.
+     *
+     * @return the number of cleared waves: 0 before the first wave, then the current wave
+     *     number if none of its enemies is alive, or one less while some of them are
+     */
+    public int getWavesCleared() {
+        if (!hasStarted()) {
+            return 0;
+        }
+        if (getActiveEnemies().isEmpty()) {
+            return waveNumber;
+        }
+        return waveNumber - 1;
     }
 
     /**
