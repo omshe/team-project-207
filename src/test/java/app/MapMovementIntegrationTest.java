@@ -212,6 +212,26 @@ class MapMovementIntegrationTest {
     }
 
     @Test
+    void walksTheWizardThroughDungeonClutterButNotIntoWalls() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                .load("dungeon1.txt");
+        // Rows 14 and 15 are open floor at columns 57 and 67, with vases, a table and crates
+        // in columns 60 to 66 between them. Row 13 above column 57 is the room's north wall.
+        Player player = new Player(57 * 32, 14 * 32, 48, 4);
+        GameController movement = Main.createMovementController(player, dungeon,
+                playerViewModel(player));
+
+        movement.tick(true, false, false, false);
+        assertEquals(14 * 32, player.getY(), 0);
+
+        for (int tick = 0; tick < (67 - 57) * 32 / 4; tick++) {
+            movement.tick(false, false, false, true);
+        }
+        assertEquals(67 * 32, player.getX(), 0);
+        assertEquals(14 * 32, player.getY(), 0);
+    }
+
+    @Test
     void stopsTheWizardAtTheDungeonWallsInEveryDirection() throws Exception {
         TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
                 .load("dungeon1.txt");

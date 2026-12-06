@@ -5,7 +5,8 @@
 #
 # Collision:
 #   IDs 100-244 are walkable (floor, pool banks, stairs, small items).
-#   IDs 500-832 are blocked (walls, water, void, furniture).
+#   IDs 500-832 are blocked (walls, water, void), except the furniture and clutter
+#   (barrels, crates, vases, gold) listed in app/MapTiles, which is walkable.
 # Wall torches use their first animation frame. Pool surfaces are static.
 # Player start: tile (59, 46) = pixel (1888, 1472).
 # Every walkable square can be reached from the player start.
