@@ -123,6 +123,10 @@ As a player, I want music that fits where I am (the title screen, the fight, and
 ### User Story 14
 As a player, I want each spell, mob attack, hit and defeat to make its own sound, so that I can tell what happened in a fight without watching every corner of the screen.
 
+### User Story 15 — Jordan Lin
+As a player, I want to try again straight from the death screen, so that I can start a new run
+the moment I fall without quitting and reopening the game.
+
 ---
 
 ## Use Cases
@@ -257,7 +261,6 @@ Press F3 to outline every living mob's hitbox, to check that collisions match wh
 
 Planned:
 - More kinds of mob (waves already grow by one mob each, mix in tougher mobs and get faster).
-- A way to start a new run from the death screen.
 
 ### Use Case 3
 
@@ -510,8 +513,8 @@ Extensions:
 - 2b. Existing progress cannot be checked or removed, or a fresh run cannot be prepared:
   the player sees an error and stays on the menu. Failed preparation preserves saved progress.
 
-Planned: the death screen (Use Case 12) will offer a way back to this menu once a run can be
-restarted.
+The death screen's Retry (Use Case 13) starts a fresh run without coming back to this menu.
+Planned: a way back to this menu from the death screen.
 
 ### Use Case 8
 Name: Quit the game
@@ -721,8 +724,9 @@ Preconditions: A run is in progress and the arena is showing.
 
 Trigger: The wizard's health drops to 0.
 
-Success outcome: The arena freezes and the death screen appears over it, showing the run's
-final score, enemies defeated, time survived and waves cleared, with Save Run Card and Quit.
+Success outcome: The arena freezes and the death screen fades in over it, showing the run's
+final score, enemies defeated, time survived and waves cleared, with Retry, Save Run Card and
+Quit.
 
 Main success scenario:
 1. An enemy's hit takes the wizard's last health.
@@ -733,16 +737,58 @@ Main success scenario:
    while the game was closed never count).
 4. The game works out the score: 10 points for each enemy defeated plus 100 for each wave
    cleared.
-5. The game dims the arena and shows "You died" with the results, Save Run Card and Quit.
+5. The frozen arena fades into a dark dungeon hall. The wizard falls, "You Died" drops in,
+   and the results land one by one on a stone tablet, the score last.
+6. Retry, Save Run Card and Quit appear, with Retry highlighted.
 
 Extensions:
 - 1a. The wizard falls before the first wave starts: the results show 0 enemies, 0 waves
   cleared and a score of 0.
 - 1b. The run was continued from an unfinished save: the results cover the whole run, so the
   enemies defeated, waves cleared and time from before the save all count.
-- 5a. The player chooses Save Run Card: see Use Case 6.
-- 5b. The player chooses Quit: see Use Case 8. The defeated run's unfinished save is removed.
-- 5c. The player presses Escape: nothing happens; a finished run cannot be paused.
+- 5a. The player clicks or presses Enter during the opening: it skips to its end and the
+  choices appear at once. Nothing is chosen.
+- 6a. The player chooses Save Run Card: see Use Case 6.
+- 6b. The player chooses Quit: see Use Case 8. The defeated run's unfinished save is removed.
+- 6c. The player chooses Retry: see Use Case 13.
+- 6d. The player presses Escape: nothing happens; a finished run cannot be paused.
+- 6e. The player presses Space (or is still holding it to raise the shield when the wizard
+  falls): nothing is chosen. Only Enter or a click picks a choice.
+
+### Use Case 13
+Name: Retry a run
+
+Primary actor: Player
+
+Preconditions: The player's run has ended and the death screen shows its choices (Use Case 12).
+
+Trigger: The player chooses Retry.
+
+Success outcome: The death screen closes and a brand-new run starts in a fresh arena: the
+wizard has full health, the first wave is on its way, and no enemies defeated or time survived
+carry over. The defeated run's unfinished save is gone, so Continue never offers it.
+
+Main success scenario:
+1. The player chooses Retry.
+2. The death screen says a fresh run is being prepared, and its choices wait.
+3. The game prepares a fresh run.
+4. The game removes the defeated run's unfinished save, if one is still there (for example,
+   because removing it right after the defeat failed).
+5. The game puts the fresh run in place of the defeated one and shows its arena. The player's
+   keys now move the wizard, and if this run ends too, its death screen shows only its own
+   results.
+
+Extensions:
+- 1a. A run card is being generated or saved: Retry waits until the save finishes, so its
+  outcome is still seen. Quit stays available.
+- 1b. The run has not actually ended: the game reports that only a finished run can be
+  retried and changes nothing.
+- 3a. A fresh run cannot be prepared: the death screen stays and says why. The defeated run
+  and its save are unchanged; the player can choose Retry again or Quit.
+- 4a. The old save cannot be removed: the death screen stays and says why. No fresh run
+  replaces the defeated one; the player can choose Retry again or Quit.
+- 5a. The fresh run cannot be put in place: the death screen stays and says why. The old save
+  is already gone; the player can choose Retry again or Quit.
 
 ---
 
@@ -965,7 +1011,8 @@ fading flashes deal no damage. Defeated enemies play their death animation and d
 
 You start with 10 health. A slime touching you hits for 1, at most once a second per slime,
 knocking you back one tile while the wizard plays its hurt animation. At 0 health the game
-stops and the death screen shows your results, where you can save a run card or quit. Your health is the
+stops and the death screen shows your results, where you can retry, save a run card or quit
+(Enter or a click picks a choice; Space never does, so a held shield key cannot). Your health is the
 red bar in the top-left wooden panel: one segment per point of health, with the exact value
 (such as `7 / 10`) written on it. A mob that has been hurt but is still alive shows a small
 segmented bar above it; mobs at full health show none, so today's 1-health slimes never do.
@@ -1145,9 +1192,13 @@ game); only their presentation changed, so no use case or adapter rules moved.
   them (its `drawAt` lines the heal up with a wizard of any scale), `TitleFigure` (idle slime
   and skeleton archer), `EmberDrift` (rising sparks) and `TitleLettering` (the title, tagline
   and controls hint).
-- `TitleMenuItem` is a text-only `JButton` (Space or Enter picks it); `MenuSelection` keeps one
-  choice highlighted, moves it with the arrow keys or W/S and follows the mouse; `MenuCursor`
-  is the fireball beside the highlighted choice; `MenuPrompt` is the stone-framed question box.
+- `TitleMenuItem` is a text-only `JButton` (Space or Enter picks it, or Enter only after
+  `pickWithEnterOnly`); `MenuSelection` keeps one choice highlighted, moves it with the arrow
+  keys or W/S and follows the mouse; `MenuCursor` is the fireball beside the highlighted
+  choice; `MenuPrompt` is the question box in a `StoneFrame`.
+- `TitleLettering` takes a `Palette`, so the death screen reuses it in blood red, and
+  `FogBank.crimson()` is its red mist (see
+  [Death screen and Retry](#architecture-death-screen-and-retry-jordan)).
 - `GameFonts` loads Jacquard 24 (title) and Silkscreen (menus) from `src/main/resources/fonts/`;
   `PixelText` draws them unsmoothed with pixel outlines and wraps lines. Both fonts are under
   the SIL Open Font License 1.1; see `fonts/CREDITS.md`.
@@ -1175,8 +1226,8 @@ DevMiniTools HTML-to-image API (Use Cases 6 and 12, Issue #6).
   render keeps nothing and writes nothing.
 - `interface_adapter/game_over`: `EndRunController` (ticked by `GameLoop`), `EndRunPresenter`
   (formats the results into `RunResultsViewModel`, then makes `GAME_OVER` active),
-  `GameOverController` (Save Run Card and Quit), and `SaveRunCardPresenter` (status line, busy
-  flag and preview in `RunCardViewModel`).
+  `GameOverController` (Retry, Save Run Card and Quit), and `SaveRunCardPresenter` (status
+  line, busy flag and preview in `RunCardViewModel`).
 - `data_access`: `InMemoryRunDataAccessObject` (one run, its player, enemy wave and timer),
   `DevMiniToolsRunCardRenderer` (builds the card page with `RunCardHtml`, posts it as JSON to
   `https://tool.pagee.io.vn/api/html-to-image` with Java's `HttpClient`, checks the returned
@@ -1192,9 +1243,10 @@ DevMiniTools HTML-to-image API (Use Cases 6 and 12, Issue #6).
   `LocalRunCardFileWriter` (writes to a temporary file beside the destination, then moves it
   into place). Only the renderer knows about jobs, polling and JSON: the use case still asks
   `RunCardRenderer` for one finished PNG.
-- `view`: `GameOverPanel` (dims the arena; "You died", the results, Save Run Card, Quit, a
-  status line and the saved card's preview; saves run on a background thread with the button
-  disabled), `SwingRunCardDestinationChooser` (save dialog suggesting `dungeon-run.png`, adds
+- `view`: `GameOverPanel` (the death screen; see
+  [Death screen and Retry](#architecture-death-screen-and-retry-jordan); saves run on a
+  background thread with Save and Retry disabled), `SwingRunCardDestinationChooser` (save
+  dialog suggesting `dungeon-run.png`, adds
   `.png`, confirms replacing a file), and `ArenaSnapshot` (captures the arena as a JPEG once per
   run card, falling back to `src/main/resources/run_card/fallback-background.jpg`).
   `ScreenDeck` replaces an overlay registered again for the same screen.
@@ -1208,9 +1260,58 @@ DevMiniTools HTML-to-image API (Use Cases 6 and 12, Issue #6).
   waiting so Swing never blocks and two saves never overlap.
 
 Not done yet: a player name on the card (the team has not chosen display name or username),
-Play again / back to the menu after a run, using a triple-kill highlight as the background, and
+a way back to the main menu after a run, using a triple-kill highlight as the background, and
 the health bar on the frozen arena (and so on the card's background), which still shows the
 health from before the final blow because it only updates at the start of a tick.
+
+### Architecture (Death screen and Retry, Jordan)
+
+![The death screen: "You Died" over a dark hall, the results tablet, and Retry, Save Run Card and Quit](docs/images/game-over-screen.png)
+
+The death screen is drawn in `view` like the title screen, from the game's own sprites and the
+same two fonts; its result icons are drawn from code, so no outside assets were added. Retry
+(Use Case 13) is a use case of its own: it starts a whole new run rather than resetting the
+fallen one, because each run already owns its player, wave, timer and results.
+
+- `use_case/retry_run`: `RetryRunInteractor` asks `RetryRunSessionInterface` whether the
+  active run has ended, prepares a fresh run, removes the defeated run's unfinished save
+  through the shared `SavedRunRemovalInterface`, then swaps the fresh run in. Each failure
+  (`RunSessionException` or `RunStorageException`) goes to `prepareFailView` and stops there,
+  so a living run is never thrown away and the defeated run stays until its save is gone.
+  Like Exit and Defeat cleanup it needs no input data and reports no output data.
+- `interface_adapter/game_over`: `GameOverController.retry()` calls Retry's input boundary,
+  which the app routes through `RunMenuController.retryRun()` onto the serial `RunTaskQueue`,
+  so Retry never overlaps saving, loading or exiting and repeated clicks are dropped while it
+  runs. `RetryRunPresenter` writes `RetryRunState` (working, message, error) to
+  `RetryRunViewModel` on Swing's thread; on success it clears any cleanup warning left in
+  `RunMenuViewModel` (the retry removed that save) and makes `GAME` active.
+- `app`: `RunWorkspace` implements `RetryRunSessionInterface`. It checks whether the active
+  run is over on Swing's thread, prepares the fresh run the way New Run does, and swaps the
+  arenas, then closes the ended run (`RunSurface.close()` stops its loop and input and
+  releases its death screen). The ended run's death screen stays registered until `GAME` is
+  active; only then is the fresh run's registered, so its empty results never flash.
+  `RunApplication` wires Retry, and `GameOverFeature` gives every run's death screen one shared
+  `GameOverScene` drawn with the title screen's wizard sprite.
+- `view`:
+  - `GameOverPanel` centres the 960 x 640 scene and fades it in over the frozen arena (0.6 s),
+    then shows the results and the Retry, Save Run Card and Quit choices 2.25 s after the
+    screen opens; a click or Enter skips the opening. The choices are `TitleMenuItem`s with the
+    title screen's `MenuSelection` and `MenuCursor`, set to `pickWithEnterOnly` because the
+    player may still be holding Space for the shield as the wizard falls. Every choice waits
+    while a fresh run is prepared; Retry and Save wait while a card is saved. The status line
+    shows the newest card or retry message. `release()` stops it following the shared retry
+    state once its run is closed.
+  - `GameOverScene` paints back to front: `TitleBackdrop` (the same hall), `DeathLighting` (a
+    red wash, ember pools and guttering torch stubs with smoke, a glow behind the title that
+    beats like a slowing heart and then stops, a cold light on the fallen wizard, and a red
+    vignette), `FogBank.crimson()`, the idle skeleton archer and slime (`TitleFigure`),
+    `FallenWizard` (the death animation once, then a pale ghost rising from the body every
+    7 s), `AshFall` (falling ash and embers) and `TitleLettering` in a blood-red `Palette`
+    ("You Died").
+  - `ResultsTablet` is the stone tablet: each result lands in turn beside its `ResultIcons`
+    icon (skull, hourglass, banner and crown, each a `PixelIcon` built from rows of pixels),
+    and the saved card's preview appears beside it. `StoneFrame` is the frame it shares with
+    `MenuPrompt`.
 
 ### Architecture (Prepare a Spell)
 
