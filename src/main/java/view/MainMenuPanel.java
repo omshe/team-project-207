@@ -15,10 +15,10 @@ import javax.swing.Timer;
 
 /**
  * The title screen: the SpellBound title over a torch-lit dungeon hall, the wizard wrapped in
- * the heal effect facing a slime and a skeleton archer, and a column of choices (New Run and
- * Exit, plus any added between them) that call the main menu controller. A status line under
- * the choices reports what the menu is doing, and a prompt can ask a question over the whole
- * screen.
+ * the heal effect facing a slime and a skeleton archer, and a column of choices (New Run,
+ * Tutorial and Exit, plus any added between New Run and Tutorial) that call the main menu
+ * controller. A status line under the choices reports what the menu is doing, and a prompt can
+ * ask a question over the whole screen.
  *
  * <p>The scene is drawn at the game's 960 x 640 view and centred if the panel is larger. It
  * animates at 60 frames per second while the panel is showing.
@@ -28,6 +28,8 @@ public class MainMenuPanel extends JPanel {
     public static final String TITLE = "SpellBound";
     /** Label of the choice that starts a new run. */
     public static final String PLAY_LABEL = "New Run";
+    /** Label of the choice that opens the tutorial. */
+    public static final String TUTORIAL_LABEL = "Tutorial";
     /** Label of the choice that quits the game. */
     public static final String EXIT_LABEL = "Exit";
     /** Colour around the scene when the panel is larger than it. */
@@ -53,6 +55,7 @@ public class MainMenuPanel extends JPanel {
     private final MenuSelection selection = new MenuSelection(this);
     private final List<TitleMenuItem> choices = new ArrayList<>();
     private final TitleMenuItem playChoice;
+    private final TitleMenuItem tutorialChoice;
     private final TitleMenuItem exitChoice;
     private final Font statusFont = GameFonts.text(STATUS_SIZE);
     private final Timer animation;
@@ -64,7 +67,7 @@ public class MainMenuPanel extends JPanel {
     /**
      * Creates the menu.
      *
-     * @param controller receives the New Run and Exit choices; must not be null
+     * @param controller receives the New Run, Tutorial and Exit choices; must not be null
      * @param wizard     draws the idle wizard; must have an IDLE animation
      * @param width      preferred panel width in pixels
      * @param height     preferred panel height in pixels
@@ -79,6 +82,8 @@ public class MainMenuPanel extends JPanel {
         setDoubleBuffered(true);
 
         playChoice = addChoiceAt(choices.size(), PLAY_LABEL, () -> controller.play());
+        tutorialChoice = addChoiceAt(choices.size(), TUTORIAL_LABEL,
+                () -> controller.tutorial());
         exitChoice = addChoiceAt(choices.size(), EXIT_LABEL, () -> controller.exit());
 
         // Animates the scene at the game's 60 ticks per second, only while shown.
@@ -111,14 +116,14 @@ public class MainMenuPanel extends JPanel {
     }
 
     /**
-     * Adds a choice just above Exit.
+     * Adds a choice just above Tutorial, so the menu's own Tutorial and Exit stay at the bottom.
      *
      * @param label  the choice's words
      * @param action what picking it does
      * @return the new choice, so its caller can enable it, hide it or give it a detail line
      */
     TitleMenuItem addChoice(String label, Runnable action) {
-        return addChoiceAt(choices.indexOf(exitChoice), label, action);
+        return addChoiceAt(choices.indexOf(tutorialChoice), label, action);
     }
 
     /**
@@ -143,13 +148,14 @@ public class MainMenuPanel extends JPanel {
     }
 
     /**
-     * Enables or disables the New Run and Exit choices, for example while saved progress is
-     * being checked.
+     * Enables or disables the New Run, Tutorial and Exit choices, for example while saved
+     * progress is being checked.
      *
-     * @param enabled whether New Run and Exit can be picked
+     * @param enabled whether New Run, Tutorial and Exit can be picked
      */
     public void setActionsEnabled(boolean enabled) {
         playChoice.setEnabled(enabled);
+        tutorialChoice.setEnabled(enabled);
         exitChoice.setEnabled(enabled);
         refreshChoices();
     }

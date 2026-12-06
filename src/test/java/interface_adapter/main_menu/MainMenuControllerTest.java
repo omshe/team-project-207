@@ -10,13 +10,21 @@ import org.junit.jupiter.api.Test;
 class MainMenuControllerTest {
     private final List<String> calls = new ArrayList<>();
     private final MainMenuController controller = new MainMenuController(
-            () -> calls.add("start run"), () -> calls.add("quit game"));
+            () -> calls.add("start run"), () -> calls.add("quit game"),
+            () -> calls.add("open tutorial"));
 
     @Test
     void playStartsRun() {
         controller.play();
 
         assertEquals(List.of("start run"), calls);
+    }
+
+    @Test
+    void tutorialOpensTheTutorial() {
+        controller.tutorial();
+
+        assertEquals(List.of("open tutorial"), calls);
     }
 
     @Test

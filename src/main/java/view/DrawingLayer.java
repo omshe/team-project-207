@@ -86,10 +86,11 @@ public final class DrawingLayer {
     private static final Color SPARK_COLOR = new Color(210, 193, 255);
     private static final Color STAR_COLOR = new Color(243, 228, 255);
     private static final Color TIP_COLOR = new Color(255, 247, 226, 240);
-    private static final Color VIOLET = new Color(141, 64, 255);
-    private static final Color LAVENDER = new Color(161, 105, 255);
-    private static final Color ICE_BLUE = new Color(164, 224, 255);
-    private static final Color WHITE_INK = new Color(239, 249, 255);
+    // The wand ink's colours, outermost halo to core; the tutorial's spell shapes share them.
+    static final Color VIOLET = new Color(141, 64, 255);
+    static final Color LAVENDER = new Color(161, 105, 255);
+    static final Color ICE_BLUE = new Color(164, 224, 255);
+    static final Color WHITE_INK = new Color(239, 249, 255);
 
     private final DrawingViewModel model;
     private final LongSupplier clock;

@@ -20,6 +20,9 @@ import interface_adapter.run.RunTaskQueue;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
 import interface_adapter.sound.SoundViewModel;
+import interface_adapter.tutorial.CloseTutorialPresenter;
+import interface_adapter.tutorial.OpenTutorialPresenter;
+import interface_adapter.tutorial.TutorialController;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
@@ -37,6 +40,8 @@ import javax.swing.SwingUtilities;
 import use_case.load_run.ActivateContinuedRunInteractor;
 import use_case.load_run.LoadRunInteractor;
 import use_case.pause_game.PauseGameInteractor;
+import use_case.read_tutorial.CloseTutorialInteractor;
+import use_case.read_tutorial.OpenTutorialInteractor;
 import use_case.resume_game.ResumeGameInteractor;
 import use_case.retry_run.RetryRunInteractor;
 import use_case.save_run.DefeatCleanupInteractor;
@@ -54,8 +59,9 @@ import view.RunCleanupPanel;
 import view.RunExitPanel;
 import view.RunMenuPanel;
 import view.ScreenDeck;
+import view.TutorialPanel;
 
-/** Wires run persistence into the existing title, pause, and gameplay screens. */
+/** Wires run persistence into the existing title, tutorial, pause, and gameplay screens. */
 final class RunApplication {
     private final ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
     private final ScreenDeck deck = new ScreenDeck(screens);
@@ -138,9 +144,15 @@ final class RunApplication {
         PlayerSprite menuWizard = PlayerSprite.wizard(menuScale);
         gameOver = new GameOverFeature(screens, () -> controller.exit(),
                 () -> controller.retryRun(), retryState, menuWizard);
+        // Tutorial touches no saved progress, so it skips the persistence queue; the menu
+        // still disables it with the other choices while that queue is busy.
         MainMenuPanel menu = new MainMenuPanel(new MainMenuController(
-                () -> controller.newRun(), () -> controller.exit()), menuWizard, width, height);
+                () -> controller.newRun(), () -> controller.exit(),
+                new OpenTutorialInteractor(new OpenTutorialPresenter(screens))), menuWizard,
+                width, height);
         deck.addScreen(Screen.MAIN_MENU, new RunMenuPanel(menu, controller, menuState, savedState));
+        deck.addScreen(Screen.TUTORIAL, new TutorialPanel(new TutorialController(
+                new CloseTutorialInteractor(new CloseTutorialPresenter(screens))), width, height));
         JPanel emptyArena = new JPanel();
         emptyArena.setPreferredSize(new Dimension(width, height));
         deck.addScreen(Screen.GAME, emptyArena);

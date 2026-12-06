@@ -65,6 +65,14 @@ class AudioFeatureTest {
     }
 
     @Test
+    void tutorialKeepsTheMenuTheme() {
+        assertEquals(AudioFeature.MENU_THEME,
+                AudioFeature.screenMusicFiles().get(Screen.MAIN_MENU));
+        assertEquals(AudioFeature.MENU_THEME,
+                AudioFeature.screenMusicFiles().get(Screen.TUTORIAL));
+    }
+
+    @Test
     void silentSoundsHaveNoMusic() {
         assertTrue(AudioFeature.silent()
                 .connect(new ScreenViewModel(Screen.MAIN_MENU), new SoundViewModel()).isEmpty());

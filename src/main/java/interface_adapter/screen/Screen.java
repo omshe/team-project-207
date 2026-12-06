@@ -5,8 +5,10 @@ package interface_adapter.screen;
  * registered with the view that shows screens.
  */
 public enum Screen {
-    /** The title screen with the Play and Exit choices. */
+    /** The title screen with the Play, Tutorial and Exit choices. */
     MAIN_MENU,
+    /** How to cast each spell and how to block, opened from the main menu. */
+    TUTORIAL,
     /** The arena where a run is played. The run only advances while this screen is active. */
     GAME,
     /** The pause menu, shown over the frozen arena. */

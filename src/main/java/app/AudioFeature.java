@@ -135,15 +135,17 @@ final class AudioFeature {
     }
 
     /**
-     * Returns the music each screen plays. The pause menu has none, so the arena music keeps
-     * playing quietly behind it; the death screen plays {@link #DEATH_THEME} from the moment
-     * the player falls until the player leaves for the main menu.
+     * Returns the music each screen plays. The tutorial shares the main menu's theme, which
+     * carries on without restarting between them. The pause menu has none, so the arena music
+     * keeps playing quietly behind it; the death screen plays {@link #DEATH_THEME} from the
+     * moment the player falls until the player leaves for the main menu.
      *
      * @return classpath paths of WAV files, by screen
      */
     static Map<Screen, String> screenMusicFiles() {
         return Map.of(
                 Screen.MAIN_MENU, MENU_THEME,
+                Screen.TUTORIAL, MENU_THEME,
                 Screen.GAME, ARENA_THEME,
                 Screen.GAME_OVER, DEATH_THEME);
     }
@@ -199,10 +201,12 @@ final class AudioFeature {
                             path -> AudioClip.load(path, SOUND_EFFECT_VOLUME))
                     .ifPresent(clip -> screenSounds.put(file.getKey(), clip));
         }
+        // Screens that share a file share one track, so moving between them keeps its place.
+        Map<String, Optional<AudioClip>> tracks = new HashMap<>();
         Map<Screen, MusicTrack> screenTracks = new EnumMap<>(Screen.class);
         for (Map.Entry<Screen, String> file : screenMusicFiles().entrySet()) {
-            Optional<AudioClip> track = AudioClip.load(file.getValue(),
-                    musicVolume(file.getValue()));
+            Optional<AudioClip> track = tracks.computeIfAbsent(file.getValue(),
+                    path -> AudioClip.load(path, musicVolume(path)));
             if (track.isEmpty()) {
                 return new AudioFeature(cueSounds, screenSounds, Map.of());
             }
