@@ -80,6 +80,9 @@ As a player, I want to pause in the middle of a run, so that I can step away wit
 ### User Story 10
 As a player, I want to resume a paused run exactly where I left it, so that pausing never costs me progress.
 
+### User Story 11
+As a player, I want to see how my run went when my wizard falls, so that I know how well I did before I save a card or leave.
+
 ---
 
 ## Use Cases
@@ -326,25 +329,33 @@ Name: Save Run Card
 
 Primary Actor: Player
 
-Preconditions: The player has finished a dungeon run. The game has captured the dungeon snapshot and logged the final run stats.
+Supporting actor: DevMiniTools rendering service
+
+Preconditions: The player's run has ended and the death screen is open (Use Case 11). The run's final statistics are fixed.
 
 Trigger: The player clicks on “Save Run Card”
 
-Success Outcome: A PNG run card containing the dungeon background and final run statistics is saved to the player’s chosen location.
+Success Outcome: A 1200 × 630 PNG run card containing the dungeon background and final run statistics is saved to the player’s chosen location.
 
 Main Success Scenario:
 1. The game opens a file save dialogue and suggests `dungeon-run.png`.
 2. The player chooses a destination and confirms the save.
-3. The game shows that the card is being generated and requests a finished image from PageShot. The card includes the dungeon background, a gradient overlay, the player’s display name/username, score, enemies defeated, time survived, and waves survived.
+3. The game shows that the card is being generated and asks DevMiniTools to render it, waiting while the image is prepared. The card includes the dungeon background (the arena where the wizard fell), a gradient overlay, the score, enemies defeated, time survived, and waves cleared.
 4. The game receives the finished PNG and saves it to the chosen destination.
 5. The game displays a preview and confirms where the card was saved.
 
+Not yet decided by the team: whether the card shows a display name or a username. Until then the card has no name.
+
 Extensions:
+
+1a — The player clicks “Save Run Card” again while a card is being generated or saved.
+
+1. Nothing new happens; the game finishes the save already in progress.
 
 2a — The player cancels the save dialogue.
 
 1. The player returns to the results screen.
-2. The game makes no request to PageShot and creates no file.
+2. The game makes no request to DevMiniTools and creates no file.
 3. The player can select “Save Run Card” again.
 
 2b — A file already exists at the chosen destination.
@@ -352,16 +363,21 @@ Extensions:
 1. The game asks whether the player wants to replace it.
 2. If the player declines, they can choose another destination or cancel.
 
-3a — PageShot fails to return a usable image.
+3a — DevMiniTools fails to return a usable image (it cannot be reached, is busy, reports that the render failed or no longer exists, takes more than two minutes in total, or sends back something that is not a 1200 × 630 PNG).
 
 1. The game reports that the card could not be generated.
 2. The game retains the same background and final statistics so the player can retry.
 3. No file is saved.
+4. If the image was still being prepared when time ran out, retrying continues that same render instead of starting another.
 
 4a — The game cannot save the PNG.
 
 1. The game reports that the card could not be saved.
-2. The player can choose another destination using the image already generated.
+2. The player can choose another destination using the image already generated. The game does not ask DevMiniTools again.
+
+3b — The arena could not be captured.
+
+1. The game uses a bundled dungeon image as the background instead, and the scenario continues at step 3.
 
 ### Use Case 7
 Name: Start a run
@@ -384,7 +400,8 @@ Main success scenario:
 Extensions:
 - 1a. The player chooses Exit instead: see Use Case 8. No run starts.
 
-Planned: once a run can end, a game-over screen will offer a way back to this menu.
+Planned: the death screen (Use Case 11) will offer a way back to this menu once a run can be
+restarted.
 
 ### Use Case 8
 Name: Quit the game
@@ -445,6 +462,35 @@ Main success scenario:
 
 Extensions:
 - 1a. The player chooses Quit instead: see Use Case 8.
+
+### Use Case 11
+Name: End a run
+
+Primary actor: Player
+
+Preconditions: A run is in progress and the arena is showing.
+
+Trigger: The wizard's health drops to 0.
+
+Success outcome: The arena freezes and the death screen appears over it, showing the run's
+final score, enemies defeated, time survived and waves cleared, with Save Run Card and Quit.
+
+Main success scenario:
+1. An enemy's hit takes the wizard's last health.
+2. The game stops the run: nothing in the arena moves any more.
+3. The game fixes the run's results: enemies defeated (each one counted once, including any
+   still fading out), waves cleared (waves whose enemies were all defeated), and time survived
+   (time spent playing in the arena, not counting the main menu or pauses).
+4. The game works out the score: 10 points for each enemy defeated plus 100 for each wave
+   cleared.
+5. The game dims the arena and shows "You died" with the results, Save Run Card and Quit.
+
+Extensions:
+- 1a. The wizard falls before the first wave starts: the results show 0 enemies, 0 waves
+  cleared and a score of 0.
+- 5a. The player chooses Save Run Card: see Use Case 6.
+- 5b. The player chooses Quit: see Use Case 8.
+- 5c. The player presses Escape: nothing happens; a finished run cannot be paused.
 
 
 ---
@@ -563,12 +609,20 @@ https://pageshot.site/docs (share dungeon run png. We give it a snapshot of the 
 
 ## API Usage
 
-**API Name:** PageShot API
+**API Name:** DevMiniTools HTML-to-Image API
 
-**Documentation**: [PageShot API documentation](https://pageshot.site/docs)
+**Documentation**: [DevMiniTools API docs](https://tool.pagee.io.vn/api-docs) and [HTML to PNG guide](https://tool.pagee.io.vn/guides/html-to-png-api)
 
 **How it is used in the program**:
-The player can generate a shareable PNG image summarizing their dungeon run. The program captures a snapshot of the dungeon and builds an HTML/CSS template containing the snapshot, a colour gradient overlay, and text showing the player’s username, score, and waves survived. It sends this template to PageShot’s /v1/html endpoint, which renders the layout into a single PNG image. The game then displays the image and allows the player to save it for sharing.
+From the death screen the player can save a shareable PNG image summarizing their dungeon run. The program captures a snapshot of the arena and builds an HTML/CSS page containing the snapshot (embedded as a base64 JPEG), a colour gradient overlay, and text showing the score, enemies defeated, waves cleared and time survived. Rendering takes three requests:
+
+1. `POST /api/html-to-image` with the page as JSON (`html`, `type` png, `width` 1200, `height` 630). The service queues a render job and answers with the job's ID and `status_url`.
+2. `GET` the `status_url` every 1.5 seconds while the job is `processing`, until it is `completed`. The completed status gives a `download_url`.
+3. `GET` the `download_url` once. The answer is the 1200 × 630 PNG. The link expires after about an hour, so the game keeps the image, not the link.
+
+No account or API key is needed. The service publishes no quota or uptime promise, so the game treats it as best effort: the whole render must finish within two minutes, and if the service is busy, slow, unreachable or the job fails, the game says so and the player can try again. The game saves the PNG where the player chose and shows a preview.
+
+We used PageShot (`POST https://pageshot.site/v1/html`) until 5 December 2026, when it answered HTTP 503 `SERVER_BUSY` with all of its render slots taken.
 
 
 **API Name**: goQR.me QR Code API
@@ -673,8 +727,9 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
   one interactor each, with an input boundary (`execute()`) and an output boundary
   (`prepareSuccessView()`). None needs input or output data yet.
 - `interface_adapter/screen`: `Screen` (the screens the window can show: `MAIN_MENU`, `GAME`,
-  `PAUSED`; a game-over screen gets added here) and `ScreenViewModel` (the active screen, plus a
-  close request, with property-change notifications).
+  `PAUSED` and `GAME_OVER`) and `ScreenViewModel` (the active screen, plus a close request, with
+  property-change notifications). `ScreenDeck` switches screens on Swing's thread even when the
+  game loop changes the active screen.
 - `interface_adapter/main_menu`: `MainMenuController` (Play -> Start a Run, Exit -> Quit the
   Game), `StartRunPresenter` (makes `GAME` active) and `QuitGamePresenter` (asks for the window
   to close).
@@ -692,6 +747,53 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 - `app`: `GameLoop.pause()` / `resume()` stop and restart ticks without catching up on paused
   time. `Main.buildScreens` wires the screens and their use cases, and `Main.runLoopOnlyInArena`
   starts, pauses and resumes the loop as the active screen changes.
+
+### Architecture (End a Run and Save Run Card, Jordan)
+
+When the wizard's health reaches 0 the run ends and the death screen opens over the frozen
+arena with the results. From there the player can save a shareable PNG run card rendered by the
+DevMiniTools HTML-to-image API (Use Cases 6 and 11, Issue #6).
+
+- `entity/Run`: counts the ticks the player survives and, once ended, keeps its `RunSummary`;
+  it ends at most once. `entity/RunSummary`: immutable final results (enemies defeated, waves
+  cleared, time survived) and the score rule, 10 per enemy plus 100 per cleared wave.
+  `EnemyWave.getEnemiesDefeated()` counts each defeated enemy once (fading or removed), and
+  `getWavesCleared()` counts a wave once all its enemies are defeated.
+- `use_case/end_run`: `EndRunInteractor` runs every tick. While the player lives it counts the
+  tick; on the first tick the player has fallen it builds the `RunSummary`, ends the `Run`, and
+  presents `EndRunOutputData` once. Ticks only run in the arena, so menus and pauses never count.
+- `use_case/save_run_card`: `SaveRunCardInteractor` reads the finished run through
+  `SaveRunCardDataAccessInterface`, renders it through `RunCardRenderer` and saves it through
+  `RunCardWriter` (both ports throw `RunCardException`). It renders a run's card once and
+  reuses it for later saves (so a disk failure never needs a second render), ignores a request
+  made while another is running, and reports each failure through `prepareFailView`.
+- `interface_adapter/game_over`: `EndRunController` (ticked by `GameLoop`), `EndRunPresenter`
+  (formats the results into `RunResultsViewModel`, then makes `GAME_OVER` active),
+  `GameOverController` (Save Run Card and Quit), and `SaveRunCardPresenter` (status line, busy
+  flag and preview in `RunCardViewModel`).
+- `data_access`: `InMemoryRunDataAccessObject` (the run, its player and enemy wave),
+  `DevMiniToolsRunCardRenderer` (builds the card page with `RunCardHtml`, posts it as JSON to
+  `https://tool.pagee.io.vn/api/html-to-image` with Java's `HttpClient`, checks the returned
+  job's status until it is completed, then downloads the PNG; it follows status and download
+  addresses only on the service's own origin, never submits twice in one render, goes back to
+  the same job when a retry follows a render that ran out of time, and only accepts HTTP 200
+  `image/png` that `RunCardPng` confirms is a whole, undamaged 1200 x 630 PNG), `RenderJobLimits`
+  (per-request timeout, overall deadline, poll interval and poll limit) and
+  `LocalRunCardFileWriter` (writes to a temporary file beside the destination, then moves it
+  into place). Only the renderer knows about jobs, polling and JSON: the use case still asks
+  `RunCardRenderer` for one finished PNG.
+- `view`: `GameOverPanel` (dims the arena; "You died", the results, Save Run Card, Quit, a
+  status line and the saved card's preview; saves run on a background thread with the button
+  disabled), `SwingRunCardDestinationChooser` (save dialog suggesting `dungeon-run.png`, adds
+  `.png`, confirms replacing a file), and `ArenaSnapshot` (captures the arena as a JPEG once per
+  run card, falling back to `src/main/resources/run_card/fallback-background.jpg`).
+- `app`: `GameLoop` ticks `EndRunController` after the casting update. `Main.buildGameOverPanel`
+  wires the death screen, DevMiniTools (10 s connect, 30 s per request, 120 s per render,
+  checking every 1.5 s at most 60 times, no redirects) and a daemon worker thread, which does
+  all the waiting so Swing never blocks.
+
+Not done yet: a player name on the card (the team has not chosen display name or username),
+Play again / back to the menu after a run, and using a triple-kill highlight as the background.
 
 ### Architecture (Prepare a Spell)
 
