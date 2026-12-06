@@ -40,6 +40,7 @@ import javax.swing.SwingUtilities;
 import use_case.cast_spell.CastMeteorShowerInteractor;
 import use_case.cast_spell.CastSpellInputBoundary;
 import use_case.cast_spell.CastSpellInteractor;
+import use_case.cast_spell.CastSpellOutputBoundary;
 import use_case.cast_spell.ChainLightningCastInteractor;
 import use_case.cast_spell.ProjectileImpactBehavior;
 import use_case.cast_spell.ShatterIntoFanBehavior;
@@ -59,6 +60,7 @@ import use_case.generate_mob_waves.EnrageRule;
 import use_case.generate_mob_waves.FirstAvailableSpawnPositionStrategy;
 import use_case.generate_mob_waves.FlowFieldChase;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
+import use_case.generate_mob_waves.GenerateMobWavesOutputBoundary;
 import use_case.generate_mob_waves.GroundWave;
 import use_case.generate_mob_waves.Knockback;
 import use_case.generate_mob_waves.LeapMove;
@@ -80,6 +82,7 @@ import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
 import use_case.shared.MonotonicTimeSource;
 import use_case.update_game.UpdateGameInteractor;
+import use_case.update_game.UpdateGameOutputBoundary;
 import view.ArrowSprite;
 import view.BossHealthBar;
 import view.ChainLightningCastInput;
@@ -225,8 +228,8 @@ public class Main {
     // wider on every side, is shown from the crouch on; still standing there on landing costs 2.
     private static final int LEAP_DAMAGE = 2;
     private static final double LEAP_LANDING_PADDING = 16;
-    private static final int LEAP_CROUCH_TICKS = 12;
-    private static final int LEAP_FLIGHT_TICKS = 36;
+    static final int LEAP_CROUCH_TICKS = 12;
+    static final int LEAP_FLIGHT_TICKS = 36;
     private static final int LEAP_RECOVERY_TICKS = 18;
     private static final double LEAP_PEAK_HEIGHT = 48;
     private static final double LEAP_MIN_GAP = 5 * TILE_SIZE;
@@ -290,9 +293,9 @@ public class Main {
     private static final double FIREBALL_BLAST_SIZE = 3 * TILE_SIZE;
     private static final int CRYSTAL_CORE_DAMAGE = 3;
     private static final int CRYSTAL_SHARD_DAMAGE = 1;
-    private static final String FIREBALL_TYPE = "fireball";
-    private static final String CRYSTAL_CORE_TYPE = "crystal_core";
-    private static final String CRYSTAL_SHARD_TYPE = "crystal_shard";
+    static final String FIREBALL_TYPE = "fireball";
+    static final String CRYSTAL_CORE_TYPE = "crystal_core";
+    static final String CRYSTAL_SHARD_TYPE = "crystal_shard";
 
     /**
      * Starts the game.
@@ -335,9 +338,16 @@ public class Main {
             GameWindow.showStartupError("Unable to configure spell visuals: " + error.getMessage());
             return;
         }
+        AudioFeature audio;
+        try {
+            audio = AudioFeature.load();
+        } catch (IllegalStateException error) {
+            GameWindow.showStartupError("Unable to load sounds: " + error.getMessage());
+            return;
+        }
         new RunApplication(STARTING_MAP, terrain, mapLayer, projectiles, mobSprites,
-                defeatTicks, SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_MAX_HEALTH, MENU_WIZARD_SCALE)
-                .show();
+                defeatTicks, SCREEN_WIDTH, SCREEN_HEIGHT, PLAYER_MAX_HEALTH, MENU_WIZARD_SCALE,
+                audio).show();
     }
 
     /** Builds shield storage over the same player and shield used by the run's combat. */
@@ -396,16 +406,30 @@ public class Main {
 
     static GameController createMovementController(Player player, TileMap terrain,
                                                   GameViewModel viewModel) {
+        return createMovementController(player, terrain, new GamePresenter(viewModel));
+    }
+
+    static GameController createMovementController(Player player, TileMap terrain,
+                                                  UpdateGameOutputBoundary presenter) {
         return new GameController(new UpdateGameInteractor(player, terrain.getWidthInPixels(),
-                terrain.getHeightInPixels(), new GamePresenter(viewModel)));
+                terrain.getHeightInPixels(), presenter));
     }
 
     static EnemyWaveController createWaveController(InMemoryEnemyWaveDataAccessObject session,
                                                     TileMap terrain, EnemyWaveViewModel viewModel,
                                                     int defeatTicks, Random spawnRandom,
                                                     WaveRoster roster) {
+        return createWaveController(session, terrain, new EnemyWavePresenter(viewModel),
+                defeatTicks, spawnRandom, roster);
+    }
+
+    static EnemyWaveController createWaveController(InMemoryEnemyWaveDataAccessObject session,
+                                                    TileMap terrain,
+                                                    GenerateMobWavesOutputBoundary presenter,
+                                                    int defeatTicks, Random spawnRandom,
+                                                    WaveRoster roster) {
         GenerateMobWavesInteractor generateMobWaves = new GenerateMobWavesInteractor(
-                session, new EnemyWavePresenter(viewModel),
+                session, presenter,
                 new FirstAvailableSpawnPositionStrategy(
                         new NearPlayerSpawnPositionStrategy(spawnRandom, SCREEN_WIDTH,
                                 SCREEN_HEIGHT, SPAWN_OFFSCREEN_MARGIN, SPAWN_OFFSCREEN_BAND,
@@ -449,6 +473,18 @@ public class Main {
             TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles,
             ShieldStatusDataAccessInterface shieldStatus) {
         CastSpellPresenter presenter = new CastSpellPresenter(viewModel);
+        return createCastConfiguration(player, wave, terrain,
+                new CastPresenters(presenter, presenter, presenter), projectiles, shieldStatus);
+    }
+
+    /**
+     * Builds the common registry like the overload above, sending cast results, each tick's
+     * projectiles and each tick's meteor showers to the presenters given.
+     */
+    static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
+            TileMap terrain, CastPresenters presenters, ProjectileConfiguration projectiles,
+            ShieldStatusDataAccessInterface shieldStatus) {
+        CastSpellOutputBoundary presenter = presenters.getCasts();
         InMemoryCastSpellDataAccessObject data =
                 new InMemoryCastSpellDataAccessObject(player, wave);
         CastSpellInputBoundary projectileCaster =
@@ -474,9 +510,10 @@ public class Main {
             handler.setValue(new ShieldCastGuard(handler.getValue(), shieldStatus, presenter));
         }
         return new CastSpellConfiguration(handlers, presenter,
-                new UpdateProjectilesInteractor(data, presenter, terrain.getWidthInPixels(),
-                        terrain.getHeightInPixels(), projectiles.getImpactBehaviors()),
-                new UpdateMeteorShowersInteractor(data, data, presenter,
+                new UpdateProjectilesInteractor(data, presenters.getProjectiles(),
+                        terrain.getWidthInPixels(), terrain.getHeightInPixels(),
+                        projectiles.getImpactBehaviors()),
+                new UpdateMeteorShowersInteractor(data, data, presenters.getMeteorShowers(),
                         terrain.getWidthInPixels(), terrain.getHeightInPixels()));
     }
 

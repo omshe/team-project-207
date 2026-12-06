@@ -17,12 +17,14 @@ import interface_adapter.run.RunMenuViewModel;
 import interface_adapter.run.RunTaskQueue;
 import interface_adapter.screen.Screen;
 import interface_adapter.screen.ScreenViewModel;
+import interface_adapter.sound.SoundViewModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -42,6 +44,7 @@ import view.EnemySprite;
 import view.GameWindow;
 import view.MainMenuPanel;
 import view.MapLayer;
+import view.MusicPlayer;
 import view.PausePanel;
 import view.PlayerSprite;
 import view.RunCleanupPanel;
@@ -53,6 +56,7 @@ import view.ScreenDeck;
 final class RunApplication {
     private final ScreenViewModel screens = new ScreenViewModel(Screen.MAIN_MENU);
     private final ScreenDeck deck = new ScreenDeck(screens);
+    private final SoundViewModel sounds = new SoundViewModel();
     private final RunMenuViewModel menuState = new RunMenuViewModel();
     private final LoadRunViewModel savedState = new LoadRunViewModel();
     private final Executor ui = command -> SwingUtilities.invokeLater(command);
@@ -65,19 +69,30 @@ final class RunApplication {
     private final GameWindow window;
     private final PauseMenuController pause;
     private final GameOverFeature gameOver;
+    private final Optional<MusicPlayer> music;
 
+    /** Assembles the application with saves in the working directory, playing {@code audio}. */
     RunApplication(String mapName, TileMap terrain, MapLayer map,
                    ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
-                   int defeatTicks, int width, int height, int maximumHealth, int menuScale) {
+                   int defeatTicks, int width, int height, int maximumHealth, int menuScale,
+                   AudioFeature audio) {
         this(mapName, terrain, map, projectiles, sprites, defeatTicks, width, height,
-                maximumHealth, menuScale, Path.of("."));
+                maximumHealth, menuScale, Path.of("."), audio);
     }
 
-    /** Assembles the application with saves beneath the supplied project directory. */
+    /** Assembles a silent application with saves beneath the supplied project directory. */
     RunApplication(String mapName, TileMap terrain, MapLayer map,
                    ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
                    int defeatTicks, int width, int height, int maximumHealth, int menuScale,
                    Path projectDirectory) {
+        this(mapName, terrain, map, projectiles, sprites, defeatTicks, width, height,
+                maximumHealth, menuScale, projectDirectory, AudioFeature.silent());
+    }
+
+    private RunApplication(String mapName, TileMap terrain, MapLayer map,
+                           ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
+                           int defeatTicks, int width, int height, int maximumHealth,
+                           int menuScale, Path projectDirectory, AudioFeature audio) {
         FileRunProgressDataAccessObject storage =
                 new FileRunProgressDataAccessObject(projectDirectory);
         RunTaskQueue tasks = new RunTaskQueue(worker,
@@ -89,11 +104,11 @@ final class RunApplication {
                 progress.getRunId(), progress.getElapsedMillis(),
                 Main.createRestoredSession(mapName, terrain, progress), terrain, projectiles,
                 defeatTicks, new Random(), Main.createWaveRoster(new Random()),
-                () -> System.nanoTime(), defeat));
+                () -> System.nanoTime(), defeat, sounds));
         RunWorkspace workspace = new RunWorkspace(() -> new RunConfiguration(
                 UUID.randomUUID().toString(), 0, Main.createSession(mapName, terrain),
                 terrain, projectiles, defeatTicks, new Random(),
-                Main.createWaveRoster(new Random()), () -> System.nanoTime(), defeat),
+                Main.createWaveRoster(new Random()), () -> System.nanoTime(), defeat, sounds),
                 restoration, run -> createSurface(run, terrain, map, projectiles, sprites,
                         width, height), deck, screens);
         LoadRunPresenter loadDisplay = new LoadRunPresenter(savedState);
@@ -126,6 +141,7 @@ final class RunApplication {
         JPanel content = new JPanel(new BorderLayout());
         content.add(deck, BorderLayout.CENTER);
         content.add(new RunCleanupPanel(controller, menuState), BorderLayout.SOUTH);
+        music = audio.connect(screens, sounds);
         window = new GameWindow(content);
         window.installExitHandler(controller);
         window.addWindowListener(new WindowAdapter() {
@@ -141,6 +157,7 @@ final class RunApplication {
     void show() {
         window.setVisible(true);
         deck.showActiveScreen();
+        music.ifPresent(player -> player.playForActiveScreen());
         controller.refresh();
     }
 

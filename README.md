@@ -117,6 +117,12 @@ a dangerous hit by choosing when to defend instead of casting.
 ### User Story 12
 As a player, I want to see how my run went when my wizard falls, so that I know how well I did before I save a card or leave.
 
+### User Story 13
+As a player, I want music that fits where I am (the title screen, the fight, and my wizard's death), so that each part of the game has its own mood.
+
+### User Story 14
+As a player, I want each spell, mob attack, hit and defeat to make its own sound, so that I can tell what happened in a fight without watching every corner of the screen.
+
 ---
 
 ## Use Cases
@@ -958,8 +964,7 @@ knocking you back one tile while the wizard plays its hurt animation. At 0 healt
 stops and the death screen shows your results, where you can save a run card or quit. Your health is the
 red bar in the top-left wooden panel: one segment per point of health, with the exact value
 (such as `7 / 10`) written on it. A mob that has been hurt but is still alive shows a small
-segmented bar above it; mobs at full health show none, so today's 1-health slimes never do
-(layout: `docs/ui/health-bars/README.md`).
+segmented bar above it; mobs at full health show none, so today's 1-health slimes never do.
 
 When a whole wave is gone, the next one appears with one more mob (3, 4, 5, ... up to 10), at
 random spots just off-screen around you. Wave 2 brings a skeleton archer, which keeps its
@@ -1558,9 +1563,9 @@ Runs every tick right after the player moves, as its own use case.
   the health regained for clearing a wave into "+1 HP" text, which `EnemyWaveLayer` shows beside
   the health bar, rising and fading over 1.5 seconds. Both bars are split
   into one segment per point of health, and the player's shows its health as `current / max`.
-  Both bars load Jordan's art from `src/main/resources/ui/hud/` (through `HudImage`) and follow
-  the layout in `docs/ui/health-bars/README.md`. `RunSurface` creates the player's HUD;
-  `Main.createEnemyWaveLayer` supplies the enemy and boss bars for each arena.
+  Both bars load Jordan's art from `src/main/resources/ui/hud/` (through `HudImage`).
+  `RunSurface` creates the player's HUD; `Main.createEnemyWaveLayer` supplies the enemy and
+  boss bars for each arena.
 
 Tunable defaults (in `Main`): 3 mobs in wave 1 and one more in each later wave up to 10, random
 outskirts spawns, hitboxes that match each mob's idle and walk art at exactly 2x (slime 56 x 34,
@@ -1572,6 +1577,54 @@ health, 1 damage per slime hit at most every 60 ticks, a 32 px knockback over 12
 Fireball 1 damage in a 96 px blast, Crystal Burst core 3 and shards 1. The enemies use the same
 loaded `TileMap` that is drawn: `Main` reads the starting map once through a
 `CachingMapDataAccessObject`, and `MapBuilder` and the enemy terrain checks share it.
+
+### Architecture (Music and sound effects, Jordan)
+
+User Stories 13 and 14. Sound presents the results of existing use cases (Start a Run, Cast a
+Spell, Generate Mob Waves, Raise a Shield, the player's tick), the way sprites do, so it adds no
+use case, interactor or game rule. Each sound presenter wraps the presenter that draws a result: it passes
+every result on unchanged, then announces the moments worth hearing on a `SoundViewModel`, and
+two view classes play them.
+
+- `interface_adapter/sound`: `SoundEvent` (spell cast or refused, projectile impact, meteor
+  impact, mob hurt, defeated or attacking, wave started, player healed, hurt or defeated, shield
+  raised or blocked) and `SoundCue` (an event plus the spell, projectile type or mob type it is
+  about, and optionally a detail such as which attack: `ENEMY_ATTACK(werebear/slam)`);
+  `SoundViewModel` (announces each cue to its listeners); `CastSoundPresenter`,
+  `ImpactSoundPresenter`, `MeteorSoundPresenter`, `WaveSoundPresenter`, `ShieldSoundPresenter`
+  and `PlayerSoundPresenter` (wrap the cast, projectile, meteor shower, mob-wave, shield and
+  player presenters). The wave presenter sounds a mob's hurt or defeat on the one tick its timer
+  is first presented (1), and an attack on the ticks listed for it: the orc's axe landing, the
+  archer's arrow flying, and the werebear's swipe, both claws of its combo, its slam, its leap
+  landing and its roar. It sounds each at most once per kind of mob per tick, and nothing while
+  the wave stands frozen after the player's defeat. The meteor presenter sounds one impact on
+  each tick a meteor lands. The shield presenter sounds the shield going up, and a block when a
+  new break starts (the shield breaks exactly when it absorbs a hit). The player presenter
+  sounds a hurt when health drops, or the defeat when it reaches 0.
+- `view`: `SoundEffect` and `MusicTrack` (what each player needs from a sound), `AudioClip` (a
+  classpath WAV in a Java Sound `Clip`; loading it returns empty when the computer has no audio
+  output, so the game runs silently, and fails at startup if the file is missing),
+  `SoundEffectPlayer` (cue -> sound, falling back from the detail to the subject's sound and
+  then to the event's general sound, plus a sound when the arena or the pause menu appears) and
+  `MusicPlayer` (the menu theme on the main menu, the arena theme in the arena and quieter behind
+  the pause menu, and the death theme on the death screen, quieter while the run is left;
+  returning to the playing track only changes its volume, so pausing keeps the music's place).
+- `app`: `AudioFeature` is the sound sheet (which file plays for each cue and screen, and on
+  which ticks of each attack, from `Main`'s timings). `Main` calls `AudioFeature.load()` before
+  the window opens (a missing sound file is reported like any other startup error);
+  `RunApplication` owns the one `SoundViewModel`, calls `connect` to start the players, and
+  starts the music once the window shows. `RunConfiguration` wraps each run's presenters with
+  the sound presenters, so every new or continued run starts with fresh ones. Applications and
+  runs built by tests stay silent.
+- Files: `src/main/resources/audio/music` and `audio/sfx`, CC0 chiptunes and 8-bit effects by
+  Juhani Junkala (sources and processing in `audio/CREDITS.md`). They are WAV because Java Sound
+  plays PCM WAV without extra libraries; MP3 or OGG would need a decoder dependency, and MP3
+  pads its start and end with silence, which breaks seamless loops. The music is stored as
+  22.05 kHz mono, 5.5 MB for all three tracks.
+- To change a sound, replace its file in `audio/sfx` (same name) or point its cue at another
+  file in `AudioFeature.soundEffectFiles()`. A new spell, projectile or mob uses its event's
+  general sound until it gets its own; `AudioFeatureTest` fails if a current one has none
+  (it reads the spells from the game's cast registry), or if a werebear move has none.
 
 ---
 

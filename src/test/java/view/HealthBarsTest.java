@@ -13,8 +13,8 @@ import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the player's health HUD and the enemy health bars against the layout in
- * {@code docs/ui/health-bars/README.md}, drawing into an off-screen image.
+ * Checks the player's health HUD and the enemy health bars against their layout, drawing into
+ * an off-screen image.
  */
 class HealthBarsTest {
     /** A row near the top of the HUD's red fill, above the health text. */

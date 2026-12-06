@@ -218,8 +218,7 @@ earlier proposals; current spell targeting/damage is specified in Omer's section
 > - **Defeat:** at 0 health the player and the wave freeze, and `DefeatPlaceholder` draws a
 >   temporary "You died" overlay until Jordan's death screen replaces it.
 > - **HUD:** health reaches the view through `GameState` (player) and `EnemyDisplayData`
->   (each slime). `PlayerHealthHud` and `EnemyHealthBar` draw Jordan's health-bar art to the
->   layout in `docs/ui/health-bars/README.md`.
+>   (each slime). `PlayerHealthHud` and `EnemyHealthBar` draw Jordan's health-bar art.
 
 > **Update (2026-11-23, Aayaan): terrain, no stacking, one-hit defeat.**
 >

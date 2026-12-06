@@ -9,8 +9,7 @@ import java.awt.image.BufferedImage;
 
 /**
  * Draws the player's health in the top-left corner: a wooden panel with the wizard's face and a
- * wooden bar that fills red with health. Layout and art follow
- * {@code docs/ui/health-bars/README.md}; every piece is already scaled, so it is drawn 1:1.
+ * wooden bar that fills red with health. Every art piece is already scaled, so it is drawn 1:1.
  *
  * <p>So the bar reads as an amount and not just a fraction, thin dividers split it into one
  * segment per point of health (each hit removes one segment), and the exact health is written

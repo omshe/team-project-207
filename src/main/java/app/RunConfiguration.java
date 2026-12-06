@@ -6,11 +6,13 @@ import data_access.InMemoryShieldDataAccessObject;
 import entity.Player;
 import entity.RunTimer;
 import entity.TileMap;
+import interface_adapter.cast_spell.CastSpellPresenter;
 import interface_adapter.cast_spell.CastSpellViewModel;
 import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.enemy_wave.EnemyWavePresenter;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
 import interface_adapter.game.GameController;
+import interface_adapter.game.GamePresenter;
 import interface_adapter.game.GameState;
 import interface_adapter.game.GameViewModel;
 import interface_adapter.game.PlayerAnimation;
@@ -19,6 +21,13 @@ import interface_adapter.run.RunTimingController;
 import interface_adapter.shield.ShieldController;
 import interface_adapter.shield.ShieldPresenter;
 import interface_adapter.shield.ShieldViewModel;
+import interface_adapter.sound.CastSoundPresenter;
+import interface_adapter.sound.ImpactSoundPresenter;
+import interface_adapter.sound.MeteorSoundPresenter;
+import interface_adapter.sound.PlayerSoundPresenter;
+import interface_adapter.sound.ShieldSoundPresenter;
+import interface_adapter.sound.SoundViewModel;
+import interface_adapter.sound.WaveSoundPresenter;
 import java.util.List;
 import java.util.Random;
 import javax.swing.JPanel;
@@ -33,7 +42,11 @@ import use_case.shared.RunTimingInteractor;
 import view.KeyboardInput;
 import view.ShieldKey;
 
-/** Assembles isolated controllers, presentation, and timing around one shared player and wave. */
+/**
+ * Assembles isolated controllers, presentation, and timing around one shared player and wave.
+ * Each sound presenter passes its results on to the presenter that draws them and announces
+ * what should be heard (see {@link AudioFeature}).
+ */
 final class RunConfiguration {
     private final InMemoryEnemyWaveDataAccessObject session;
     private final GameViewModel gameViewModel;
@@ -55,10 +68,20 @@ final class RunConfiguration {
                 spawnRandom, roster, clock, null);
     }
 
+    /** Assembles a silent run: nothing listens to its sound cues. */
     RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
                      TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
                      Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock,
                      RunDefeatOutputBoundary defeat) {
+        this(runId, elapsedMillis, session, terrain, projectiles, defeatTicks, spawnRandom,
+                roster, clock, defeat, new SoundViewModel());
+    }
+
+    /** Assembles a run whose sound presenters announce cues on {@code sounds}. */
+    RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
+                     TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
+                     Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock,
+                     RunDefeatOutputBoundary defeat, SoundViewModel sounds) {
         this.session = session;
         Player player = session.getPlayer();
         gameViewModel = new GameViewModel(new GameState((int) player.getX(), (int) player.getY(),
@@ -68,14 +91,21 @@ final class RunConfiguration {
         timing = new RunTimingController(new RunTimingInteractor(player, timer, clock, defeat));
         progress = new CurrentRunProgress(runId, player, session.getEnemyWave(), timer);
         runData = new InMemoryRunDataAccessObject(player, session.getEnemyWave(), timer);
-        movement = Main.createMovementController(player, terrain, gameViewModel);
-        waves = Main.createWaveController(session, terrain, waveViewModel,
+        movement = Main.createMovementController(player, terrain,
+                new PlayerSoundPresenter(new GamePresenter(gameViewModel), sounds));
+        waves = Main.createWaveController(session, terrain,
+                new WaveSoundPresenter(new EnemyWavePresenter(waveViewModel), sounds,
+                        AudioFeature.attackSoundTicks()),
                 defeatTicks, spawnRandom, roster);
         InMemoryShieldDataAccessObject shieldData = Main.createShieldData(session);
         shield = new ShieldController(new RaiseShieldInteractor(shieldData,
-                new ShieldPresenter(shieldViewModel)));
+                new ShieldSoundPresenter(new ShieldPresenter(shieldViewModel), sounds)));
+        CastSpellPresenter castPresenter = new CastSpellPresenter(castViewModel);
         casting = Main.createCastConfiguration(player, session.getEnemyWave(), terrain,
-                castViewModel, projectiles, shieldData);
+                new CastPresenters(new CastSoundPresenter(castPresenter, sounds),
+                        new ImpactSoundPresenter(castPresenter, sounds),
+                        new MeteorSoundPresenter(castPresenter, sounds)),
+                projectiles, shieldData);
         new EnemyWavePresenter(waveViewModel).prepareSuccessView(new GenerateMobWavesOutputData(
                 session.getEnemyWave().getWaveNumber(), List.of(), List.of(), 0));
     }
