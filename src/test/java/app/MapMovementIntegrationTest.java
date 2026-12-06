@@ -212,6 +212,50 @@ class MapMovementIntegrationTest {
     }
 
     @Test
+    void stopsTheWizardAtTheDungeonWallsInEveryDirection() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                .load("dungeon1.txt");
+        // Crossing the whole 4032 px wide map takes 1008 ticks at 4 px a tick, so every walk
+        // below reaches a wall long before it ends.
+        int walkTicks = dungeon.getWidthInPixels() / 4 + 1;
+        int[][] directions = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+        for (int[] direction : directions) {
+            InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt",
+                    dungeon);
+            Player player = session.getPlayer();
+            GameController movement = Main.createMovementController(player, dungeon,
+                    playerViewModel(player));
+            boolean up = direction[1] < 0;
+            boolean down = direction[1] > 0;
+            boolean left = direction[0] < 0;
+            boolean right = direction[0] > 0;
+            for (int tick = 0; tick < walkTicks; tick++) {
+                movement.tick(up, down, left, right);
+                assertTrue(session.isWalkable(player.getHitbox()),
+                        "The wizard walked onto a wall or water at " + player.getX() + ", "
+                                + player.getY());
+            }
+            double stoppedX = player.getX();
+            double stoppedY = player.getY();
+            movement.tick(up, down, left, right);
+            assertEquals(stoppedX, player.getX(), 0);
+            assertEquals(stoppedY, player.getY(), 0);
+            // Stopped flush against the wall: the wizard's leading edge sits on a tile border.
+            double leadingEdge = stoppedY;
+            if (down) {
+                leadingEdge = stoppedY + player.getSize();
+            }
+            if (left) {
+                leadingEdge = stoppedX;
+            }
+            if (right) {
+                leadingEdge = stoppedX + player.getSize();
+            }
+            assertEquals(0, leadingEdge % 32, 0);
+        }
+    }
+
+    @Test
     void dungeonViewCentresTheWizardAndShowsPaddingBeyondTheOriginalCorner() throws Exception {
         FileMapDataAccessObject maps = new FileMapDataAccessObject(MapBuilder.standardTileTypes(),
                 32);
