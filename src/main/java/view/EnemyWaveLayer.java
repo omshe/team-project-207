@@ -4,6 +4,7 @@ import interface_adapter.enemy_wave.EnemyDisplayData;
 import interface_adapter.enemy_wave.EnemyProjectileDisplayData;
 import interface_adapter.enemy_wave.EnemyWaveState;
 import interface_adapter.enemy_wave.EnemyWaveViewModel;
+import interface_adapter.enemy_wave.WaveBannerDisplayData;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -11,23 +12,29 @@ import java.util.Map;
 
 /**
  * Draws the mob-wave part of the screen: the danger zones of blows being wound up, every
- * enemy, their missiles (arrows, shockwaves), health bars, the wave heading (below the
- * player's health HUD), the boss health bar along the bottom while a boss is alive, and any
- * status message. {@code GamePanel} calls it while painting. It only reads the
- * {@link EnemyWaveViewModel}; it never changes the game.
+ * enemy, their missiles (arrows, shockwaves) and health bars in the world, and on top of it the
+ * wave's HUD: the wave badge tucked under the player's health bar, the announcement as a wave
+ * starts (its heading, or the boss warning when it brings a boss), the boss health bar along
+ * the bottom while a boss is alive, and any status message. {@code GamePanel} calls it while
+ * painting. It only reads the {@link EnemyWaveViewModel}; it never changes the game.
  *
  * <p>For checking collisions by eye, it can also outline each living enemy's hitbox (see
  * {@link #toggleHitboxOverlay()}). Defeated enemies have no hitbox, so they get no outline.
  */
 public class EnemyWaveLayer {
-    private static final int TEXT_MARGIN = 12;
     /** The game window's size, used by {@link #paint(Graphics2D)}. */
     static final int DEFAULT_SCREEN_WIDTH = 960;
     static final int DEFAULT_SCREEN_HEIGHT = 640;
-    /** The heading sits under the player's health HUD, which ends at y = 108. */
-    private static final int HEADING_TOP = 120;
-    private static final Font HEADING_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 16);
-    private static final Font MESSAGE_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+    // The wave badge sits under the player's health bar, right of the shield's recharge icon
+    // (which ends at x = 141), and level with the bottom of the wizard's panel (y = 108).
+    static final int BADGE_LEFT = 152;
+    static final int BADGE_BASELINE = 104;
+    private static final int OUTLINE_WIDTH = 2;
+    private static final int MESSAGE_GAP = 20;
+    private static final Font BADGE_FONT = GameFonts.bold(GameFonts.TEXT_GRID * 2);
+    private static final Font MESSAGE_FONT = GameFonts.text(GameFonts.TEXT_GRID * 2);
+    private static final Color BADGE_COLOR = new Color(255, 236, 200);
+    private static final Color MESSAGE_COLOR = new Color(255, 176, 64);
     private static final Color HITBOX_COLOR = Color.CYAN;
     // The wave-clear reward ("+1 HP") pops up just right of the health bar (which ends at
     // x = 348), rises a little and fades out over 1.5 seconds.
@@ -35,9 +42,9 @@ public class EnemyWaveLayer {
     static final int HEAL_POPUP_LEFT = 356;
     private static final int HEAL_POPUP_BASELINE = 64;
     private static final int HEAL_POPUP_RISE = 12;
-    private static final Font HEAL_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 18);
+    private static final Font HEAL_FONT = GameFonts.bold(GameFonts.TEXT_GRID * 2);
     private static final Color HEAL_COLOR = new Color(110, 230, 110);
-    private static final Color HEAL_OUTLINE_COLOR = new Color(31, 26, 26);
+    private static final Color HUD_OUTLINE_COLOR = new Color(31, 26, 26);
     // A danger zone is a see-through red patch with a firmer red edge, drawn on the ground.
     static final Color DANGER_FILL = new Color(220, 40, 30, 70);
     private static final Color DANGER_EDGE = new Color(235, 60, 45, 170);
@@ -47,6 +54,8 @@ public class EnemyWaveLayer {
     private final EnemyHealthBar healthBar;
     private final Map<String, MissileSprite> projectileSprites;
     private final BossHealthBar bossBar;
+    private final WaveBanner waveBanner = new WaveBanner();
+    private final BossWarningBanner bossWarning = new BossWarningBanner();
     private volatile boolean showHitboxes;
 
     /**
@@ -191,20 +200,28 @@ public class EnemyWaveLayer {
      */
     void paintHud(Graphics2D graphics, EnemyWaveState state, int screenWidth,
                   int screenHeight) {
-        graphics.setColor(Color.WHITE);
-        graphics.setFont(HEADING_FONT);
-        int headingBaseline = HEADING_TOP + graphics.getFontMetrics().getAscent();
-        graphics.drawString(state.getWaveLabel(), TEXT_MARGIN, headingBaseline);
+        PixelText.draw(graphics, BADGE_FONT, state.getWaveLabel(), BADGE_LEFT, BADGE_BASELINE,
+                BADGE_COLOR, HUD_OUTLINE_COLOR, OUTLINE_WIDTH);
+        PixelText.draw(graphics, MESSAGE_FONT, state.getStatusMessage(), BADGE_LEFT,
+                BADGE_BASELINE + MESSAGE_GAP, MESSAGE_COLOR, HUD_OUTLINE_COLOR, OUTLINE_WIDTH);
 
         paintHealPopup(graphics, state);
         if (state.hasBossBar()) {
             bossBar.draw(graphics, state.getBossBar(), screenWidth, screenHeight);
         }
+        paintAnnouncement(graphics, state.getWaveBanner(), screenWidth, screenHeight);
+    }
 
-        graphics.setColor(Color.ORANGE);
-        graphics.setFont(MESSAGE_FONT);
-        int messageBaseline = headingBaseline + graphics.getFontMetrics().getHeight() + 4;
-        graphics.drawString(state.getStatusMessage(), TEXT_MARGIN, messageBaseline);
+    /** Plays the boss warning as a boss wave starts, or the wave's heading for any other. */
+    private void paintAnnouncement(Graphics2D graphics, WaveBannerDisplayData banner,
+                                   int screenWidth, int screenHeight) {
+        if (banner.hasBossWarning()) {
+            bossWarning.draw(graphics, banner.getBossWarning(), banner.getTicksSinceStart(),
+                    screenWidth, screenHeight);
+        } else {
+            waveBanner.draw(graphics, banner.getHeadline(), banner.getTicksSinceStart(),
+                    screenWidth, screenHeight);
+        }
     }
 
     /**
@@ -219,19 +236,9 @@ public class EnemyWaveLayer {
         double progress = (double) age / HEAL_POPUP_TICKS;
         int alpha = (int) Math.round(255 * (1 - progress));
         int baseline = HEAL_POPUP_BASELINE - (int) Math.round(HEAL_POPUP_RISE * progress);
-        String text = state.getHealText();
-
-        graphics.setFont(HEAL_FONT);
-        graphics.setColor(withAlpha(HEAL_OUTLINE_COLOR, alpha));
-        for (int offsetX = -1; offsetX <= 1; offsetX++) {
-            for (int offsetY = -1; offsetY <= 1; offsetY++) {
-                if (offsetX != 0 || offsetY != 0) {
-                    graphics.drawString(text, HEAL_POPUP_LEFT + offsetX, baseline + offsetY);
-                }
-            }
-        }
-        graphics.setColor(withAlpha(HEAL_COLOR, alpha));
-        graphics.drawString(text, HEAL_POPUP_LEFT, baseline);
+        PixelText.draw(graphics, HEAL_FONT, state.getHealText(), HEAL_POPUP_LEFT, baseline,
+                withAlpha(HEAL_COLOR, alpha), withAlpha(HUD_OUTLINE_COLOR, alpha),
+                OUTLINE_WIDTH);
     }
 
     private static Color withAlpha(Color color, int alpha) {

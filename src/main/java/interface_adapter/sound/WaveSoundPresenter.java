@@ -12,10 +12,11 @@ import use_case.generate_mob_waves.GenerateMobWavesOutputData;
 
 /**
  * Gives the mob waves their sounds. It passes every tick on unchanged to the presenter that
- * draws the wave, then announces what that tick brought: a new wave, the player's wave-clear
- * heal, and each kind of mob that was hurt, defeated or reached a timed moment of one of its
- * attacks (an axe landing, an arrow flying, the werebear's slam or roar). An attack is announced
- * with its name as the cue's detail, such as {@code ENEMY_ATTACK(werebear/slam)}.
+ * draws the wave, then announces what that tick brought: a new wave (or, when the new wave
+ * brings a boss, the boss warning in its place), the player's wave-clear heal, and each kind of
+ * mob that was hurt, defeated or reached a timed moment of one of its attacks (an axe landing,
+ * an arrow flying, the werebear's slam or roar). An attack is announced with its name as the
+ * cue's detail, such as {@code ENEMY_ATTACK(werebear/slam)}.
  *
  * <p>Each sound plays once per kind of mob (and attack) per tick, so a fireball that defeats
  * four slimes at once plays one slime defeat. A tick that shows the mobs exactly as the last one
@@ -74,7 +75,7 @@ public final class WaveSoundPresenter implements GenerateMobWavesOutputBoundary 
     private void announce(GenerateMobWavesOutputData outputData) {
         Set<SoundCue> cues = new LinkedHashSet<>();
         if (outputData.getWaveNumber() > waveNumber) {
-            cues.add(SoundCue.of(SoundEvent.WAVE_STARTED));
+            cues.add(waveStartCue(outputData.getEnemies()));
         }
         waveNumber = outputData.getWaveNumber();
         if (outputData.getPlayerHealed() > 0) {
@@ -92,6 +93,16 @@ public final class WaveSoundPresenter implements GenerateMobWavesOutputBoundary 
         for (SoundCue cue : cues) {
             sounds.announce(cue);
         }
+    }
+
+    /** The boss warning for the first living boss of a new wave, or the plain wave start. */
+    private static SoundCue waveStartCue(List<EnemyOutputData> enemies) {
+        for (EnemyOutputData enemy : enemies) {
+            if (enemy.isBoss() && !enemy.isDefeated()) {
+                return SoundCue.of(SoundEvent.BOSS_APPROACHING, enemy.getTypeId());
+            }
+        }
+        return SoundCue.of(SoundEvent.WAVE_STARTED);
     }
 
     private void addEnemyCues(EnemyOutputData enemy, Set<SoundCue> cues) {
