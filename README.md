@@ -226,7 +226,7 @@ Extensions:
   1. It does not slam; it keeps chasing (or leaps) and slams once the wave would reach the player. A wave already travelling stops when it reaches a wall or water, or after 10 tiles.
 - 9b. The attack brings the player's health to 0 (the player is defeated).
   1. The game stops: the player, the mobs and the wave stay where they are, no new wave appears and spells can no longer be cast.
-  2. A temporary "You died" screen covers the game. (The real death screen, with a restart, is planned.)
+  2. The death screen opens over the frozen arena with the run's results (Use Case 12).
 
 Current numbers: the player starts with 10 health and moves 4 px per tick. The speeds below are
 for wave 1; each later wave adds 3.75% of them, up to +30% from wave 9 (a slime then moves 2.34).
@@ -242,7 +242,7 @@ Press F3 to outline every living mob's hitbox, to check that collisions match wh
 
 Planned:
 - More kinds of mob (waves already grow by one mob each, mix in tougher mobs and get faster).
-- The real death screen, from which the player can restart the game.
+- A way to start a new run from the death screen.
 
 ### Use Case 3
 
@@ -842,7 +842,7 @@ fading flashes deal no damage. Defeated enemies play their death animation and d
 
 You start with 10 health. A slime touching you hits for 1, at most once a second per slime,
 knocking you back one tile while the wizard plays its hurt animation. At 0 health the game
-stops and a temporary "You died" screen appears; close the window to quit. Your health is the
+stops and the death screen shows your results, where you can save a run card or quit. Your health is the
 red bar in the top-left wooden panel: one segment per point of health, with the exact value
 (such as `7 / 10`) written on it. A mob that has been hurt but is still alive shows a small
 segmented bar above it; mobs at full health show none, so today's 1-health slimes never do
@@ -1341,8 +1341,8 @@ Runs every tick right after the player moves, as its own use case.
 - Player side (Move the Player): `UpdateGameInteractor` reports health and whether the player is
   being knocked back; `GamePresenter` turns that into `GameState` health values,
   `isPlayerDefeated()` and the `HURT` animation; `PlayerSprite` plays the wizard's hurt sheet;
-  `GamePanel` draws `PlayerHealthHud` (the wooden panel and red bar in the top-left) and
-  `DefeatPlaceholder` (a temporary "You died" overlay) once the player is defeated.
+  `GamePanel` draws `PlayerHealthHud` (the wooden panel and red bar in the top-left). Once the
+  player is defeated, End a Run shows `GameOverPanel` over the arena.
   `EnemyDisplayData` carries each mob's health, and `EnemyWaveLayer` draws an `EnemyHealthBar`
   above each damaged, living mob and moves the wave heading under the HUD. The presenter turns
   the health regained for clearing a wave into "+1 HP" text, which `EnemyWaveLayer` shows beside
