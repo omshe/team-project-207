@@ -107,8 +107,8 @@ As a player, I want my unfinished run saved when I exit so that I can return to 
 
 ### Continue an unfinished run — Seran Naventhan
 
-As a player, I want to continue my saved run with its wave, health, and elapsed gameplay time
-so that I can keep playing after reopening the game.
+As a player, I want to continue my saved run with its wave, health, elapsed gameplay time and
+enemies defeated so that I can keep playing after reopening the game.
 
 ### User Story 11 — Aayaan Singal
 As a player, I want to raise a shield that blocks the attacks I am facing, so that I can survive
@@ -462,12 +462,12 @@ Extensions:
 1. The game asks whether the player wants to replace it.
 2. If the player declines, they can choose another destination or cancel.
 
-3a — DevMiniTools fails to return a usable image (it cannot be reached, is busy, reports that the render failed or no longer exists, takes more than two minutes in total, or sends back something that is not a 1200 × 630 PNG).
+3a — DevMiniTools fails to return a usable image (it cannot be reached, is busy, reports that the render failed or no longer exists, takes more than two minutes in total or more than 30 seconds to finish sending any one answer, or sends back something that is not a 1200 × 630 PNG an image viewer can open).
 
-1. The game reports that the card could not be generated.
+1. The game reports that the card could not be generated, and Save Run Card can be chosen again.
 2. The game retains the same background and final statistics so the player can retry.
-3. No file is saved.
-4. If the image was still being prepared when time ran out, retrying continues that same render instead of starting another.
+3. No file is saved, a file already at the destination is left as it was, and nothing from the failed attempt is kept for the next save.
+4. If the image was still being prepared or downloaded when time ran out, retrying continues that same render instead of starting another.
 
 4a — The game cannot save the PNG.
 
@@ -512,9 +512,10 @@ Name: Quit the game
 
 Primary actor: Player
 
-Preconditions: The game is open and shows the main menu or the pause menu.
+Preconditions: The game is open and shows the main menu, the pause menu or the death screen.
 
-Trigger: The player chooses Exit on the main menu, or Quit on the pause menu.
+Trigger: The player chooses Exit on the main menu, or Quit on the pause menu or the death
+screen.
 
 Success outcome: The game window closes and the program ends.
 
@@ -582,13 +583,14 @@ Preconditions: An unfinished run is active or paused, and the player is alive.
 
 Trigger: The player requests to exit the game.
 
-Success outcome: The game closes with the current wave, health, and elapsed gameplay time
-saved for continuation.
+Success outcome: The game closes with the current wave, health, elapsed gameplay time and
+enemies defeated saved for continuation.
 
 Main success scenario:
 
 1. The player requests to exit.
-2. Gameplay stops, and the current wave, health, and elapsed gameplay time remain fixed.
+2. Gameplay stops, and the current wave, health, elapsed gameplay time and enemies defeated
+   remain fixed.
 3. The game saves that progress, replacing the previous unfinished save.
 4. The game closes.
 
@@ -609,8 +611,8 @@ Preconditions: The game is open, no run is active, and unfinished progress is av
 
 Trigger: The player chooses to continue the unfinished run.
 
-Success outcome: The saved wave restarts with the saved player health and elapsed gameplay
-time, at the normal player starting position.
+Success outcome: The saved wave restarts with the saved player health, elapsed gameplay
+time and enemies defeated, at the normal player starting position.
 
 Main success scenario:
 
@@ -619,7 +621,7 @@ Main success scenario:
 3. The player returns to the normal starting position with the saved health and elapsed time.
 4. The saved wave starts from the beginning with its normal difficulty and enemy count,
    including a boss when that wave requires one. Enemies start at full health in fresh positions.
-5. Gameplay continues, and active playtime adds to the saved total.
+5. Gameplay continues, and active playtime and enemies defeated add to the saved totals.
 
 Extensions:
 
@@ -641,8 +643,9 @@ Extensions:
 - Exiting from the main menu without starting a run leaves any existing save unchanged.
 - Starting a new run asks for confirmation before replacing unfinished progress. Cancelling
   leaves the saved run unchanged and starts nothing.
-- Quitting during wave 7 and continuing later restarts wave 7 with the health and time saved
-  at exit. Player position, enemy damage, projectiles, queued casts, knockback, and temporary
+- Quitting during wave 7 and continuing later restarts wave 7 with the health, time and
+  enemies defeated saved at exit. Enemies already defeated on wave 7 stay counted, as the time
+  already spent on it does, so the death screen and run card show the whole run. Player position, enemy damage, projectiles, queued casts, knockback, and temporary
   combat effects do not carry over. Continuing preserves the identity of the unfinished run.
 - Loading grants no extra healing, rewards, or wave advancement. A wave transition preserves
   the wave number and health together; its healing is neither lost nor awarded twice.
@@ -717,7 +720,8 @@ Main success scenario:
 2. The game stops the run: nothing in the arena moves any more.
 3. The game fixes the run's results: enemies defeated (each one counted once, including any
    still fading out), waves cleared (waves whose enemies were all defeated), and time survived
-   (time spent playing in the arena, not counting the main menu or pauses).
+   (active play time, the same total an unfinished save keeps: the main menu, pauses and time
+   while the game was closed never count).
 4. The game works out the score: 10 points for each enemy defeated plus 100 for each wave
    cleared.
 5. The game dims the arena and shows "You died" with the results, Save Run Card and Quit.
@@ -725,8 +729,10 @@ Main success scenario:
 Extensions:
 - 1a. The wizard falls before the first wave starts: the results show 0 enemies, 0 waves
   cleared and a score of 0.
+- 1b. The run was continued from an unfinished save: the results cover the whole run, so the
+  enemies defeated, waves cleared and time from before the save all count.
 - 5a. The player chooses Save Run Card: see Use Case 6.
-- 5b. The player chooses Quit: see Use Case 8.
+- 5b. The player chooses Quit: see Use Case 8. The defeated run's unfinished save is removed.
 - 5c. The player presses Escape: nothing happens; a finished run cannot be paused.
 
 ---
@@ -850,7 +856,7 @@ Position is a custom class describing their x and y coordinate.
 API ideas:
 https://goqr.me/api/doc/create-qr-code/ (share good run score as qr code)
 https://wiki.openstreetmap.org/wiki/Overpass_API? (gen new random world each game using irl places and mapping irl structures to in-game obstacles)
-https://pageshot.site/docs (share dungeon run png. We give it a snapshot of the dungeon + the run stats as text + a color gradient to overlay above the snapshot and below the text. It formats it as a single png image and returns it)
+https://tool.pagee.io.vn/api-docs (DevMiniTools HTML-to-image: share dungeon run png. We give it a snapshot of the dungeon + the run stats as text + a color gradient to overlay above the snapshot and below the text. It formats it as a single png image and returns it. We first planned PageShot; see API Usage)
 
 ## API Usage
 
@@ -998,8 +1004,9 @@ Press F3 to show or hide the mobs' hitboxes.
 
 ### Architecture (Unfinished-run progress, Seran)
 
-- `entity/RunProgress`: immutable run identity, wave to restart, remaining health, and active
-  playtime in milliseconds. Wave numbers start at one; health and elapsed time cannot be negative.
+- `entity/RunProgress`: immutable run identity, wave to restart, remaining health, active
+  playtime in milliseconds, and enemies defeated so far. Wave numbers start at one; health,
+  elapsed time and enemies defeated cannot be negative.
 - `use_case/save_run`: validates a consistent current-run snapshot and saves it through a
   storage interface. Missing or defeated runs, health above the configured maximum, and storage
   failures produce failure outputs. Saving replaces one unfinished run and preserves its identity.
@@ -1017,9 +1024,11 @@ Press F3 to show or hide the mobs' hitboxes.
   flush a temporary sibling file before atomically replacing the previous save. Failed writes
   preserve the previous save; locations without atomic replacement support report a failure.
   Missing saves return no progress without creating files. Invalid saves remain unchanged.
-- The JSON format requires `version` (currently `1`), `runId`, `waveNumber`, `health`, and
-  `elapsedMillis`. Numeric fields use whole decimal integers. Missing, repeated, unknown, or
-  incorrectly typed fields, out-of-range values, and unsupported versions are rejected.
+- The JSON format requires `version` (currently `2`), `runId`, `waveNumber`, `health`,
+  `elapsedMillis`, and `enemiesDefeated`. Version `1` saves, written before enemies defeated
+  were kept, have no `enemiesDefeated` and still load with none. Numeric fields use whole
+  decimal integers. Missing, repeated, unknown, or incorrectly typed fields, out-of-range
+  values, and unsupported versions are rejected.
   Generated saves and temporary files in `saves/` are excluded from Git.
 - `entity/RunTimer`: accumulates actual active time from monotonic timestamps, preserving
   submillisecond fractions between samples. Pause/resume excludes stopped intervals; defeat
@@ -1037,7 +1046,8 @@ Press F3 to show or hide the mobs' hitboxes.
   around the same player and wave. `Main.createRestoredSession` uses the normal spawn and saved
   health; `RunRestoration` stages complete replacements. Each replacement owns fresh cast queues
   and projectile storage, so callbacks targeting an old controller cannot cast into the new run.
-- `entity/EnemyWave` retains the saved number while a restart awaits spawning. The existing
+- `entity/EnemyWave` retains the saved number and enemies defeated while a restart awaits
+  spawning, and counts the waves before the saved one as cleared. The existing
   wave interactor uses that number for the roster, size, and speed, retries incomplete spawns,
   and awards healing only after clearing a wave. Restoration itself grants no healing.
 - `use_case/start_run/NewRunInteractor` checks for any existing saved data, including invalid
@@ -1112,31 +1122,37 @@ When the wizard's health reaches 0 the run ends and the death screen opens over 
 arena with the results. From there the player can save a shareable PNG run card rendered by the
 DevMiniTools HTML-to-image API (Use Cases 6 and 12, Issue #6).
 
-- `entity/Run`: counts the ticks the player survives and, once ended, keeps its `RunSummary`;
-  it ends at most once. `entity/RunSummary`: immutable final results (enemies defeated, waves
-  cleared, time survived) and the score rule, 10 per enemy plus 100 per cleared wave.
-  `EnemyWave.getEnemiesDefeated()` counts each defeated enemy once (fading or removed), and
+- `entity/Run`: once ended, keeps its `RunSummary`; it ends at most once. `entity/RunSummary`:
+  immutable final results (enemies defeated, waves cleared, time survived) and the score rule,
+  10 per enemy plus 100 per cleared wave. `EnemyWave.getEnemiesDefeated()` counts each defeated
+  enemy once (fading or removed, plus any defeated before a continued run was saved), and
   `getWavesCleared()` counts a wave once all its enemies are defeated.
-- `use_case/end_run`: `EndRunInteractor` runs every tick. While the player lives it counts the
-  tick; on the first tick the player has fallen it builds the `RunSummary`, ends the `Run`, and
-  presents `EndRunOutputData` once. Ticks only run in the arena, so menus and pauses never count.
+- `use_case/end_run`: `EndRunInteractor` runs every tick. On the first tick the player has
+  fallen it builds the `RunSummary`, ends the `Run`, and presents `EndRunOutputData` once. Time
+  survived is the run's `RunTimer` total, the same active play time an unfinished save keeps,
+  so pauses and menus never count and a continued run includes its saved time.
 - `use_case/save_run_card`: `SaveRunCardInteractor` reads the finished run through
   `SaveRunCardDataAccessInterface`, renders it through `RunCardRenderer` and saves it through
   `RunCardWriter` (both ports throw `RunCardException`). It renders a run's card once and
   reuses it for later saves (so a disk failure never needs a second render), ignores a request
-  made while another is running, and reports each failure through `prepareFailView`.
+  made while another is running, and reports each failure through `prepareFailView`. A failed
+  render keeps nothing and writes nothing.
 - `interface_adapter/game_over`: `EndRunController` (ticked by `GameLoop`), `EndRunPresenter`
   (formats the results into `RunResultsViewModel`, then makes `GAME_OVER` active),
   `GameOverController` (Save Run Card and Quit), and `SaveRunCardPresenter` (status line, busy
   flag and preview in `RunCardViewModel`).
-- `data_access`: `InMemoryRunDataAccessObject` (the run, its player and enemy wave),
+- `data_access`: `InMemoryRunDataAccessObject` (one run, its player, enemy wave and timer),
   `DevMiniToolsRunCardRenderer` (builds the card page with `RunCardHtml`, posts it as JSON to
   `https://tool.pagee.io.vn/api/html-to-image` with Java's `HttpClient`, checks the returned
-  job's status until it is completed, then downloads the PNG; it follows status and download
-  addresses only on the service's own origin, never submits twice in one render, goes back to
-  the same job when a retry follows a render that ran out of time, and only accepts HTTP 200
-  `image/png` that `RunCardPng` confirms is a whole, undamaged 1200 x 630 PNG), `RenderJobLimits`
-  (per-request timeout, overall deadline, poll interval and poll limit) and
+  job's status until it is completed, then downloads the PNG; each request must deliver its
+  whole answer, body included, within the per-request timeout and the time left before the
+  deadline, or it is cancelled; it follows status and download addresses only on the service's
+  own origin, never submits twice in one render, goes back to the same job when a retry follows
+  a render that ran out of time, and only accepts HTTP 200 `image/png` that `RunCardPng`
+  confirms is a whole 1200 x 630 PNG whose image data decodes), `RunCardPng` (walks the chunks
+  and their CRCs, checks the header against the PNG standard, and inflates the image data with
+  `java.util.zip` to check its checksum and that every row is there with a valid filter type),
+  `RenderJobLimits` (per-request timeout, overall deadline, poll interval and poll limit) and
   `LocalRunCardFileWriter` (writes to a temporary file beside the destination, then moves it
   into place). Only the renderer knows about jobs, polling and JSON: the use case still asks
   `RunCardRenderer` for one finished PNG.
@@ -1145,13 +1161,20 @@ DevMiniTools HTML-to-image API (Use Cases 6 and 12, Issue #6).
   disabled), `SwingRunCardDestinationChooser` (save dialog suggesting `dungeon-run.png`, adds
   `.png`, confirms replacing a file), and `ArenaSnapshot` (captures the arena as a JPEG once per
   run card, falling back to `src/main/resources/run_card/fallback-background.jpg`).
-- `app`: `GameLoop` ticks `EndRunController` after the casting update. `Main.buildGameOverPanel`
-  wires the death screen, DevMiniTools (10 s connect, 30 s per request, 120 s per render,
-  checking every 1.5 s at most 60 times, no redirects) and a daemon worker thread, which does
-  all the waiting so Swing never blocks.
+  `ScreenDeck` replaces an overlay registered again for the same screen.
+- `app`: `GameOverFeature` builds each run's End a Run and Save Run Card over that run's data
+  (`RunConfiguration.getRunData()`), so a card only ever shows the run it belongs to; the
+  death screen's Quit runs the same exit as the pause menu. `RunSurface` gives its loop the
+  run's `EndRunController` and `RunWorkspace` shows the run's death screen over its arena.
+  `GameLoop` ticks run timing, then `EndRunController`, after the casting update. The runs share
+  DevMiniTools (10 s connect, 30 s per request including its body, 120 s per render, checking
+  every 1.5 s at most 60 times, no redirects) and one daemon worker thread, which does all the
+  waiting so Swing never blocks and two saves never overlap.
 
 Not done yet: a player name on the card (the team has not chosen display name or username),
-Play again / back to the menu after a run, and using a triple-kill highlight as the background.
+Play again / back to the menu after a run, using a triple-kill highlight as the background, and
+the health bar on the frozen arena (and so on the card's background), which still shows the
+health from before the final blow because it only updates at the start of a tick.
 
 ### Architecture (Prepare a Spell)
 

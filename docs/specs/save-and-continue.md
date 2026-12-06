@@ -1,6 +1,7 @@
 # Save and continue verification
 
-An unfinished run retains its wave, remaining health, identity, and active elapsed time.
+An unfinished run retains its wave, remaining health, identity, active elapsed time, and
+enemies defeated (save format version 2; version 1 saves still load, with none).
 Continue restarts that wave at the normal player spawn with fresh combat state and no extra
 healing. The functional contract is in the
 [README](../../README.md#unfinished-run-save-behaviour).
@@ -21,6 +22,7 @@ healing. The functional contract is in the
 | Disable Continue for missing or corrupt saves, preserve corrupt data, and detect repaired data | `app/RunMenuLifecycleIntegrationTest`, `use_case/load_run/LoadRunInteractorTest` |
 | Keep the window open and preserve the previous file after a failed write; close after successful retry | `app/RunMenuLifecycleIntegrationTest`, `use_case/save_run/ExitRunInteractorTest` |
 | Reject invalid files, clean up failed replacement attempts, and preserve valid saves when writes are denied | `data_access/FileRunProgressDataAccessObjectTest` |
+| Keep enemies defeated across a save, load version 1 saves with none, and show a continued run's whole results on its death screen | `data_access/FileRunProgressDataAccessObjectTest`, `entity/RestoredEntitiesTest`, `app/RunDeathScreenIntegrationTest` |
 | Preserve the existing 960 × 640 window size | `app/RunMenuLifecycleIntegrationTest` |
 
 The lifecycle tests use temporary directories. The gameplay checks use a controlled clock
