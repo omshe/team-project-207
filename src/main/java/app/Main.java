@@ -372,12 +372,15 @@ public class Main {
         return session;
     }
 
-    /** Builds fresh entities at the normal spawn with saved health and a pending saved wave. */
+    /**
+     * Builds fresh entities at the normal spawn with saved health, a pending saved wave, and
+     * the enemies defeated before the save still counted.
+     */
     static InMemoryEnemyWaveDataAccessObject createRestoredSession(String mapName,
                                                                   TileMap terrain,
                                                                   RunProgress progress) {
         return createSession(mapName, terrain, progress.getHealth(),
-                new EnemyWave(progress.getWaveNumber()));
+                new EnemyWave(progress.getWaveNumber(), progress.getEnemiesDefeated()));
     }
 
     /** Assembles a continued run without starting its loop or replacing the current screen. */

@@ -59,4 +59,17 @@ class CurrentRunProgressTest {
         assertEquals(SAVED_HEALTH + 1, progress.getHealth());
         assertEquals(SAVED_MILLIS + 1, progress.getElapsedMillis());
     }
+
+    @Test
+    void capturesEnemiesDefeatedIncludingThoseFromBeforeTheContinue() {
+        EnemyWave wave = new EnemyWave(SAVED_WAVE, 20);
+        Enemy enemy = new Enemy(0, 0, 1, 1, 1);
+        wave.startNextWave(List.of(enemy, new Enemy(5, 0, 1, 1, 1)));
+        enemy.defeat();
+        SaveRunProgressAccessInterface source =
+                new CurrentRunProgress("run-1", player, wave, timer);
+        timer.resume(0);
+
+        assertEquals(21, source.getCurrentProgress().orElseThrow().getEnemiesDefeated());
+    }
 }

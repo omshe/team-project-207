@@ -24,13 +24,14 @@ import view.ShieldKey;
 
 /**
  * Wires a run's death screen as each run does and checks that it shows that run's whole
- * results: a continued run's time includes the time saved with it, and its waves cleared
- * include the waves before the saved one.
+ * results: a continued run's time, enemies defeated and waves cleared include what was played
+ * before it was saved, so its score is the whole run's.
  */
 class RunDeathScreenIntegrationTest {
     private static final int WORLD_SIZE = 1000;
     private static final int SAVED_WAVE = 7;
     private static final int SAVED_HEALTH = 4;
+    private static final int SAVED_ENEMIES = 23;
     private static final long SAVED_MILLIS = Duration.ofMinutes(2).plusSeconds(3).toMillis();
     private static final long MILLION = 1_000_000;
 
@@ -45,8 +46,8 @@ class RunDeathScreenIntegrationTest {
     @Test
     void continuedRunsDeathScreenShowsTheWholeRun() {
         RunConfiguration run = Main.createContinuedRun("field", terrain,
-                new RunProgress("run-1", SAVED_WAVE, SAVED_HEALTH, SAVED_MILLIS), projectiles, 0,
-                new Random(1), Main.createWaveRoster(new Random(1)), () -> now);
+                new RunProgress("run-1", SAVED_WAVE, SAVED_HEALTH, SAVED_MILLIS, SAVED_ENEMIES),
+                projectiles, 0, new Random(1), Main.createWaveRoster(new Random(1)), () -> now);
         RunResultsViewModel results = new RunResultsViewModel();
         GameLoop loop = run.createLoop(new KeyboardInput(), new ShieldKey(), new JPanel(),
                 gameOver.createEndRun(run.getRunData(), results));
@@ -64,6 +65,9 @@ class RunDeathScreenIntegrationTest {
         RunResultsState shown = results.getState();
         assertEquals("2m 07s", shown.getTimeSurvived());
         assertEquals(String.valueOf(SAVED_WAVE - 1), shown.getWavesCleared());
+        assertEquals(String.valueOf(SAVED_ENEMIES), shown.getEnemiesDefeated());
+        assertEquals(String.valueOf(SAVED_ENEMIES * 10 + (SAVED_WAVE - 1) * 100),
+                shown.getScore());
         assertNotNull(run.getRunData().getFinishedRun());
         assertEquals(Duration.ofMillis(SAVED_MILLIS + 4001),
                 run.getRunData().getFinishedRun().getTimeSurvived());

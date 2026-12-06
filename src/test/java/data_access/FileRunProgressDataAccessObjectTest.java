@@ -38,10 +38,14 @@ class FileRunProgressDataAccessObjectTest {
     private static final int SAVED_WAVE = 7;
     private static final int SAVED_HEALTH = 42;
     private static final long SAVED_MILLIS = 9007199254740993L;
+    private static final int SAVED_ENEMIES = 31;
     private static final String VALID_JSON = "{\"version\":1,\"runId\":\"run-1\","
             + "\"waveNumber\":7,\"health\":42,\"elapsedMillis\":9007199254740993}";
-    private static final Set<String> FIELD_NAMES =
-            Set.of("version", "runId", "waveNumber", "health", "elapsedMillis");
+    private static final String VALID_V2_JSON = "{\"version\":2,\"runId\":\"run-1\","
+            + "\"waveNumber\":7,\"health\":42,\"elapsedMillis\":9007199254740993,"
+            + "\"enemiesDefeated\":31}";
+    private static final Set<String> FIELD_NAMES = Set.of("version", "runId", "waveNumber",
+            "health", "elapsedMillis", "enemiesDefeated");
 
     @TempDir
     private Path projectDirectory;
@@ -106,14 +110,16 @@ class FileRunProgressDataAccessObjectTest {
     @Test
     void savesVersionedJsonAndLoadsExactValuesThroughFreshStorage()
             throws SaveRunException, LoadRunException, IOException {
-        RunProgress progress = new RunProgress("run-1", SAVED_WAVE, SAVED_HEALTH, SAVED_MILLIS);
+        RunProgress progress = new RunProgress("run-1", SAVED_WAVE, SAVED_HEALTH, SAVED_MILLIS,
+                SAVED_ENEMIES);
         SaveRunDataAccessInterface writer = storage;
 
         writer.save(progress);
 
         JsonObject json = JsonParser.parseString(Files.readString(savePath)).getAsJsonObject();
         assertEquals(FIELD_NAMES, json.keySet());
-        assertEquals(1, json.get("version").getAsInt());
+        assertEquals(2, json.get("version").getAsInt());
+        assertEquals(SAVED_ENEMIES, json.get("enemiesDefeated").getAsInt());
         assertTrue(json.getAsJsonPrimitive("runId").isString());
         assertTrue(json.getAsJsonPrimitive("elapsedMillis").isNumber());
         LoadRunDataAccessInterface reader = new FileRunProgressDataAccessObject(projectDirectory);
@@ -207,7 +213,7 @@ class FileRunProgressDataAccessObjectTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "version|0", "version|2", "version|-1", "version|1.0", "version|1e0",
+            "version|0", "version|2", "version|3", "version|-1", "version|1.0", "version|1e0",
             "version|2147483648", "version|\"1\"", "version|null",
             "runId|null", "runId|42", "runId|false", "runId|\"\"", "runId|\"   \"",
             "waveNumber|0", "waveNumber|-1", "waveNumber|7.5", "waveNumber|7e0",
@@ -222,6 +228,42 @@ class FileRunProgressDataAccessObjectTest {
         json.add(field, JsonParser.parseString(value));
 
         assertRejectedUnchanged(json.toString());
+    }
+
+    @Test
+    void loadsFirstVersionSavesWithNoEnemiesDefeated() throws IOException, LoadRunException {
+        writeJson(VALID_JSON);
+
+        RunProgress loaded = storage.load().orElseThrow();
+
+        assertProgress(new RunProgress("run-1", SAVED_WAVE, SAVED_HEALTH, SAVED_MILLIS), loaded);
+        assertEquals(0, loaded.getEnemiesDefeated());
+    }
+
+    @Test
+    void loadsSecondVersionSavesWithTheirEnemiesDefeated() throws IOException, LoadRunException {
+        writeJson(VALID_V2_JSON);
+
+        assertEquals(SAVED_ENEMIES, storage.load().orElseThrow().getEnemiesDefeated());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "2147483648", "3.5", "\"3\"", "null"})
+    void rejectsInvalidEnemiesDefeated(String value) throws IOException {
+        JsonObject json = JsonParser.parseString(VALID_V2_JSON).getAsJsonObject();
+        json.add("enemiesDefeated", JsonParser.parseString(value));
+
+        assertRejectedUnchanged(json.toString());
+    }
+
+    @Test
+    void enemiesDefeatedBelongOnlyToSecondVersionSaves() throws IOException {
+        JsonObject missing = JsonParser.parseString(VALID_V2_JSON).getAsJsonObject();
+        missing.remove("enemiesDefeated");
+        assertRejectedUnchanged(missing.toString());
+        JsonObject early = JsonParser.parseString(VALID_JSON).getAsJsonObject();
+        early.addProperty("enemiesDefeated", SAVED_ENEMIES);
+        assertRejectedUnchanged(early.toString());
     }
 
     @Test
@@ -362,5 +404,6 @@ class FileRunProgressDataAccessObjectTest {
         assertEquals(expected.getWaveNumber(), actual.getWaveNumber());
         assertEquals(expected.getHealth(), actual.getHealth());
         assertEquals(expected.getElapsedMillis(), actual.getElapsedMillis());
+        assertEquals(expected.getEnemiesDefeated(), actual.getEnemiesDefeated());
     }
 }
