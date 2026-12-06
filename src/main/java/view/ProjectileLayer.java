@@ -58,16 +58,22 @@ public final class ProjectileLayer {
      * @throws IllegalStateException if a displayed spell has no registered sprite
      */
     public void paint(Graphics2D graphics, int panelHeight) {
+        CastSpellState state = paintWorld(graphics);
+        paintHud(graphics, panelHeight, state);
+    }
+
+    /** Advances impact playback once and draws world effects using a single casting snapshot. */
+    CastSpellState paintWorld(Graphics2D graphics) {
         List<ProjectileImpactDisplayData> newImpacts = viewModel.drainImpacts();
         CastSpellState state = viewModel.getState();
 
         for (ProjectileImpactDisplayData impact : newImpacts) {
             activeImpacts.add(new ImpactPlayback(
-                    impact, spriteFor(impact.getSpellId()), state.getAnimationTick()));
+                    impact, spriteFor(impact.getProjectileTypeId()), state.getAnimationTick()));
         }
 
         for (ProjectileDisplayData projectile : state.getProjectiles()) {
-            spriteFor(projectile.getSpellId()).drawFlight(
+            spriteFor(projectile.getProjectileTypeId()).drawFlight(
                     graphics, projectile, state.getAnimationTick());
         }
 
@@ -88,6 +94,10 @@ public final class ProjectileLayer {
             }
         }
 
+        return state;
+    }
+
+    void paintHud(Graphics2D graphics, int panelHeight, CastSpellState state) {
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
             copy.setColor(Color.ORANGE);

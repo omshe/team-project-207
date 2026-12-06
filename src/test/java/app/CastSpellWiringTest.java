@@ -33,6 +33,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.cast_spell.CastSpellInteractor;
+import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.EdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
@@ -49,7 +50,7 @@ class CastSpellWiringTest {
     private final EnemyWaveViewModel enemyViewModel = new EnemyWaveViewModel();
     private final GameViewModel gameViewModel =
             new GameViewModel(new GameState(456, 296, 48,
-                    PlayerAnimation.IDLE, player.isFacingLeft(), 0));
+                    PlayerAnimation.IDLE, player.isFacingLeft(), 0, 10, 10));
     private final InMemoryCastSpellDataAccessObject storage =
             new InMemoryCastSpellDataAccessObject(player, wave);
     private final KeyboardInput keyboard = new KeyboardInput();
@@ -65,7 +66,8 @@ class CastSpellWiringTest {
         CastSpellController casting = new CastSpellController(
                 new CastSpellInteractor(storage, presenter,
                         Map.of(fireball.getId(), fireball), 8, 24, 16),
-                new UpdateProjectilesInteractor(storage, presenter, 960, 640));
+                new UpdateProjectilesInteractor(storage, presenter, 960, 640,
+                        Map.of("fireball", new TerminalImpactBehavior())));
 
         GameController movement = new GameController(
                 new UpdateGameInteractor(player, () -> TestTerrain.openGround(30, 20),
@@ -138,6 +140,8 @@ class CastSpellWiringTest {
     /** Flight passes its original aim point and eventually exits without an impact. */
     @Test
     void flightContinuesPastAimUntilWorldExit() throws Exception {
+        // Waves now start on the first tick; keep the only mob in a corner, out of the shot.
+        wave.startNextWave(List.of(new Enemy("slime", 16, 16, 56, 34, 0, 1)));
         press(500, 320);
 
         for (int i = 0; i < 5; i++) {

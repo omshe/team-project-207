@@ -18,6 +18,13 @@ public interface UpdateProjectilesDataAccessInterface {
     List<Projectile> getProjectiles();
 
     /**
+     * Stores one newborn secondary projectile on the game-loop thread.
+     *
+     * @param projectile non-null projectile to add once after the original update iteration
+     */
+    void addProjectile(Projectile projectile);
+
+    /**
      * Removes a stored projectile, identified by its object identity.
      *
      * @param projectile the projectile to remove
@@ -32,4 +39,11 @@ public interface UpdateProjectilesDataAccessInterface {
      * @return the current enemies to check for projectile contact
      */
     List<Enemy> getEnemies();
+
+    /**
+     * Returns whether the session's player has been defeated, which ends the game.
+     *
+     * @return {@code true} once the shared player's health has reached 0
+     */
+    boolean isPlayerDefeated();
 }

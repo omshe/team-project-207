@@ -1,17 +1,20 @@
 package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import data_access.CachingMapDataAccessObject;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
 import data_access.InMemoryUpdateGameDataAccessObject;
+import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
 import entity.Player;
+import entity.TileMap;
+import interface_adapter.camera.CameraViewport;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.cast_spell.CastSpellPresenter;
 import interface_adapter.cast_spell.CastSpellViewModel;
@@ -33,19 +36,23 @@ import java.util.Map;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import use_case.cast_spell.CastSpellInteractor;
+import use_case.cast_spell.TerminalImpactBehavior;
 import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.EdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.MobWaveSettings;
-import use_case.load_map.MapDataAccessInterface;
 import use_case.load_map.MapLoadingException;
 import use_case.update_game.UpdateGameInteractor;
+import view.ArrowSprite;
+import view.EnemyHealthBar;
 import view.EnemyWaveLayer;
 import view.FireballSprite;
 import view.GamePanel;
+import view.HealEffectSprite;
 import view.KeyboardInput;
 import view.MapLayer;
 import view.MouseCastInput;
+import view.PlayerHealthHud;
 import view.PlayerSprite;
 import view.ProjectileLayer;
 import view.SlimeSprite;
@@ -55,8 +62,7 @@ class MapMovementIntegrationTest {
     @Test
     void supportsWasdAndArrowKeysWithTheMapVisible() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            MapDataAccessInterface maps = newMaps();
-            MapLayer layer = loadMap(maps);
+            MapLayer layer = loadMap();
             int[][] cases = {
                     {KeyEvent.VK_W, 0, -4}, {KeyEvent.VK_UP, 0, -4},
                     {KeyEvent.VK_S, 0, 4}, {KeyEvent.VK_DOWN, 0, 4},
@@ -66,14 +72,16 @@ class MapMovementIntegrationTest {
             for (int[] movement : cases) {
                 Player player = new Player(456, 296, 48, 4);
                 GameViewModel model = new GameViewModel(new GameState(456, 296, 48,
-                        PlayerAnimation.IDLE, false, 0));
+                        PlayerAnimation.IDLE, false, 0, 10, 10));
                 GameController controller = new GameController(new UpdateGameInteractor(
-                        player, arena(maps), 960, 640, new GamePresenter(model)));
+                        player, levelOneArena(), 960, 640, new GamePresenter(model)));
                 EnemyWaveViewModel enemies = new EnemyWaveViewModel();
                 final EnemyWaveController enemyController = enemyController(player, enemies);
                 GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
-                        new EnemyWaveLayer(enemies, new SlimeSprite()),
-                        emptyProjectiles(), 960, 640);
+                        new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
+                                new EnemyHealthBar(), new ArrowSprite()),
+                        emptyProjectiles(), new PlayerHealthHud(), new HealEffectSprite(),
+                        960, 640);
                 KeyboardInput keyboard = new KeyboardInput();
 
                 keyboard.keyPressed(key(panel, KeyEvent.KEY_PRESSED, movement[0]));
@@ -101,16 +109,16 @@ class MapMovementIntegrationTest {
     void stopsTheWizardAtTheWaterEdge() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             // Water starts at column 22 (x = 704) on rows 4 and 5 of level1.txt.
-            MapDataAccessInterface maps = newMaps();
-            MapLayer layer = loadMap(maps);
+            MapLayer layer = loadMap();
             Player player = new Player(650, 128, 48, 4);
             GameViewModel model = new GameViewModel(new GameState(650, 128, 48,
-                    PlayerAnimation.IDLE, false, 0));
+                    PlayerAnimation.IDLE, false, 0, 10, 10));
             GameController controller = new GameController(new UpdateGameInteractor(
-                    player, arena(maps), 960, 640, new GamePresenter(model)));
+                    player, levelOneArena(), 960, 640, new GamePresenter(model)));
             GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
-                    new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite()),
-                    emptyProjectiles(), 960, 640);
+                    new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
+                            new EnemyHealthBar(), new ArrowSprite()),
+                    emptyProjectiles(), new PlayerHealthHud(), new HealEffectSprite(), 960, 640);
             KeyboardInput keyboard = new KeyboardInput();
 
             keyboard.keyPressed(key(panel, KeyEvent.KEY_PRESSED, KeyEvent.VK_D));
@@ -132,10 +140,9 @@ class MapMovementIntegrationTest {
         Player player = new Player(648, 136, 48, 4);
         EnemyWave wave = new EnemyWave();
         GameViewModel game = new GameViewModel(new GameState(648, 136, 48,
-                PlayerAnimation.IDLE, false, 0));
-        MapDataAccessInterface maps = newMaps();
+                PlayerAnimation.IDLE, false, 0, 10, 10));
         GameController movement = new GameController(new UpdateGameInteractor(
-                player, arena(maps), 960, 640, new GamePresenter(game)));
+                player, levelOneArena(), 960, 640, new GamePresenter(game)));
         EnemyWaveViewModel enemies = new EnemyWaveViewModel();
         EnemyWaveController waves = enemyController(player, wave, enemies);
         CastSpellViewModel spells = new CastSpellViewModel();
@@ -146,14 +153,16 @@ class MapMovementIntegrationTest {
         CastSpellController casting = new CastSpellController(
                 new CastSpellInteractor(data, presenter, Map.of(fireball.getId(), fireball),
                         8, 24, 16),
-                new UpdateProjectilesInteractor(data, presenter, 960, 640));
+                new UpdateProjectilesInteractor(data, presenter, 960, 640,
+                        Map.of("fireball", new TerminalImpactBehavior())));
         GamePanel[] panel = new GamePanel[1];
         BufferedImage[] before = new BufferedImage[1];
         SwingUtilities.invokeAndWait(() -> {
-            panel[0] = new GamePanel(game, PlayerSprite.wizard(), loadMap(maps),
-                    new EnemyWaveLayer(enemies, new SlimeSprite()),
+            panel[0] = new GamePanel(game, PlayerSprite.wizard(), loadMap(),
+                    new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
+                            new EnemyHealthBar(), new ArrowSprite()),
                     new ProjectileLayer(spells, Map.of(fireball.getId(), new FireballSprite())),
-                    960, 640);
+                    new PlayerHealthHud(), new HealEffectSprite(), 960, 640);
             panel[0].addMouseListener(new MouseCastInput(casting, fireball.getId()));
             before[0] = paint(panel[0]);
             panel[0].dispatchEvent(new MouseEvent(panel[0], MouseEvent.MOUSE_PRESSED,
@@ -183,6 +192,92 @@ class MapMovementIntegrationTest {
         });
     }
 
+    @Test
+    void movementUsesDungeonCoordinatesAtSpawnAndAtTheFarBoundary() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                .load("dungeon1.txt");
+        Player player = Main.createSession("dungeon1.txt", dungeon).getPlayer();
+        GameViewModel model = playerViewModel(player);
+        GameController movement = Main.createMovementController(player, dungeon, model);
+        movement.tick(false, false, false, true);
+        assertEquals(1892, model.getState().getPlayerX());
+        assertEquals(1472, model.getState().getPlayerY());
+
+        Player atEdge = new Player(dungeon.getWidthInPixels() - player.getSize(),
+                dungeon.getHeightInPixels() - player.getSize(), player.getSize(), 4);
+        GameController edgeMovement = Main.createMovementController(atEdge, dungeon, model);
+        edgeMovement.tick(false, true, false, true);
+        assertEquals(3984, model.getState().getPlayerX());
+        assertEquals(2640, model.getState().getPlayerY());
+    }
+
+    @Test
+    void dungeonViewCentresTheWizardAndShowsPaddingBeyondTheOriginalCorner() throws Exception {
+        FileMapDataAccessObject maps = new FileMapDataAccessObject(MapBuilder.standardTileTypes(),
+                32);
+        TileMap dungeon = maps.load("dungeon1.txt");
+        Player player = Main.createSession("dungeon1.txt", dungeon).getPlayer();
+        GameViewModel model = playerViewModel(player);
+        SwingUtilities.invokeAndWait(() -> {
+            MapLayer map = new MapBuilder().build(maps, "dungeon1.txt", 32, error -> fail(error));
+            EnemyWaveLayer mobs = new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of(),
+                    new EnemyHealthBar(), new ArrowSprite());
+            GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), map, mobs,
+                    emptyProjectiles(), new PlayerHealthHud(), new HealEffectSprite(), 960, 640);
+            panel.followPlayer();
+            BufferedImage start = paint(panel);
+            CameraViewport camera = panel.getDisplayedViewport();
+            assertEquals(480, camera.toScreenX(player.getX() + player.getSize() / 2.0));
+            assertEquals(320, camera.toScreenY(player.getY() + player.getSize() / 2.0));
+            assertNotEquals(Color.BLACK.getRGB(), start.getRGB(700, 480));
+
+            model.setState(new GameState(3504, 2320, player.getSize(), PlayerAnimation.IDLE,
+                    false, 0, player.getHealth(), player.getMaxHealth()));
+            BufferedImage corner = paint(panel);
+            assertNotEquals(Color.BLACK.getRGB(), corner.getRGB(700, 480));
+            assertEquals(480, panel.getDisplayedViewport().toScreenX(3528));
+            assertEquals(320, panel.getDisplayedViewport().toScreenY(2344));
+        });
+    }
+
+    @Test
+    void fireballFliesPastTheDungeonViewportUntilItLeavesTheWorld() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                .load("dungeon1.txt");
+        InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt", dungeon);
+        CameraViewport camera = new CameraViewport(playerViewModel(session.getPlayer()).getState(),
+                960, 640);
+        FireballSpell fireball = new FireballSpell();
+        CastSpellViewModel spells = new CastSpellViewModel();
+        CastSpellController casting = Main.createCastController(session.getPlayer(),
+                session.getEnemyWave(), dungeon, spells,
+                Main.createProjectileConfiguration(fireball, new CrystalBurstSpell()));
+
+        casting.queueScreenCast(fireball.getId(), camera, camera.getWidth() - 1,
+                camera.getHeight() / 2);
+        casting.tick();
+        assertEquals(1, spells.getState().getProjectiles().size());
+        double lastRight = 0;
+        for (int tick = 0; tick < dungeon.getWidthInPixels(); tick++) {
+            if (spells.getState().getProjectiles().isEmpty()) {
+                break;
+            }
+            ProjectileDisplayData shot = spells.getState().getProjectiles().get(0);
+            lastRight = shot.getCenterX() + shot.getWidth() / 2;
+            assertTrue(lastRight <= dungeon.getWidthInPixels());
+            casting.tick();
+        }
+        assertTrue(lastRight > camera.toWorldX(camera.getWidth()));
+        assertEquals(dungeon.getWidthInPixels(), lastRight, 8);
+        assertTrue(spells.getState().getProjectiles().isEmpty());
+    }
+
+    private static GameViewModel playerViewModel(Player player) {
+        return new GameViewModel(new GameState((int) player.getX(), (int) player.getY(),
+                player.getSize(), PlayerAnimation.IDLE, false, 0,
+                player.getHealth(), player.getMaxHealth()));
+    }
+
     private static ProjectileLayer emptyProjectiles() {
         return new ProjectileLayer(new CastSpellViewModel(), Map.of());
     }
@@ -207,20 +302,17 @@ class MapMovementIntegrationTest {
         assertTrue(opaquePixels > 0, "The wizard should be drawn above the terrain.");
     }
 
-    /** Builds a map source like Main's: the file is read once and every caller shares it. */
-    private static MapDataAccessInterface newMaps() {
-        return new CachingMapDataAccessObject(
-                new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32));
-    }
-
-    private static MapLayer loadMap(MapDataAccessInterface maps) {
-        return new MapBuilder().build(maps, "level1.txt", 32,
+    private static MapLayer loadMap() {
+        return new MapBuilder().build("level1.txt", 32,
                 Map.of(0, "/tiles/water.png", 1, "/tiles/dirt.png"), message -> fail(message));
     }
 
-    private static InMemoryUpdateGameDataAccessObject arena(MapDataAccessInterface maps) {
+    /** Gives the movement use case the same level1.txt terrain that {@link #loadMap} draws. */
+    private static InMemoryUpdateGameDataAccessObject levelOneArena() {
         try {
-            return new InMemoryUpdateGameDataAccessObject(maps.load("level1.txt"));
+            return new InMemoryUpdateGameDataAccessObject(
+                    new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                            .load("level1.txt"));
         } catch (MapLoadingException error) {
             return fail(error.getMessage());
         }

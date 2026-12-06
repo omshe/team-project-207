@@ -11,6 +11,7 @@ import entity.Enemy;
 import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
+import entity.Shield;
 import entity.TestTerrain;
 import entity.TileMap;
 import java.util.ArrayList;
@@ -63,6 +64,7 @@ class GenerateMobWavesInteractorTest {
 
     /** In-memory stand-in for the data access layer. */
     private static class InMemorySession implements GenerateMobWavesDataAccessInterface {
+        private final Shield shield = new Shield();
         private final Player player;
         private final EnemyWave wave;
         private final List<Hitbox> unwalkableAreas = new ArrayList<>();
@@ -90,6 +92,11 @@ class GenerateMobWavesInteractorTest {
                 }
             }
             return true;
+        }
+
+        @Override
+        public Shield getShield() {
+            return shield;
         }
     }
 
@@ -160,31 +167,24 @@ class GenerateMobWavesInteractorTest {
         }
     }
 
-    // ----- Trigger (main step 1, extension 1a) -----
+    // ----- Trigger (main step 1) -----
 
     @Test
-    void idleTicksBeforeTheEncounterSpawnNothing() {
-        idleTicks(120);
-        assertFalse(wave.hasStarted());
-        assertEquals(120, presenter.successes.size());
-        assertEquals(0, presenter.lastOutput.getWaveNumber());
-        assertTrue(presenter.lastOutput.getEnemies().isEmpty());
+    void firstUpdateStartsWaveOneEvenWhileThePlayerStandsStill() {
+        tick(0, 0);
+        assertTrue(wave.hasStarted());
+        assertEquals(1, presenter.successes.size());
+        assertEquals(1, presenter.lastOutput.getWaveNumber());
         assertTrue(presenter.failures.isEmpty());
     }
 
     @Test
-    void firstMovementStartsWaveOneWithTheConfiguredCount() {
+    void firstUpdateStartsWaveOneWithTheConfiguredCount() {
         tick(1, 0);
         assertEquals(1, wave.getWaveNumber());
         assertEquals(3, wave.getActiveEnemies().size());
         assertEquals(1, presenter.lastOutput.getWaveNumber());
         assertEquals(3, presenter.lastOutput.getEnemies().size());
-    }
-
-    @Test
-    void anyNonZeroDirectionCountsAsMovement() {
-        tick(0, -1);
-        assertTrue(wave.hasStarted());
     }
 
     @Test
@@ -246,7 +246,8 @@ class GenerateMobWavesInteractorTest {
 
         tick(1, 0);
 
-        assertEquals(1, strategy.calls);
+        // Each mob may have its own size, so the strategy is asked once per mob, at its size.
+        assertEquals(3, strategy.calls);
         assertEquals(48, strategy.askedWidth, 0);
         assertEquals(48, strategy.askedHeight, 0);
         assertEquals(WORLD_WIDTH, strategy.askedWorldWidth, 0);
@@ -334,9 +335,9 @@ class GenerateMobWavesInteractorTest {
         interactor = interactorWith(strategy, new MobWaveSettings(1, 48, 48, ENEMY_SPEED),
                 WORLD_WIDTH, WORLD_HEIGHT);
 
-        tick(1, 0);
+        tick(0, 0);
         assertFalse(wave.hasStarted());
-        // The player stops moving, but the triggered wave is still due, so it is retried.
+        // The first wave stays due, so it is retried on every update.
         tick(0, 0);
         assertEquals(2, strategy.calls);
         assertFalse(wave.hasStarted());
@@ -503,6 +504,20 @@ class GenerateMobWavesInteractorTest {
         double deltaX = first.getCenterX() - second.getCenterX();
         double deltaY = first.getCenterY() - second.getCenterY();
         return Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+    }
+
+    @Test
+    void hurtEnemyCountsTicksSinceItsHurtAndReportsThem() {
+        Enemy tough = new Enemy("slime", 100, 100, 56, 34, 0, 3);
+        wave.startNextWave(List.of(tough));
+        tough.takeDamage(1);
+
+        tick(0, 0);
+        tick(0, 0);
+
+        EnemyOutputData reported = presenter.lastOutput.getEnemies().get(0);
+        assertTrue(reported.hasBeenHurt());
+        assertEquals(2, reported.getTicksSinceHurt());
     }
 
     // ----- No stacking: living enemies keep their spacing -----

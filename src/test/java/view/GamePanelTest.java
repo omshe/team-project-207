@@ -1,6 +1,7 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import interface_adapter.cast_spell.CastSpellViewModel;
@@ -23,6 +24,39 @@ import org.junit.jupiter.api.Test;
 
 /** Checks the panel's layer order, state updates and listener lifecycle on Swing's thread. */
 class GamePanelTest {
+    @Test
+    void scrollsTerrainAndMobsWhileTheWizardAndWaveHeadingStayInPlace() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GameViewModel game = new GameViewModel(state(0, 0, 16));
+            EnemyWaveViewModel waves = new EnemyWaveViewModel();
+            waves.setState(new EnemyWaveState("Wave 1", "",
+                    List.of(new EnemyDisplayData(40, 12, 56, 34, false, false, false, 0, 1, 1,
+                            "slime", false, 0)), 0, List.of(), "", 0));
+            EnemyWaveLayer mobs = new EnemyWaveLayer(waves, Map.of("slime", new SlimeSprite()),
+                    new EnemyHealthBar(), new ArrowSprite());
+            mobs.toggleHitboxOverlay();
+            GamePanel panel = panel(game, 240, 200,
+                    new MapLayer(loadedMap(), new MapRenderer(new RecordingImages())), mobs);
+            panel.followPlayer();
+            assertNull(panel.getDisplayedViewport());
+            BufferedImage first = paint(panel);
+            assertEquals(Color.GREEN.getRGB(), first.getRGB(133, 94));
+            assertEquals(Color.CYAN.getRGB(), first.getRGB(152, 104));
+            assertEquals(Color.WHITE.getRGB(), first.getRGB(120, 100));
+            assertTrue(hasWhiteText(first, 12, 120, 75, 145));
+
+            game.setState(state(32, 0, 16));
+            BufferedImage next = paint(panel);
+            assertEquals(Color.BLUE.getRGB(), next.getRGB(133, 94));
+            assertEquals(Color.CYAN.getRGB(), next.getRGB(135, 104));
+            assertEquals(Color.WHITE.getRGB(), next.getRGB(120, 100));
+            assertTrue(hasWhiteText(next, 12, 120, 75, 145));
+            assertEquals(Color.BLACK.getRGB(), next.getRGB(0, 0));
+            panel.setSize(200, 160);
+            assertNull(panel.getDisplayedViewport());
+        });
+    }
+
     @Test
     void drawsLoadedMapBehindThePlayerWithoutStretchingIt() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -177,7 +211,8 @@ class GamePanelTest {
             int repaintCount = panel.repaints;
 
             enemies.setState(new EnemyWaveState("", "",
-                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0)), 0));
+                    List.of(new EnemyDisplayData(0, 32, 56, 34, false, false, false, 0, 1, 1,
+                            "slime", false, 0)), 0, List.of(), "", 0));
 
             assertEquals(repaintCount + 1, panel.repaints);
             BufferedImage after = paint(panel);
@@ -199,14 +234,31 @@ class GamePanelTest {
         });
     }
 
+    @Test
+    void arenaLooksTheSameOnceThePlayerIsDefeated() throws Exception {
+        // The death screen dims the arena from its own overlay, so the arena itself (which is
+        // also the run card's background) is drawn without any shading.
+        SwingUtilities.invokeAndWait(() -> {
+            GameViewModel game = new GameViewModel(state(0, 0, 16));
+            GamePanel panel = panel(game, 128, 96,
+                    new MapLayer(loadedMap(), new MapRenderer(new RecordingImages())),
+                    emptyEnemyLayer());
+            assertEquals(Color.BLUE.getRGB(), paint(panel).getRGB(20, 40));
+
+            game.setState(new GameState(0, 0, 16, PlayerAnimation.IDLE, false, 0, 0, 10));
+
+            assertEquals(Color.BLUE.getRGB(), paint(panel).getRGB(20, 40));
+        });
+    }
+
     private static GameState state(int x, int y, int size) {
-        return new GameState(x, y, size, PlayerAnimation.IDLE, false, 0);
+        return new GameState(x, y, size, PlayerAnimation.IDLE, false, 0, 10, 10);
     }
 
     private static GamePanel panel(GameViewModel game, int width, int height,
                                   MapLayer map, EnemyWaveLayer enemies) {
         return new GamePanel(game, new BoxPlayerSprite(), map, enemies,
-                emptyProjectileLayer(), width, height);
+                emptyProjectileLayer(), new NoHud(), new HealEffectSprite(), width, height);
     }
 
     private static ProjectileLayer emptyProjectileLayer() {
@@ -214,7 +266,8 @@ class GamePanelTest {
     }
 
     private static EnemyWaveLayer emptyEnemyLayer() {
-        return new EnemyWaveLayer(new EnemyWaveViewModel(), new SlimeSprite());
+        return new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
+                new EnemyHealthBar(), new ArrowSprite());
     }
 
     private static MapViewModel loadedMap() {
@@ -268,14 +321,23 @@ class GamePanelTest {
         }
     }
 
+    /** Draws no health HUD, so layer-order checks can use the top-left pixels. */
+    private static final class NoHud extends PlayerHealthHud {
+        @Override
+        public void draw(Graphics2D graphics, GameState state) {
+            // Intentionally empty: these tests are about the other layers.
+        }
+    }
+
     /** Records repaint requests to check listener registration without opening a window. */
     private static final class CountingPanel extends GamePanel {
         private int repaints;
 
         private CountingPanel(GameViewModel game, MapLayer layer, EnemyWaveViewModel enemies) {
             super(game, new BoxPlayerSprite(), layer,
-                    new EnemyWaveLayer(enemies, new SlimeSprite()),
-                    emptyProjectileLayer(), 128, 96);
+                    new EnemyWaveLayer(enemies, Map.of("slime", new SlimeSprite()),
+                            new EnemyHealthBar(), new ArrowSprite()),
+                    emptyProjectileLayer(), new NoHud(), new HealEffectSprite(), 128, 96);
         }
 
         @Override

@@ -1,0 +1,1955 @@
+{
+  "schema_version": "spellcnn-preprocessing-fixtures/1",
+  "dataset_hash": "df856b5bab1485d4d124c6afd303f987956f93e9cf09e86f6b3488c84c2514f4",
+  "preprocess": {
+    "version": "vector-64-v1",
+    "size": 64,
+    "ink_extent": 50,
+    "stroke_width": 2.0,
+    "supersampling": 4,
+    "background": 0,
+    "foreground": 255,
+    "aspect_ratio": "preserve",
+    "pen_up_join": false
+  },
+  "count": 18,
+  "scope": "Public Quick Draw source-calibration fixtures2perclass plus2square-derivedtraining fixtures; no player or final-source-test data. Strokes already include square derivation; apply only render_angle_degrees then shared fit.",
+  "images_file": "fixture-images.npy",
+  "images_sha256": "1a99c568e069d01b931b1784c3710da8bcedb6eac5238f6a33a002ffdef53a1d",
+  "labels_file": "fixture-labels.npy",
+  "labels_sha256": "76bf7da3d5679286b2d6a8878307fcc861f33a6c54ed0d568751000dcb4046c4",
+  "fixtures": [
+    {
+      "sample_id": "zigzag:6227102128930816",
+      "label": 0,
+      "source_class": "zigzag",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            5,
+            20
+          ],
+          [
+            40,
+            16
+          ],
+          [
+            103,
+            2
+          ],
+          [
+            131,
+            2
+          ],
+          [
+            124,
+            12
+          ],
+          [
+            76,
+            44
+          ],
+          [
+            33,
+            81
+          ],
+          [
+            1,
+            116
+          ],
+          [
+            2,
+            119
+          ],
+          [
+            68,
+            94
+          ],
+          [
+            131,
+            77
+          ],
+          [
+            208,
+            62
+          ],
+          [
+            255,
+            62
+          ]
+        ]
+      ],
+      "render_angle_degrees": 31.14939507,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "3a089184ef2bd9c4e387f8e5217c17636c117cef6cde11a346cbcda4ceee0a81",
+      "geometry_features": {
+        "fireball_area_ratio": 0.172089,
+        "fireball_coverage": 0.68867345,
+        "fireball_gap": 0.9102833,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "zigzag:6436904843083776",
+      "label": 0,
+      "source_class": "zigzag",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            0,
+            164
+          ],
+          [
+            23,
+            89
+          ],
+          [
+            33,
+            87
+          ],
+          [
+            41,
+            94
+          ],
+          [
+            54,
+            159
+          ],
+          [
+            59,
+            176
+          ],
+          [
+            61,
+            176
+          ],
+          [
+            117,
+            56
+          ],
+          [
+            146,
+            15
+          ],
+          [
+            155,
+            56
+          ],
+          [
+            160,
+            113
+          ],
+          [
+            176,
+            88
+          ],
+          [
+            185,
+            64
+          ],
+          [
+            212,
+            9
+          ],
+          [
+            220,
+            0
+          ],
+          [
+            226,
+            36
+          ],
+          [
+            234,
+            133
+          ],
+          [
+            255,
+            90
+          ]
+        ],
+        [
+          [
+            255,
+            90
+          ],
+          [
+            255,
+            90
+          ]
+        ]
+      ],
+      "render_angle_degrees": 25.28323431,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "e0931cb52bb517df62fa5f80cbe5db71869f2bfc4143a7bc9dc958ee56c23575",
+      "geometry_features": {
+        "fireball_area_ratio": 0.2736898,
+        "fireball_coverage": 0.78124971,
+        "fireball_gap": 0.88204733,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "star:4616644418600960",
+      "label": 1,
+      "source_class": "star",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            67,
+            86
+          ],
+          [
+            78,
+            76
+          ],
+          [
+            95,
+            50
+          ],
+          [
+            139,
+            3
+          ],
+          [
+            153,
+            0
+          ],
+          [
+            156,
+            9
+          ],
+          [
+            152,
+            76
+          ],
+          [
+            153,
+            107
+          ],
+          [
+            158,
+            111
+          ],
+          [
+            177,
+            115
+          ],
+          [
+            226,
+            122
+          ],
+          [
+            216,
+            136
+          ],
+          [
+            170,
+            172
+          ],
+          [
+            191,
+            248
+          ],
+          [
+            188,
+            250
+          ],
+          [
+            146,
+            223
+          ],
+          [
+            113,
+            184
+          ],
+          [
+            92,
+            196
+          ],
+          [
+            81,
+            207
+          ],
+          [
+            53,
+            226
+          ],
+          [
+            31,
+            248
+          ],
+          [
+            19,
+            255
+          ],
+          [
+            53,
+            200
+          ],
+          [
+            82,
+            169
+          ],
+          [
+            50,
+            172
+          ],
+          [
+            4,
+            182
+          ],
+          [
+            0,
+            182
+          ],
+          [
+            1,
+            178
+          ],
+          [
+            23,
+            155
+          ],
+          [
+            60,
+            130
+          ],
+          [
+            107,
+            66
+          ]
+        ]
+      ],
+      "render_angle_degrees": 247.16394168,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "141fafc1263bb4fc1b72c38ceb2745be614d2ae398dac54c447b722739743009",
+      "geometry_features": {
+        "fireball_area_ratio": 0.36243574,
+        "fireball_coverage": 0.98695292,
+        "fireball_gap": 0.12764131,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "star:6556976068689920",
+      "label": 1,
+      "source_class": "star",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            121,
+            0
+          ],
+          [
+            121,
+            13
+          ],
+          [
+            135,
+            62
+          ],
+          [
+            146,
+            137
+          ],
+          [
+            167,
+            216
+          ],
+          [
+            114,
+            154
+          ],
+          [
+            43,
+            124
+          ],
+          [
+            0,
+            112
+          ],
+          [
+            26,
+            106
+          ],
+          [
+            49,
+            105
+          ],
+          [
+            167,
+            105
+          ],
+          [
+            255,
+            90
+          ],
+          [
+            249,
+            95
+          ],
+          [
+            183,
+            135
+          ],
+          [
+            95,
+            179
+          ],
+          [
+            92,
+            173
+          ],
+          [
+            94,
+            131
+          ],
+          [
+            122,
+            33
+          ],
+          [
+            126,
+            4
+          ],
+          [
+            123,
+            14
+          ]
+        ]
+      ],
+      "render_angle_degrees": 302.69156258,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "37be4a4dfb202f70defb3f77798717ed6ea7041784cc2e10bdc62a256068f18c",
+      "geometry_features": {
+        "fireball_area_ratio": 0.24149662,
+        "fireball_coverage": 0.97995417,
+        "fireball_gap": 0.04270327,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "tornado:6012318397759488",
+      "label": 2,
+      "source_class": "tornado",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            109,
+            170
+          ],
+          [
+            47,
+            154
+          ],
+          [
+            85,
+            152
+          ],
+          [
+            43,
+            147
+          ],
+          [
+            46,
+            144
+          ],
+          [
+            153,
+            139
+          ],
+          [
+            77,
+            139
+          ],
+          [
+            181,
+            139
+          ],
+          [
+            32,
+            136
+          ],
+          [
+            9,
+            133
+          ],
+          [
+            38,
+            117
+          ],
+          [
+            149,
+            88
+          ],
+          [
+            43,
+            86
+          ],
+          [
+            145,
+            83
+          ],
+          [
+            250,
+            85
+          ],
+          [
+            202,
+            87
+          ],
+          [
+            49,
+            86
+          ],
+          [
+            56,
+            80
+          ],
+          [
+            93,
+            73
+          ],
+          [
+            182,
+            73
+          ],
+          [
+            6,
+            75
+          ],
+          [
+            23,
+            72
+          ],
+          [
+            209,
+            70
+          ],
+          [
+            31,
+            52
+          ],
+          [
+            56,
+            47
+          ],
+          [
+            183,
+            44
+          ],
+          [
+            141,
+            38
+          ],
+          [
+            14,
+            38
+          ],
+          [
+            39,
+            34
+          ],
+          [
+            223,
+            36
+          ],
+          [
+            220,
+            38
+          ],
+          [
+            140,
+            38
+          ],
+          [
+            151,
+            26
+          ],
+          [
+            65,
+            21
+          ],
+          [
+            176,
+            21
+          ],
+          [
+            42,
+            19
+          ],
+          [
+            35,
+            15
+          ],
+          [
+            47,
+            9
+          ],
+          [
+            100,
+            8
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            115,
+            4
+          ],
+          [
+            205,
+            10
+          ],
+          [
+            255,
+            19
+          ],
+          [
+            204,
+            18
+          ],
+          [
+            99,
+            0
+          ]
+        ]
+      ],
+      "render_angle_degrees": 99.59770314,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "d14c70bbee2b7e92fefd79a7d1b95cf2dec4328c9a464d8628cdf05284fbfb26",
+      "geometry_features": {
+        "fireball_area_ratio": 0.10004331,
+        "fireball_coverage": 0.95919026,
+        "fireball_gap": 0.52307007,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "tornado:6231348308082688",
+      "label": 2,
+      "source_class": "tornado",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            196,
+            2
+          ],
+          [
+            140,
+            0
+          ],
+          [
+            77,
+            11
+          ],
+          [
+            49,
+            21
+          ],
+          [
+            19,
+            36
+          ],
+          [
+            7,
+            45
+          ],
+          [
+            0,
+            57
+          ],
+          [
+            6,
+            68
+          ],
+          [
+            14,
+            71
+          ],
+          [
+            36,
+            75
+          ],
+          [
+            73,
+            74
+          ],
+          [
+            148,
+            58
+          ],
+          [
+            178,
+            45
+          ],
+          [
+            182,
+            42
+          ],
+          [
+            181,
+            37
+          ],
+          [
+            169,
+            33
+          ],
+          [
+            147,
+            33
+          ],
+          [
+            114,
+            38
+          ],
+          [
+            93,
+            45
+          ],
+          [
+            46,
+            76
+          ],
+          [
+            26,
+            95
+          ],
+          [
+            17,
+            108
+          ],
+          [
+            18,
+            115
+          ],
+          [
+            32,
+            123
+          ],
+          [
+            71,
+            127
+          ],
+          [
+            118,
+            119
+          ],
+          [
+            167,
+            104
+          ],
+          [
+            178,
+            96
+          ],
+          [
+            173,
+            92
+          ],
+          [
+            157,
+            88
+          ],
+          [
+            135,
+            89
+          ],
+          [
+            112,
+            95
+          ],
+          [
+            80,
+            113
+          ],
+          [
+            69,
+            123
+          ],
+          [
+            62,
+            137
+          ],
+          [
+            65,
+            146
+          ],
+          [
+            71,
+            149
+          ],
+          [
+            99,
+            155
+          ],
+          [
+            134,
+            154
+          ],
+          [
+            171,
+            148
+          ],
+          [
+            112,
+            164
+          ],
+          [
+            95,
+            175
+          ],
+          [
+            92,
+            180
+          ],
+          [
+            96,
+            187
+          ],
+          [
+            112,
+            194
+          ],
+          [
+            155,
+            197
+          ],
+          [
+            129,
+            206
+          ],
+          [
+            114,
+            217
+          ],
+          [
+            114,
+            222
+          ],
+          [
+            122,
+            225
+          ],
+          [
+            150,
+            228
+          ],
+          [
+            140,
+            243
+          ],
+          [
+            139,
+            255
+          ]
+        ]
+      ],
+      "render_angle_degrees": 49.63417131,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "7edbdff81faa8b900f7ca146593195f97fbf40b7d4c656e8b5c4dddbeb4587a5",
+      "geometry_features": {
+        "fireball_area_ratio": 0.56347312,
+        "fireball_coverage": 0.89123178,
+        "fireball_gap": 0.8023229,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "mushroom:5466765482000384",
+      "label": 3,
+      "source_class": "mushroom",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            28,
+            245
+          ],
+          [
+            40,
+            218
+          ],
+          [
+            51,
+            161
+          ],
+          [
+            80,
+            86
+          ],
+          [
+            100,
+            82
+          ],
+          [
+            117,
+            87
+          ],
+          [
+            120,
+            108
+          ],
+          [
+            108,
+            181
+          ],
+          [
+            101,
+            203
+          ],
+          [
+            101,
+            214
+          ],
+          [
+            86,
+            251
+          ],
+          [
+            76,
+            255
+          ],
+          [
+            57,
+            255
+          ],
+          [
+            49,
+            246
+          ],
+          [
+            47,
+            238
+          ],
+          [
+            39,
+            232
+          ],
+          [
+            21,
+            236
+          ]
+        ],
+        [
+          [
+            0,
+            80
+          ],
+          [
+            28,
+            73
+          ],
+          [
+            75,
+            72
+          ],
+          [
+            103,
+            89
+          ],
+          [
+            112,
+            91
+          ],
+          [
+            183,
+            89
+          ],
+          [
+            194,
+            42
+          ],
+          [
+            182,
+            10
+          ],
+          [
+            164,
+            0
+          ],
+          [
+            145,
+            0
+          ],
+          [
+            59,
+            30
+          ],
+          [
+            32,
+            45
+          ],
+          [
+            7,
+            73
+          ],
+          [
+            0,
+            91
+          ]
+        ],
+        [
+          [
+            143,
+            42
+          ],
+          [
+            117,
+            49
+          ],
+          [
+            117,
+            40
+          ],
+          [
+            132,
+            25
+          ],
+          [
+            150,
+            21
+          ],
+          [
+            152,
+            31
+          ],
+          [
+            124,
+            45
+          ]
+        ]
+      ],
+      "render_angle_degrees": 36.16161715,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "7cdd0a41a68fb4e7b0b5cfa31728e1c6d4642f867648362d1472e1e8e52cfee9",
+      "geometry_features": {
+        "fireball_area_ratio": 0.42562351,
+        "fireball_coverage": 0.97945865,
+        "fireball_gap": 0.05873583,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "mushroom:5388989508878336",
+      "label": 3,
+      "source_class": "mushroom",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            63,
+            51
+          ],
+          [
+            43,
+            59
+          ],
+          [
+            14,
+            88
+          ],
+          [
+            1,
+            112
+          ],
+          [
+            1,
+            134
+          ],
+          [
+            8,
+            143
+          ],
+          [
+            24,
+            149
+          ],
+          [
+            45,
+            145
+          ],
+          [
+            66,
+            132
+          ],
+          [
+            64,
+            206
+          ],
+          [
+            78,
+            254
+          ],
+          [
+            99,
+            255
+          ],
+          [
+            143,
+            249
+          ],
+          [
+            142,
+            206
+          ],
+          [
+            115,
+            137
+          ],
+          [
+            161,
+            113
+          ],
+          [
+            201,
+            83
+          ],
+          [
+            204,
+            72
+          ],
+          [
+            194,
+            52
+          ],
+          [
+            164,
+            18
+          ],
+          [
+            146,
+            8
+          ],
+          [
+            117,
+            0
+          ],
+          [
+            81,
+            1
+          ],
+          [
+            66,
+            4
+          ],
+          [
+            52,
+            16
+          ],
+          [
+            45,
+            33
+          ],
+          [
+            36,
+            80
+          ]
+        ]
+      ],
+      "render_angle_degrees": 146.00096987,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "1a0f46757beae27c0a057e58bb08f69f745f3d8634d38204fdb0e100334cdbfb",
+      "geometry_features": {
+        "fireball_area_ratio": 0.54601854,
+        "fireball_coverage": 0.98647116,
+        "fireball_gap": 0.12192311,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "snowflake:5514247029129216",
+      "label": 4,
+      "source_class": "snowflake",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            100,
+            0
+          ],
+          [
+            100,
+            170
+          ],
+          [
+            95,
+            255
+          ]
+        ],
+        [
+          [
+            196,
+            120
+          ],
+          [
+            41,
+            119
+          ],
+          [
+            0,
+            130
+          ]
+        ],
+        [
+          [
+            164,
+            70
+          ],
+          [
+            155,
+            75
+          ],
+          [
+            129,
+            103
+          ],
+          [
+            78,
+            141
+          ],
+          [
+            66,
+            147
+          ],
+          [
+            16,
+            189
+          ]
+        ],
+        [
+          [
+            75,
+            69
+          ],
+          [
+            86,
+            89
+          ],
+          [
+            111,
+            120
+          ],
+          [
+            153,
+            158
+          ],
+          [
+            177,
+            185
+          ],
+          [
+            192,
+            209
+          ],
+          [
+            200,
+            216
+          ]
+        ]
+      ],
+      "render_angle_degrees": 312.53060085,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "5f05b9e092a4e1b298798b747589adbb563800f72bd27343cb1d87cdd8f8c8b1",
+      "geometry_features": {
+        "fireball_area_ratio": 0.03539956,
+        "fireball_coverage": 0.85028535,
+        "fireball_gap": 0.32451069,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "snowflake:4832026324631552",
+      "label": 4,
+      "source_class": "snowflake",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            102,
+            0
+          ],
+          [
+            101,
+            141
+          ],
+          [
+            107,
+            220
+          ]
+        ],
+        [
+          [
+            0,
+            95
+          ],
+          [
+            34,
+            92
+          ],
+          [
+            112,
+            96
+          ],
+          [
+            207,
+            91
+          ],
+          [
+            255,
+            94
+          ]
+        ],
+        [
+          [
+            187,
+            12
+          ],
+          [
+            173,
+            18
+          ],
+          [
+            152,
+            35
+          ],
+          [
+            114,
+            76
+          ],
+          [
+            63,
+            140
+          ],
+          [
+            37,
+            183
+          ]
+        ],
+        [
+          [
+            38,
+            40
+          ],
+          [
+            64,
+            60
+          ],
+          [
+            147,
+            147
+          ],
+          [
+            221,
+            219
+          ]
+        ]
+      ],
+      "render_angle_degrees": 161.93207261,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "518e64ac1ce7e0f4527f3aa59d1d9891b95aa506b259703ca051a6fdf1475720",
+      "geometry_features": {
+        "fireball_area_ratio": 0.05330559,
+        "fireball_coverage": 0.813953,
+        "fireball_gap": 0.33671259,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "circle:5928491579080704",
+      "label": 5,
+      "source_class": "circle",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            211,
+            0
+          ],
+          [
+            134,
+            2
+          ],
+          [
+            92,
+            8
+          ],
+          [
+            19,
+            30
+          ],
+          [
+            10,
+            36
+          ],
+          [
+            4,
+            44
+          ],
+          [
+            2,
+            52
+          ],
+          [
+            0,
+            170
+          ],
+          [
+            3,
+            194
+          ],
+          [
+            14,
+            211
+          ],
+          [
+            36,
+            242
+          ],
+          [
+            68,
+            252
+          ],
+          [
+            108,
+            255
+          ],
+          [
+            152,
+            253
+          ],
+          [
+            192,
+            216
+          ],
+          [
+            193,
+            207
+          ],
+          [
+            203,
+            179
+          ],
+          [
+            203,
+            68
+          ],
+          [
+            206,
+            42
+          ],
+          [
+            214,
+            25
+          ],
+          [
+            214,
+            5
+          ]
+        ]
+      ],
+      "render_angle_degrees": 199.770889,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "cc04551ce0f306e7c47b3c7f0d10a12fc0edcc4668baba2b00201317836ee44c",
+      "geometry_features": {
+        "fireball_area_ratio": 0.70404212,
+        "fireball_coverage": 0.99360515,
+        "fireball_gap": 0.01589759,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "circle:6611436086231040",
+      "label": 5,
+      "source_class": "circle",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            139,
+            2
+          ],
+          [
+            126,
+            0
+          ],
+          [
+            91,
+            15
+          ],
+          [
+            71,
+            28
+          ],
+          [
+            31,
+            72
+          ],
+          [
+            5,
+            122
+          ],
+          [
+            0,
+            172
+          ],
+          [
+            6,
+            194
+          ],
+          [
+            20,
+            214
+          ],
+          [
+            39,
+            230
+          ],
+          [
+            68,
+            241
+          ],
+          [
+            95,
+            246
+          ],
+          [
+            149,
+            247
+          ],
+          [
+            176,
+            236
+          ],
+          [
+            228,
+            200
+          ],
+          [
+            243,
+            183
+          ],
+          [
+            253,
+            161
+          ],
+          [
+            255,
+            140
+          ],
+          [
+            253,
+            119
+          ],
+          [
+            234,
+            83
+          ],
+          [
+            219,
+            67
+          ],
+          [
+            201,
+            53
+          ],
+          [
+            131,
+            20
+          ],
+          [
+            105,
+            17
+          ]
+        ]
+      ],
+      "render_angle_degrees": 23.9109238,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "361f9ddec5d0e66cedd6d8a825f0d331833eb0e9c0c79f32f50ef313d9acee34",
+      "geometry_features": {
+        "fireball_area_ratio": 0.74676981,
+        "fireball_coverage": 0.99658698,
+        "fireball_gap": 0.10739761,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "line:6387281659166720",
+      "label": 6,
+      "source_class": "line",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            26,
+            6
+          ],
+          [
+            126,
+            13
+          ],
+          [
+            205,
+            11
+          ],
+          [
+            255,
+            7
+          ]
+        ]
+      ],
+      "render_angle_degrees": 292.24748158,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "da65abe3df3a5ed4bed857db383335ff2b24facdb4854c632f5fa608c1bd175a",
+      "geometry_features": {
+        "fireball_area_ratio": 0.0,
+        "fireball_coverage": 0.0,
+        "fireball_gap": 1.0,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "line:4513252052566016",
+      "label": 6,
+      "source_class": "line",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            0,
+            4
+          ],
+          [
+            122,
+            0
+          ],
+          [
+            224,
+            4
+          ],
+          [
+            255,
+            2
+          ]
+        ]
+      ],
+      "render_angle_degrees": 306.56431815,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "4eb8cbe8301671942cd79a9eb49566e69185dcc17ad43029dfcab311d5d4ea13",
+      "geometry_features": {
+        "fireball_area_ratio": 0.0,
+        "fireball_coverage": 0.0,
+        "fireball_gap": 1.0,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "diamond:5333518261420032",
+      "label": 7,
+      "source_class": "diamond",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            92,
+            0
+          ],
+          [
+            87,
+            14
+          ],
+          [
+            63,
+            47
+          ],
+          [
+            36,
+            78
+          ],
+          [
+            2,
+            109
+          ],
+          [
+            0,
+            114
+          ],
+          [
+            53,
+            197
+          ],
+          [
+            102,
+            255
+          ],
+          [
+            107,
+            252
+          ],
+          [
+            122,
+            204
+          ],
+          [
+            148,
+            144
+          ],
+          [
+            181,
+            84
+          ],
+          [
+            159,
+            52
+          ],
+          [
+            131,
+            26
+          ],
+          [
+            108,
+            9
+          ]
+        ]
+      ],
+      "render_angle_degrees": 115.12337949,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "054e31f39e47fe3de39f512b09c7a32763d9684e5d2415bb3df20c1887ebbfe8",
+      "geometry_features": {
+        "fireball_area_ratio": 0.52900501,
+        "fireball_coverage": 0.96866424,
+        "fireball_gap": 0.05983596,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "diamond:5567136787333120",
+      "label": 7,
+      "source_class": "diamond",
+      "source_role": "native",
+      "strokes": [
+        [
+          [
+            47,
+            0
+          ],
+          [
+            33,
+            23
+          ],
+          [
+            0,
+            133
+          ],
+          [
+            22,
+            185
+          ],
+          [
+            69,
+            255
+          ],
+          [
+            73,
+            244
+          ],
+          [
+            102,
+            199
+          ],
+          [
+            126,
+            152
+          ],
+          [
+            91,
+            95
+          ],
+          [
+            40,
+            1
+          ]
+        ]
+      ],
+      "render_angle_degrees": 234.58216813,
+      "square_derivation_already_applied": false,
+      "expected_image_sha256": "5be93347890796b523417318d1c21abfefcdcc3319ebc06a95afc4ea538eea98",
+      "geometry_features": {
+        "fireball_area_ratio": 0.51452615,
+        "fireball_coverage": 0.99539564,
+        "fireball_gap": 0.02499917,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "square:6682789204197376",
+      "label": 7,
+      "source_class": "square",
+      "source_role": "square_supplement",
+      "strokes": [
+        [
+          [
+            1.41421356,
+            -191.97949109
+          ],
+          [
+            -54.44722215,
+            -89.09545443
+          ],
+          [
+            -137.88582233,
+            38.18376618
+          ],
+          [
+            -140.71424946,
+            55.15432893
+          ],
+          [
+            -125.86500705,
+            81.67083323
+          ],
+          [
+            -48.08326112,
+            164.40232663
+          ],
+          [
+            -16.97056275,
+            189.85817075
+          ],
+          [
+            5.65685425,
+            202.58609281
+          ],
+          [
+            10.60660172,
+            201.52543264
+          ],
+          [
+            33.9411255,
+            166.52364697
+          ],
+          [
+            150.61374439,
+            -42.42640687
+          ],
+          [
+            147.78531727,
+            -48.7903679
+          ],
+          [
+            54.44722215,
+            -137.88582233
+          ],
+          [
+            -8.48528137,
+            -191.97949109
+          ],
+          [
+            -17.67766953,
+            -190.91883092
+          ]
+        ]
+      ],
+      "render_angle_degrees": 0.0,
+      "square_derivation_already_applied": true,
+      "expected_image_sha256": "004c2a0ab2a4d96083540645ea7cc99ec19f7fa0c648687588f4175fe1206667",
+      "geometry_features": {
+        "fireball_area_ratio": 0.59250564,
+        "fireball_coverage": 0.99448278,
+        "fireball_gap": 0.04097846,
+        "loop_feature_version": "loop-path-v1"
+      }
+    },
+    {
+      "sample_id": "square:6127000940969984",
+      "label": 7,
+      "source_class": "square",
+      "source_role": "square_supplement",
+      "strokes": [
+        [
+          [
+            -24.04163056,
+            -228.04193693
+          ],
+          [
+            -122.32947315,
+            -80.61017306
+          ],
+          [
+            -159.09902577,
+            -4.24264069
+          ],
+          [
+            -128.69343418,
+            47.72970773
+          ],
+          [
+            -77.78174593,
+            96.52007563
+          ],
+          [
+            -24.74873734,
+            176.06958852
+          ],
+          [
+            -7.77817459,
+            195.16147161
+          ],
+          [
+            19.09188309,
+            224.85995642
+          ],
+          [
+            36.06244584,
+            216.37467504
+          ],
+          [
+            55.86143571,
+            154.85638508
+          ],
+          [
+            89.80256121,
+            70.00357134
+          ],
+          [
+            142.8355698,
+            -15.90990258
+          ],
+          [
+            137.17871555,
+            -35.00178567
+          ],
+          [
+            75.66042559,
+            -127.27922061
+          ],
+          [
+            -15.55634919,
+            -247.13382002
+          ]
+        ]
+      ],
+      "render_angle_degrees": 0.0,
+      "square_derivation_already_applied": true,
+      "expected_image_sha256": "9c34bfc13c4b0dce9ca318f1271e2d08cd799392fe07fe5157d7b15acef649bd",
+      "geometry_features": {
+        "fireball_area_ratio": 0.51766206,
+        "fireball_coverage": 0.98963023,
+        "fireball_gap": 0.03721545,
+        "loop_feature_version": "loop-path-v1"
+      }
+    }
+  ]
+}

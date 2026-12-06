@@ -1,0 +1,25 @@
+{
+  "preprocessing": "vector-64-v1",
+  "labels": [
+    "chain_lightning",
+    "starburst",
+    "whirlwind",
+    "toxic_spore",
+    "frost_lock",
+    "fireball",
+    "arcane_slash",
+    "crystal_burst"
+  ],
+  "input": "image",
+  "output": "logits",
+  "onnx_sha256": "ee5cae4126b9ed6f09fd31f28b9e1dc4510ccaba411e35c28fc074a053f3c36a",
+  "thresholds": {
+    "min_confidence": 0.9915235580031364,
+    "min_margin": 0.9837145136127213,
+    "fireball_gate": {
+      "max_gap": 0.3814629,
+      "min_coverage": 0.85667542,
+      "min_area_ratio": 0.47193468
+    }
+  }
+}

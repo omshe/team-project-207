@@ -1,5 +1,8 @@
 package view;
 
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 
@@ -13,6 +16,31 @@ public class KeyboardInput extends KeyAdapter {
     private volatile boolean down;
     private volatile boolean left;
     private volatile boolean right;
+    private final FocusListener focus = new FocusAdapter() {
+        @Override
+        public void focusLost(FocusEvent event) {
+            releaseAll();
+        }
+    };
+
+    /**
+     * Returns a listener that releases every key when the watched component loses focus. Add it
+     * to the same component as this key listener: a key released while focus is elsewhere (for
+     * example on the pause menu) never reaches it, and would otherwise stay held.
+     *
+     * @return the focus listener; always the same instance
+     */
+    public FocusListener focus() {
+        return focus;
+    }
+
+    /** Marks every movement key as released. */
+    public void releaseAll() {
+        up = false;
+        down = false;
+        left = false;
+        right = false;
+    }
 
     @Override
     public void keyPressed(KeyEvent e) {

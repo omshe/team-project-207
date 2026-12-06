@@ -4,7 +4,10 @@ import entity.Player;
 
 /**
  * Runs one tick of player movement (Use Case 1, Move the Player): move the player over the
- * current arena, where non-walkable terrain blocks them, and keep them inside the world.
+ * current arena, where non-walkable terrain blocks them, and keep them inside the world; then
+ * report where they are, how much health they have and whether a hit is knocking them back. A
+ * defeated player stays where it is, and a stunned one slides with its knockback instead of
+ * following the keys (see {@link Player#move(int, int, entity.TileMap)}).
  */
 public class UpdateGameInteractor implements UpdateGameInputBoundary {
     private final Player player;
@@ -39,6 +42,7 @@ public class UpdateGameInteractor implements UpdateGameInputBoundary {
         player.clampTo(worldWidth, worldHeight);
 
         presenter.present(new UpdateGameOutputData(player.getX(), player.getY(), player.getSize(),
-                player.isMoving(), player.isFacingLeft()));
+                player.isMoving(), player.isFacingLeft(), player.getHealth(),
+                player.getMaxHealth(), player.isHurt()));
     }
 }

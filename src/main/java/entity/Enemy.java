@@ -1,5 +1,9 @@
 package entity;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
 /**
  * A basic enemy (mob) that chases a target, stops when it reaches it, and can be defeated.
  *
@@ -40,13 +44,57 @@ package entity;
  * If it cannot move in any of these ways, it stops following and waits this tick. This is a
  * simple local rule, not full pathfinding: routes can be longer than the shortest one, an
  * enemy may circle an obstacle when the target is unreachable, and a dead end can still trap
- * it.
+ * it. For real routes, the use case plans the way tile by tile and steps the enemy along it
+ * with {@link #moveToward(double, double, MovementSpace)}.
  *
- * <p><b>Defeat.</b> {@link #defeat()} is one-way. A defeated enemy never moves again and only
- * counts the ticks since its defeat, so the use case can decide when to remove it (for example,
- * after a death animation).
+ * <p><b>Health and defeat.</b> An enemy starts with its maximum health. {@link #takeDamage(int)}
+ * lowers it, never below 0, and defeats the enemy when it reaches 0. {@link #defeat()} is
+ * one-way. A defeated enemy never moves, takes damage or attacks again, and only counts the
+ * ticks since its defeat, so the use case can decide when to remove it (for example, after a
+ * death animation).
+ *
+ * <p><b>Attack cooldown.</b> After an attack, an enemy must wait a number of ticks before it can
+ * attack again ({@link #startAttackCooldown(int)}, {@link #advanceAttackCooldown()}). A new
+ * enemy can attack straight away. What an attack does is decided by the use case.
+ *
+ * <p><b>Attack swing.</b> Some attacks take time: {@link #startAttack(int, int)} starts a swing
+ * that strikes a given number of ticks in and lasts a given number of ticks in total (wind-up,
+ * strike, recovery). {@link #advanceAttack()} counts one tick and reports the strike tick, so
+ * the use case can decide then whether the strike lands. While the swing lasts the enemy is
+ * {@linkplain #isAttacking() attacking}; defeat cancels it.
+ *
+ * <p><b>Named attacks and cooldowns.</b> A mob with several attacks names each swing
+ * ({@link #startAttack(String, int, int)}), so the view can show the right animation and the
+ * use case can tell which attack is in progress. It may also keep separate named cooldowns
+ * ({@link #startCooldown(String, int)}) besides its main attack cooldown; every cooldown counts
+ * down together in {@link #advanceAttackCooldown()}.
+ *
+ * <p><b>Hurt.</b> Damage that leaves the enemy alive marks it as hurt and restarts a hurt
+ * timer, counted by {@link #advanceHurtTimer()}, so outer layers can show it flinch.
+ *
+ * <p><b>Enraged.</b> {@link #enrage(double)} is one-way, like defeat: it multiplies the enemy's
+ * speed once and marks it as enraged for the rest of its life.
+ *
+ * <p><b>Aim, danger zone and lift.</b> A move can lock its aim on a point
+ * ({@link #aimAt(double, double)}) so a blow lands where the player <em>was</em>, mark the area
+ * its next blow will hit ({@link #markDangerZone(Hitbox)}) so the player can see it coming,
+ * and lift the enemy off the ground for a jump ({@link #setLift(double)}), moving it through the
+ * air with {@link #flyToward(double, double, double)}. Starting or finishing an attack, and
+ * defeat, clear the danger zone and put the enemy back on the ground.
+ *
+ * <p><b>Player contact.</b> The use case can record whether the enemy's body touched the player
+ * on its latest turn ({@link #setTouchingPlayer(boolean)}), so a solid mob can react once when
+ * a contact begins rather than on every tick it lasts. A new enemy is not touching the player.
+ *
+ * <p><b>Type.</b> Each enemy carries a type ID (for example {@code "slime"}) naming which kind
+ * of mob it is, so the use case can look up its behaviour and the view its artwork.
  */
 public class Enemy {
+    /** Type ID of enemies created without one: the basic slime. */
+    public static final String DEFAULT_TYPE_ID = "slime";
+    /** Attack ID of swings started without one: the kind's only attack. */
+    public static final String DEFAULT_ATTACK_ID = "attack";
+
     /** Halvings used to find the longest allowed part of a blocked step. */
     private static final int STEP_SEARCH_ROUNDS = 12;
     /** Shorter partial steps than this, in pixels, count as not moving. */
@@ -56,7 +104,7 @@ public class Enemy {
     private double top;
     private final double width;
     private final double height;
-    private final double speed;
+    private double speed;
     private boolean moving;
     private boolean facingLeft;
     /** Which way to start following when the target gives no hint: +1 or -1 along the axis. */
@@ -73,9 +121,37 @@ public class Enemy {
     private double distanceWhenBlocked;
     private boolean defeated;
     private int ticksSinceDefeat;
+    private final int maxHealth;
+    private int health;
+    /** Ticks left before this enemy may attack again; 0 means it is ready. */
+    private int attackCooldownTicks;
+    private final String typeId;
+    private boolean attacking;
+    private int attackTick;
+    private int attackStrikeTick;
+    private int attackDurationTicks;
+    private String attackId = "";
+    /** Ticks left on each named cooldown; a name that is absent was never started. */
+    private final Map<String, Integer> namedCooldownTicks = new HashMap<>();
+    private boolean hurt;
+    private int ticksSinceHurt;
+    private boolean enraged;
+    /** The point the current move is aimed at, and the unit direction to it when aimed. */
+    private double aimX;
+    private double aimY;
+    private double aimDirectionX = 1;
+    private double aimDirectionY;
+    /** Height above the ground mid-jump, in pixels; 0 on the ground. */
+    private double lift;
+    /** Where the blow being wound up will land; {@code null} when none is marked. */
+    private Hitbox dangerZone;
+    /** Where a leaping enemy will land; other enemies keep their distance from it. */
+    private Hitbox reservedSpot;
+    /** Whether its body touched the player on its latest turn, as the use case recorded. */
+    private boolean touchingPlayer;
 
     /**
-     * Creates an enemy that starts still and facing right.
+     * Creates an enemy with 1 health that starts still and facing right.
      *
      * @param left starting left edge, in pixels
      * @param top starting top edge, in pixels
@@ -85,6 +161,48 @@ public class Enemy {
      * @throws IllegalArgumentException if the size is not positive or the speed is negative
      */
     public Enemy(double left, double top, double width, double height, double speed) {
+        this(left, top, width, height, speed, 1);
+    }
+
+    /**
+     * Creates an enemy at full health that starts still and facing right.
+     *
+     * @param left starting left edge, in pixels
+     * @param top starting top edge, in pixels
+     * @param width hitbox width, in pixels; must be positive
+     * @param height hitbox height, in pixels; must be positive
+     * @param speed largest distance moved per tick, in pixels; must not be negative
+     * @param maxHealth starting and largest health; must be at least 1
+     * @throws IllegalArgumentException if the size is not positive, the speed is negative or
+     *     the health is below 1
+     */
+    public Enemy(double left, double top, double width, double height, double speed,
+                 int maxHealth) {
+        this(DEFAULT_TYPE_ID, left, top, width, height, speed, maxHealth);
+    }
+
+    /**
+     * Creates an enemy of a given type at full health that starts still and facing right.
+     *
+     * @param typeId which kind of mob this is, such as {@code "slime"}; must not be blank
+     * @param left starting left edge, in pixels
+     * @param top starting top edge, in pixels
+     * @param width hitbox width, in pixels; must be positive
+     * @param height hitbox height, in pixels; must be positive
+     * @param speed largest distance moved per tick, in pixels; must not be negative
+     * @param maxHealth starting and largest health; must be at least 1
+     * @throws IllegalArgumentException if the type ID is null or blank, the size is not
+     *     positive, the speed is negative or the health is below 1
+     */
+    public Enemy(String typeId, double left, double top, double width, double height,
+                 double speed, int maxHealth) {
+        if (typeId == null || typeId.isBlank()) {
+            throw new IllegalArgumentException("Enemy type ID must not be blank");
+        }
+        if (maxHealth < 1) {
+            throw new IllegalArgumentException("Enemy health must be at least 1, got "
+                    + maxHealth);
+        }
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException(
                     "Enemy size must be positive, got " + width + " x " + height);
@@ -97,6 +215,9 @@ public class Enemy {
         this.width = width;
         this.height = height;
         this.speed = speed;
+        this.maxHealth = maxHealth;
+        this.health = maxHealth;
+        this.typeId = typeId;
     }
 
     /**
@@ -376,8 +497,17 @@ public class Enemy {
         }
         defeated = true;
         moving = false;
+        attacking = false;
         followingObstacle = false;
         ticksSinceDefeat = 0;
+        landAndClearDanger();
+    }
+
+    /** Puts the enemy back on the ground and clears its danger zone. */
+    private void landAndClearDanger() {
+        lift = 0;
+        dangerZone = null;
+        reservedSpot = null;
     }
 
     /**
@@ -387,6 +517,610 @@ public class Enemy {
      */
     public boolean isDefeated() {
         return defeated;
+    }
+
+    /**
+     * Lowers this enemy's health by the given amount, never below 0. When it reaches 0, the
+     * enemy is defeated (see {@link #defeat()}). A defeated enemy ignores further damage.
+     *
+     * @param amount how much health to remove; must not be negative
+     * @throws IllegalArgumentException if {@code amount} is negative
+     */
+    public void takeDamage(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Damage must not be negative, got " + amount);
+        }
+        if (defeated) {
+            return;
+        }
+        health = Math.max(0, health - amount);
+        if (health == 0) {
+            defeat();
+            return;
+        }
+        if (amount > 0) {
+            hurt = true;
+            ticksSinceHurt = 0;
+        }
+    }
+
+    /**
+     * Returns whether damage has ever hurt this enemy without defeating it.
+     *
+     * @return {@code true} once a {@link #takeDamage(int)} call of more than 0 left it alive
+     */
+    public boolean hasBeenHurt() {
+        return hurt;
+    }
+
+    /**
+     * Returns how many ticks have been counted since the latest damage that left it alive.
+     *
+     * @return 0 right after that damage (or if it has never been hurt), then 1, 2, ... per
+     *     {@link #advanceHurtTimer()} call
+     */
+    public int getTicksSinceHurt() {
+        return ticksSinceHurt;
+    }
+
+    /** Counts one more tick since the latest hurt. Does nothing if it has never been hurt. */
+    public void advanceHurtTimer() {
+        if (hurt) {
+            ticksSinceHurt = ticksSinceHurt + 1;
+        }
+    }
+
+    /**
+     * Enrages this enemy: its speed is multiplied once, for the rest of its life. Calling this
+     * again, or on a defeated enemy, has no effect.
+     *
+     * @param speedMultiplier how many times faster it becomes; finite and at least 1
+     * @throws IllegalArgumentException if the multiplier is not finite or is below 1
+     */
+    public void enrage(double speedMultiplier) {
+        if (!Double.isFinite(speedMultiplier) || speedMultiplier < 1) {
+            throw new IllegalArgumentException("Enraging must not slow an enemy down, got "
+                    + speedMultiplier);
+        }
+        if (enraged || defeated) {
+            return;
+        }
+        enraged = true;
+        speed = speed * speedMultiplier;
+    }
+
+    /**
+     * Returns whether this enemy is enraged.
+     *
+     * @return {@code true} once {@link #enrage(double)} has taken effect
+     */
+    public boolean isEnraged() {
+        return enraged;
+    }
+
+    /**
+     * Returns this enemy's current health.
+     *
+     * @return between 0 and {@link #getMaxHealth()}; 0 once defeated by damage
+     */
+    public int getHealth() {
+        return health;
+    }
+
+    /**
+     * Returns the health this enemy started with.
+     *
+     * @return the largest health this enemy can have, at least 1
+     */
+    public int getMaxHealth() {
+        return maxHealth;
+    }
+
+    /**
+     * Returns whether this enemy may attack now.
+     *
+     * @return {@code true} if it is not defeated and its attack cooldown has run out
+     */
+    public boolean isReadyToAttack() {
+        return !defeated && attackCooldownTicks == 0;
+    }
+
+    /**
+     * Makes this enemy wait before its next attack. Call it right after it attacks.
+     *
+     * @param ticks how many calls to {@link #advanceAttackCooldown()} must pass before it is
+     *     ready again; must not be negative
+     * @throws IllegalArgumentException if {@code ticks} is negative
+     */
+    public void startAttackCooldown(int ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("Cooldown must not be negative, got " + ticks);
+        }
+        attackCooldownTicks = ticks;
+    }
+
+    /**
+     * Counts one tick of the attack cooldown and of every named cooldown. A cooldown that has
+     * already run out stays at 0.
+     */
+    public void advanceAttackCooldown() {
+        if (attackCooldownTicks > 0) {
+            attackCooldownTicks = attackCooldownTicks - 1;
+        }
+        for (Map.Entry<String, Integer> cooldown : namedCooldownTicks.entrySet()) {
+            if (cooldown.getValue() > 0) {
+                cooldown.setValue(cooldown.getValue() - 1);
+            }
+        }
+    }
+
+    /**
+     * Starts (or restarts) a named cooldown, separate from the main attack cooldown, for a mob
+     * with an attack that has its own wait.
+     *
+     * @param name  which cooldown, such as {@code "slam"}; not blank
+     * @param ticks how many calls to {@link #advanceAttackCooldown()} must pass before it is
+     *     over; must not be negative
+     * @throws IllegalArgumentException if the name is null or blank, or the ticks are negative
+     */
+    public void startCooldown(String name, int ticks) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("A cooldown needs a name");
+        }
+        if (ticks < 0) {
+            throw new IllegalArgumentException("Cooldown must not be negative, got " + ticks);
+        }
+        namedCooldownTicks.put(name, ticks);
+    }
+
+    /**
+     * Returns whether a named cooldown has ever been started on this enemy.
+     *
+     * @param name which cooldown
+     * @return {@code true} once {@link #startCooldown(String, int)} has been called with it
+     */
+    public boolean hasStartedCooldown(String name) {
+        return namedCooldownTicks.containsKey(name);
+    }
+
+    /**
+     * Returns whether a named cooldown is over.
+     *
+     * @param name which cooldown
+     * @return {@code true} if it has run out or was never started
+     */
+    public boolean isCooldownOver(String name) {
+        return namedCooldownTicks.getOrDefault(name, 0) == 0;
+    }
+
+    /**
+     * Starts a timed attack swing named {@link #DEFAULT_ATTACK_ID}, for a mob with one attack.
+     * Same as {@link #startAttack(String, int, int)} with that name.
+     *
+     * @param strikeTicks   on which tick of the swing the blow lands; must be at least 1
+     * @param durationTicks how long the whole swing lasts; must be at least {@code strikeTicks}
+     * @throws IllegalArgumentException if the tick counts are out of range
+     */
+    public void startAttack(int strikeTicks, int durationTicks) {
+        startAttack(DEFAULT_ATTACK_ID, strikeTicks, durationTicks);
+    }
+
+    /**
+     * Starts a named, timed attack swing. The enemy stops moving for this tick. Does nothing if
+     * it is defeated or already swinging.
+     *
+     * @param name          which of the mob's attacks this is, such as {@code "slam"}; not
+     *                      blank
+     * @param strikeTicks   on which tick of the swing the blow lands; must be at least 1
+     * @param durationTicks how long the whole swing lasts; must be at least {@code strikeTicks}
+     * @throws IllegalArgumentException if the name is null or blank, or the tick counts are out
+     *     of range
+     */
+    public void startAttack(String name, int strikeTicks, int durationTicks) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("An attack needs a name");
+        }
+        if (strikeTicks < 1 || durationTicks < strikeTicks) {
+            throw new IllegalArgumentException("Attack must strike within its duration");
+        }
+        if (defeated || attacking) {
+            return;
+        }
+        attackId = name;
+        attacking = true;
+        attackTick = 0;
+        attackStrikeTick = strikeTicks;
+        attackDurationTicks = durationTicks;
+        moving = false;
+        landAndClearDanger();
+    }
+
+    /**
+     * Counts one tick of the current swing.
+     *
+     * @return {@code true} exactly on the tick the blow lands; {@code false} otherwise,
+     *     including when the enemy is not swinging
+     */
+    public boolean advanceAttack() {
+        if (!attacking) {
+            return false;
+        }
+        attackTick = attackTick + 1;
+        boolean strikes = attackTick == attackStrikeTick;
+        if (attackTick >= attackDurationTicks) {
+            attacking = false;
+            landAndClearDanger();
+        }
+        return strikes;
+    }
+
+    /**
+     * Returns whether a timed swing is in progress.
+     *
+     * @return {@code true} from {@link #startAttack(int, int)} until the swing's last tick
+     */
+    public boolean isAttacking() {
+        return attacking;
+    }
+
+    /**
+     * Returns which attack is in progress.
+     *
+     * @return the current swing's name, or an empty string when not swinging
+     */
+    public String getAttackId() {
+        if (!attacking) {
+            return "";
+        }
+        return attackId;
+    }
+
+    /**
+     * Returns how far into the current swing the enemy is, so the view can pick a frame.
+     *
+     * @return ticks counted since the swing started; 0 on its first tick or when not swinging
+     */
+    public int getTicksIntoAttack() {
+        if (!attacking) {
+            return 0;
+        }
+        return attackTick;
+    }
+
+    /**
+     * Moves one tick straight away from a threat, for a mob that wants to keep its distance.
+     * If the straight step is not allowed, it tries the horizontal part alone and then the
+     * vertical part alone; if none is allowed it stays put. A defeated enemy does not move.
+     * Retreating ends any obstacle following started by {@link #pursue(Hitbox, MovementSpace)}.
+     *
+     * @param threat the hitbox to move away from, normally the player's
+     * @param space  decides which steps are allowed
+     */
+    public void retreatFrom(Hitbox threat, MovementSpace space) {
+        moving = false;
+        if (defeated) {
+            return;
+        }
+        followingObstacle = false;
+        Hitbox current = getHitbox();
+        double awayX = current.getCenterX() - threat.getCenterX();
+        double awayY = current.getCenterY() - threat.getCenterY();
+        double distance = Math.hypot(awayX, awayY);
+        if (distance == 0) {
+            // Exactly on top of the threat: back off the way it is not facing.
+            awayX = -1;
+            if (facingLeft) {
+                awayX = 1;
+            }
+            awayY = 0;
+            distance = 1;
+        }
+        double directionX = awayX / distance;
+        double directionY = awayY / distance;
+        if (tryRetreatStep(current, directionX, directionY, space)) {
+            return;
+        }
+        if (directionX != 0 && tryRetreatStep(current, Math.signum(directionX), 0, space)) {
+            return;
+        }
+        if (directionY != 0) {
+            tryRetreatStep(current, 0, Math.signum(directionY), space);
+        }
+    }
+
+    /**
+     * Takes one full step if the space allows it. Unlike a chase step, it may end overlapping
+     * the threat, so an enemy already on top of the player can still back out.
+     */
+    private boolean tryRetreatStep(Hitbox current, double directionX, double directionY,
+                                   MovementSpace space) {
+        return tryMoveBy(current, directionX * speed, directionY * speed, space);
+    }
+
+    /**
+     * Moves one tick toward a point, for an enemy following a route worked out elsewhere (for
+     * example, from one map tile to the next around a wall). The point is where its top-left
+     * corner should end up.
+     *
+     * <p>It moves at most {@code speed} pixels and never past the point. If that step is not
+     * allowed, it tries the horizontal part alone and then the vertical part alone, so it can
+     * slide past a corner; if none is allowed it stays put. A defeated enemy does not move.
+     * Like {@link #retreatFrom(Hitbox, MovementSpace)}, this ends any obstacle following
+     * started by {@link #pursue(Hitbox, MovementSpace)}.
+     *
+     * @param goalLeft where the left edge should end up, in pixels
+     * @param goalTop  where the top edge should end up, in pixels
+     * @param space    decides which steps are allowed
+     */
+    public void moveToward(double goalLeft, double goalTop, MovementSpace space) {
+        moving = false;
+        if (defeated) {
+            return;
+        }
+        followingObstacle = false;
+        double deltaX = goalLeft - left;
+        double deltaY = goalTop - top;
+        double distance = Math.hypot(deltaX, deltaY);
+        if (distance == 0) {
+            return;
+        }
+        double length = Math.min(speed, distance);
+        Hitbox current = getHitbox();
+        if (tryMoveBy(current, deltaX / distance * length, deltaY / distance * length, space)) {
+            return;
+        }
+        // Blocked, usually by a corner or a neighbour: slide along one axis at a time.
+        double slideX = Math.signum(deltaX) * Math.min(speed, Math.abs(deltaX));
+        if (slideX != 0 && tryMoveBy(current, slideX, 0, space)) {
+            return;
+        }
+        double slideY = Math.signum(deltaY) * Math.min(speed, Math.abs(deltaY));
+        if (slideY != 0) {
+            tryMoveBy(current, 0, slideY, space);
+        }
+    }
+
+    /** Moves by the given offset if the space allows it, whatever else is there. */
+    private boolean tryMoveBy(Hitbox current, double offsetX, double offsetY,
+                              MovementSpace space) {
+        Hitbox next = new Hitbox(left + offsetX, top + offsetY, width, height);
+        if (!space.canOccupy(current, next)) {
+            return false;
+        }
+        left = next.getX();
+        top = next.getY();
+        moving = true;
+        updateFacing(offsetX);
+        return true;
+    }
+
+    /**
+     * Moves straight toward a point through the air, for a jump: walls, water and other mobs
+     * do not block it, since it passes over them. It moves at most {@code maxStep} pixels and
+     * never past the point. A defeated enemy does not move. Like
+     * {@link #moveToward(double, double, MovementSpace)}, this ends any obstacle following.
+     *
+     * @param goalLeft where the left edge should end up, in pixels
+     * @param goalTop  where the top edge should end up, in pixels
+     * @param maxStep  the longest distance to move this tick, in pixels; finite and not
+     *                 negative
+     * @throws IllegalArgumentException if a value is not finite or the step is negative
+     */
+    public void flyToward(double goalLeft, double goalTop, double maxStep) {
+        if (!Double.isFinite(goalLeft) || !Double.isFinite(goalTop)
+                || !Double.isFinite(maxStep) || maxStep < 0) {
+            throw new IllegalArgumentException("Invalid flight step");
+        }
+        moving = false;
+        if (defeated) {
+            return;
+        }
+        followingObstacle = false;
+        double deltaX = goalLeft - left;
+        double deltaY = goalTop - top;
+        double distance = Math.hypot(deltaX, deltaY);
+        if (distance == 0 || maxStep == 0) {
+            return;
+        }
+        double length = Math.min(maxStep, distance);
+        left = left + deltaX / distance * length;
+        top = top + deltaY / distance * length;
+        moving = true;
+        updateFacing(deltaX);
+    }
+
+    /**
+     * Locks the current move's aim on a point and turns to face it horizontally. The aim
+     * direction is the unit vector from the enemy's centre to the point; if the point is the
+     * centre itself, it is straight ahead the way the enemy faces.
+     *
+     * @param pointX the point's x, in pixels
+     * @param pointY the point's y, in pixels
+     * @throws IllegalArgumentException if a coordinate is not finite
+     */
+    public void aimAt(double pointX, double pointY) {
+        if (!Double.isFinite(pointX) || !Double.isFinite(pointY)) {
+            throw new IllegalArgumentException("Aim must be finite");
+        }
+        Hitbox body = getHitbox();
+        double deltaX = pointX - body.getCenterX();
+        double deltaY = pointY - body.getCenterY();
+        double length = Math.hypot(deltaX, deltaY);
+        aimX = pointX;
+        aimY = pointY;
+        if (length == 0) {
+            aimDirectionX = 1;
+            if (facingLeft) {
+                aimDirectionX = -1;
+            }
+            aimDirectionY = 0;
+            return;
+        }
+        aimDirectionX = deltaX / length;
+        aimDirectionY = deltaY / length;
+        updateFacing(deltaX);
+    }
+
+    /**
+     * Returns the x of the point the latest aim was locked on.
+     *
+     * @return the x, in pixels; 0 if never aimed
+     */
+    public double getAimX() {
+        return aimX;
+    }
+
+    /**
+     * Returns the y of the point the latest aim was locked on.
+     *
+     * @return the y, in pixels; 0 if never aimed
+     */
+    public double getAimY() {
+        return aimY;
+    }
+
+    /**
+     * Returns the x part of the unit direction the latest aim points in.
+     *
+     * @return between -1 and 1; 1 (to the right) if never aimed
+     */
+    public double getAimDirectionX() {
+        return aimDirectionX;
+    }
+
+    /**
+     * Returns the y part of the unit direction the latest aim points in.
+     *
+     * @return between -1 and 1; 0 if never aimed
+     */
+    public double getAimDirectionY() {
+        return aimDirectionY;
+    }
+
+    /**
+     * Claims the spot this enemy is about to land on, so other enemies keep their distance from
+     * it while this one is in the air. Like the danger zone, the claim lasts until replaced, or
+     * the attack starts, ends or is cut off by defeat.
+     *
+     * @param spot the hitbox this enemy will have once it lands
+     * @throws NullPointerException if the spot is null
+     */
+    public void reserveSpot(Hitbox spot) {
+        if (spot == null) {
+            throw new NullPointerException("Reserved spot must not be null");
+        }
+        reservedSpot = spot;
+    }
+
+    /**
+     * Returns the spot this enemy has claimed to land on, if any.
+     *
+     * @return the claimed spot, or empty if none is claimed
+     */
+    public Optional<Hitbox> getReservedSpot() {
+        return Optional.ofNullable(reservedSpot);
+    }
+
+    /**
+     * Marks the area the blow being wound up will hit, so the player can see it coming. It
+     * stays marked until replaced or cleared, or the attack starts, ends or is cut off by
+     * defeat.
+     *
+     * @param zone the area
+     * @throws NullPointerException if the zone is null
+     */
+    public void markDangerZone(Hitbox zone) {
+        if (zone == null) {
+            throw new NullPointerException("Danger zone must not be null");
+        }
+        dangerZone = zone;
+    }
+
+    /** Clears the danger zone, for example once the blow has landed. */
+    public void clearDangerZone() {
+        dangerZone = null;
+    }
+
+    /**
+     * Returns the area the blow being wound up will hit.
+     *
+     * @return the area, or empty when none is marked
+     */
+    public Optional<Hitbox> getDangerZone() {
+        return Optional.ofNullable(dangerZone);
+    }
+
+    /**
+     * Records whether the enemy's body touched the player on its latest turn.
+     *
+     * @param touching {@code true} if it touched the player
+     */
+    public void setTouchingPlayer(boolean touching) {
+        touchingPlayer = touching;
+    }
+
+    /**
+     * Returns whether the enemy's body touched the player on its latest turn, as last recorded.
+     *
+     * @return {@code true} if it touched the player; {@code false} for a new enemy
+     */
+    public boolean isTouchingPlayer() {
+        return touchingPlayer;
+    }
+
+    /**
+     * Sets how high above the ground the enemy is, mid-jump. Its hitbox stays on the ground
+     * (lift only changes how it is drawn and whether it is airborne).
+     *
+     * @param height the height, in pixels; finite and not negative
+     * @throws IllegalArgumentException if the height is negative or not finite
+     */
+    public void setLift(double height) {
+        if (!Double.isFinite(height) || height < 0) {
+            throw new IllegalArgumentException("Lift must be finite and not negative");
+        }
+        lift = height;
+    }
+
+    /**
+     * Returns how high above the ground the enemy is.
+     *
+     * @return the height, in pixels; 0 on the ground
+     */
+    public double getLift() {
+        return lift;
+    }
+
+    /**
+     * Returns whether the enemy is in the air, mid-jump.
+     *
+     * @return {@code true} while its lift is above 0
+     */
+    public boolean isAirborne() {
+        return lift > 0;
+    }
+
+    /** Stays where it is this tick, for example while aiming or swinging. */
+    public void standStill() {
+        moving = false;
+    }
+
+    /**
+     * Turns to face a target horizontally without moving.
+     *
+     * @param target the hitbox to face
+     */
+    public void faceToward(Hitbox target) {
+        updateFacing(target.getCenterX() - getHitbox().getCenterX());
+    }
+
+    /**
+     * Returns which kind of mob this is.
+     *
+     * @return the type ID, such as {@code "slime"}
+     */
+    public String getTypeId() {
+        return typeId;
     }
 
     /** Counts one more tick since the defeat. Does nothing if the enemy is not defeated. */

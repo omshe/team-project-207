@@ -3,17 +3,23 @@ package interface_adapter.enemy_wave;
 import java.util.ArrayList;
 import java.util.List;
 import use_case.generate_mob_waves.EnemyOutputData;
+import use_case.generate_mob_waves.EnemyProjectileOutputData;
 import use_case.generate_mob_waves.GenerateMobWavesOutputBoundary;
 import use_case.generate_mob_waves.GenerateMobWavesOutputData;
 
 /**
  * Turns each Generate Mob Waves result into a new {@link EnemyWaveState}: rounds positions to
- * whole pixels, writes the wave heading and message text, and counts presented ticks for
- * animation timing. It holds no game rules.
+ * whole pixels, writes the wave heading, message and wave-clear reward text (such as "+1 HP"),
+ * builds the boss bar for the first living boss (its name is its type ID with a capital first
+ * letter, such as "Werebear"), and counts presented ticks for animation timing. It holds no game
+ * rules.
  */
 public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
     private final EnemyWaveViewModel viewModel;
     private long presentedTicks;
+    /** The latest wave-clear reward, shown briefly by the view, and when it happened. */
+    private String healText = "";
+    private long healedOnTick;
 
     /**
      * Creates the presenter.
@@ -48,11 +54,56 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
                     enemy.isMoving(),
                     enemy.isFacingLeft(),
                     enemy.isDefeated(),
-                    enemy.getTicksSinceDefeat()));
+                    enemy.getTicksSinceDefeat(),
+                    enemy.getHealth(),
+                    enemy.getMaxHealth(),
+                    enemy.getTypeId(),
+                    enemy.isAttacking(),
+                    enemy.getTicksIntoAttack(),
+                    new EnemyDisplayData.Status(enemy.getAttackId(), enemy.hasBeenHurt(),
+                            enemy.getTicksSinceHurt(), enemy.isEnraged(),
+                            (int) Math.round(enemy.getLift()), toScreen(enemy),
+                            enemy.isBoss())));
+        }
+
+        List<EnemyProjectileDisplayData> projectiles = new ArrayList<>();
+        for (EnemyProjectileOutputData projectile : outputData.getProjectiles()) {
+            projectiles.add(new EnemyProjectileDisplayData(projectile.getTypeId(),
+                    (int) Math.round(projectile.getCenterX()),
+                    (int) Math.round(projectile.getCenterY()),
+                    Math.atan2(projectile.getVelocityY(), projectile.getVelocityX()),
+                    projectile.getTicksInFlight()));
+        }
+
+        if (outputData.getPlayerHealed() > 0) {
+            healText = "+" + outputData.getPlayerHealed() + " HP";
+            healedOnTick = presentedTicks;
         }
 
         viewModel.setState(new EnemyWaveState(formatWaveLabel(outputData.getWaveNumber()),
-                statusMessage, enemies, presentedTicks));
+                statusMessage, enemies, presentedTicks, projectiles, healText,
+                presentedTicks - healedOnTick, bossBarFor(outputData.getEnemies())));
+    }
+
+    /** The bar for the first living boss, or {@code null} if no boss is alive. */
+    private static BossBarDisplayData bossBarFor(List<EnemyOutputData> enemies) {
+        for (EnemyOutputData enemy : enemies) {
+            if (enemy.isBoss() && !enemy.isDefeated()) {
+                String typeId = enemy.getTypeId();
+                return new BossBarDisplayData(typeId, formatBossName(typeId),
+                        enemy.getHealth(), enemy.getMaxHealth(), enemy.isEnraged());
+            }
+        }
+        return null;
+    }
+
+    /** "werebear" becomes "Werebear"; an underscore becomes a space ("big_orc" -> "Big orc"). */
+    private static String formatBossName(String typeId) {
+        String words = typeId.replace('_', ' ');
+        if (words.isEmpty()) {
+            return words;
+        }
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
     /** Wave 0 means no wave has started, so there is no heading to show. */
@@ -61,5 +112,16 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
             return "";
         }
         return "Wave " + waveNumber;
+    }
+
+    /** Rounds an enemy's danger zone to screen pixels, or gives {@code null} if it has none. */
+    private static EnemyDisplayData.Area toScreen(EnemyOutputData enemy) {
+        if (!enemy.hasDangerZone()) {
+            return null;
+        }
+        EnemyOutputData.Area zone = enemy.getDangerZone();
+        return new EnemyDisplayData.Area((int) Math.round(zone.getLeft()),
+                (int) Math.round(zone.getTop()), (int) Math.round(zone.getWidth()),
+                (int) Math.round(zone.getHeight()));
     }
 }

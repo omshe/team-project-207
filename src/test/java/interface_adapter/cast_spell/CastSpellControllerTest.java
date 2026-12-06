@@ -43,6 +43,18 @@ class CastSpellControllerTest {
         assertTrue(calls.isEmpty());
     }
 
+    @Test
+    void closedSessionDiscardsPendingAndLateRecognitionInput() {
+        controller.queueCast("pending", 1, 1);
+        controller.closeInput();
+        controller.queueCast("late recognition", 1, 1);
+
+        controller.tick();
+
+        assertTrue(requests.isEmpty());
+        assertEquals(List.of("update"), calls);
+    }
+
     /** The controller preserves the identifier and world coordinates exactly. */
     @Test
     void tickForwardsRequestValuesUnchanged() {

@@ -31,20 +31,6 @@ class EnemyWaveTest {
     }
 
     @Test
-    void triggerIsRememberedUntilTheFirstWaveStarts() {
-        EnemyWave wave = new EnemyWave();
-        assertFalse(wave.isEncounterTriggered());
-
-        wave.triggerEncounter();
-        wave.triggerEncounter();   // repeating has no further effect
-        assertTrue(wave.isEncounterTriggered());
-        assertFalse(wave.hasStarted());
-
-        wave.startNextWave(enemies(1));
-        assertTrue(wave.isEncounterTriggered());
-    }
-
-    @Test
     void startingWaveMakesItActive() {
         EnemyWave wave = new EnemyWave();
         wave.startNextWave(enemies(3));

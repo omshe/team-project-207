@@ -32,8 +32,10 @@ class MapBuilderTest {
     void buildsTheProductionMapReadyToDraw() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             List<String> errors = new ArrayList<>();
+            FileMapDataAccessObject files = new FileMapDataAccessObject(
+                    MapBuilder.standardTileTypes(), 32);
             MapLayer layer = new MapBuilder().build(
-                    "level1.txt", 32, IMAGES, message -> errors.add(message));
+                    files, "level1.txt", 32, message -> errors.add(message));
 
             assertNotNull(layer);
             assertTrue(errors.isEmpty());
