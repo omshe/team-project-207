@@ -17,6 +17,10 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import use_case.save_run_card.RunCardException;
 import use_case.save_run_card.RunCardRenderer;
 
@@ -32,11 +36,16 @@ import use_case.save_run_card.RunCardRenderer;
  * </ol>
  *
  * <p>The whole render must finish within the deadline in {@link RenderJobLimits}, checking the
- * job at most its poll limit of times. The card is never submitted twice in one call: a
- * submission that timed out may still have created a job. If a call runs out of time, loses the
- * connection or is interrupted after the service accepted the job, the next call for the same
- * run and background goes back to that job instead of submitting a new one. Any other failure
- * forgets the job, so the next call submits afresh.
+ * job at most its poll limit of times. Each request, until the last byte of its answer has
+ * arrived, may take at most the per-request timeout or the time left before the deadline,
+ * whichever is shorter; a request that runs out of time is cancelled. So an answer whose body
+ * stalls never holds up the render past its limits.
+ *
+ * <p>The card is never submitted twice in one call: a submission that timed out may still have
+ * created a job. If a call runs out of time, loses the connection or is interrupted after the
+ * service accepted the job, the next call for the same run and background goes back to that job
+ * instead of submitting a new one. Any other failure forgets the job, so the next call submits
+ * afresh.
  *
  * <p>Status and image addresses are followed only on the same origin (scheme, host and port)
  * as the submission endpoint. An image only counts as a card if it is HTTP 200, says it is
@@ -168,7 +177,6 @@ public class DevMiniToolsRunCardRenderer implements RunCardRenderer {
         body.addProperty("width", RunCardHtml.WIDTH);
         body.addProperty("height", RunCardHtml.HEIGHT);
         HttpRequest request = HttpRequest.newBuilder(endpoint)
-                .timeout(requestTimeout(deadline))
                 .header("Content-Type", JSON)
                 .header("Accept", JSON)
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString(),
@@ -176,7 +184,7 @@ public class DevMiniToolsRunCardRenderer implements RunCardRenderer {
                 .build();
         HttpResponse<byte[]> response;
         try {
-            response = send(request);
+            response = send(request, requestTimeout(deadline));
         } catch (HttpTimeoutException error) {
             throw new RunCardException(TOO_SLOW_TO_ANSWER, error);
         } catch (IOException error) {
@@ -210,7 +218,7 @@ public class DevMiniToolsRunCardRenderer implements RunCardRenderer {
             wait = limits.getPollInterval();
             HttpResponse<byte[]> response;
             try {
-                response = send(get(job.status, JSON, deadline));
+                response = send(get(job.status, JSON), requestTimeout(deadline));
             } catch (IOException error) {
                 // The job still exists, so a lost or slow check is simply made again.
                 lastProblem = error;
@@ -257,7 +265,7 @@ public class DevMiniToolsRunCardRenderer implements RunCardRenderer {
     private byte[] download(URI address, long deadline) throws RunCardException {
         HttpResponse<byte[]> response;
         try {
-            response = send(get(address, PNG, deadline));
+            response = send(get(address, PNG), requestTimeout(deadline));
         } catch (IOException error) {
             throw new StillPending(NOT_DOWNLOADED, error);
         }
@@ -276,18 +284,36 @@ public class DevMiniToolsRunCardRenderer implements RunCardRenderer {
         return png;
     }
 
-    private HttpRequest get(URI address, String accept, long deadline) throws StillPending {
+    private static HttpRequest get(URI address, String accept) {
         return HttpRequest.newBuilder(address)
-                .timeout(requestTimeout(deadline))
                 .header("Accept", accept)
                 .GET()
                 .build();
     }
 
-    private HttpResponse<byte[]> send(HttpRequest request) throws IOException, StillPending {
+    /**
+     * Sends a request and waits for its whole answer, body included, for at most the given
+     * time. {@link HttpRequest#timeout} would only cover the wait for the answer's headers, so
+     * the limit is enforced here instead, and a request that runs out of time is cancelled.
+     *
+     * @throws HttpTimeoutException if the whole answer has not arrived in time
+     * @throws IOException          if the request could not be sent or its answer not read
+     * @throws StillPending         if the thread is interrupted while waiting
+     */
+    private HttpResponse<byte[]> send(HttpRequest request, Duration limit)
+            throws IOException, StillPending {
+        CompletableFuture<HttpResponse<byte[]>> exchange =
+                client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
-            return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            return exchange.get(limit.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException error) {
+            exchange.cancel(true);
+            throw new HttpTimeoutException("No complete answer from " + request.uri()
+                    + " within " + limit.toMillis() + " ms");
+        } catch (ExecutionException error) {
+            throw new IOException("Requesting " + request.uri() + " failed", error.getCause());
         } catch (InterruptedException error) {
+            exchange.cancel(true);
             Thread.currentThread().interrupt();
             throw new StillPending(CANCELLED, error);
         }
@@ -310,7 +336,7 @@ public class DevMiniToolsRunCardRenderer implements RunCardRenderer {
         }
     }
 
-    /** The per-request timeout, shortened so no request outlives the render's deadline. */
+    /** The per-request time limit, shortened so no request outlives the render's deadline. */
     private Duration requestTimeout(long deadline) throws StillPending {
         long remaining = deadline - ticker.nanoTime();
         if (remaining <= 0) {

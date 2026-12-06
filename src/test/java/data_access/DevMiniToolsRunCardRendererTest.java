@@ -49,6 +49,12 @@ class DevMiniToolsRunCardRendererTest {
     private static final String DOWNLOAD = "GET " + DOWNLOAD_PATH + "render_1.png";
     private static final Duration POLL = Duration.ofMillis(1500);
     private static final RenderJobLimits LIMITS = limits(Duration.ofSeconds(120), 60);
+    // A request may take 300 ms, so a reply held back for 3 s is far past its limit.
+    private static final RenderJobLimits QUICK = new RenderJobLimits(Duration.ofMillis(300),
+            Duration.ofSeconds(120), POLL, 60);
+    private static final long STALL_MILLIS = 3000;
+    // Well under the stall, so a render that waited for the stalled body fails the check.
+    private static final long GAVE_UP_WITHIN_MILLIS = 2000;
 
     private HttpServer server;
     private ExecutorService serverThreads;
@@ -304,10 +310,20 @@ class DevMiniToolsRunCardRendererTest {
         script(SUBMIT_PATH, json(200, submitted(JOB)));
         script(STATUS_PATH, json(200, processing(JOB)).delayed(2000), json(200, completed(JOB)));
         script(DOWNLOAD_PATH, new Reply(200, "image/png", TestPng.card()));
-        RenderJobLimits quick = new RenderJobLimits(Duration.ofMillis(300),
-                Duration.ofSeconds(120), POLL, 60);
 
-        renderer(quick).render(SUMMARY, BACKGROUND);
+        renderer(QUICK).render(SUMMARY, BACKGROUND);
+
+        assertEquals(List.of(SUBMIT, CHECK, CHECK, DOWNLOAD), requests);
+    }
+
+    @Test
+    void statusWhoseBodyStallsIsCheckedAgain() throws Exception {
+        script(SUBMIT_PATH, json(200, submitted(JOB)));
+        script(STATUS_PATH, json(200, processing(JOB)).stalled(STALL_MILLIS),
+                json(200, completed(JOB)));
+        script(DOWNLOAD_PATH, new Reply(200, "image/png", TestPng.card()));
+
+        renderer(QUICK).render(SUMMARY, BACKGROUND);
 
         assertEquals(List.of(SUBMIT, CHECK, CHECK, DOWNLOAD), requests);
     }
@@ -315,12 +331,60 @@ class DevMiniToolsRunCardRendererTest {
     @Test
     void submissionThatTimesOutIsNotRepeated() throws Exception {
         script(SUBMIT_PATH, json(200, submitted(JOB)).delayed(2000));
-        RenderJobLimits quick = new RenderJobLimits(Duration.ofMillis(300),
-                Duration.ofSeconds(120), POLL, 60);
 
-        assertFails(quick, "The image service took too long to answer.");
+        assertFails(QUICK, "The image service took too long to answer.");
 
         assertEquals(List.of(SUBMIT), requests);
+    }
+
+    @Test
+    void submissionWhoseBodyStallsTimesOutWithoutRepeating() throws Exception {
+        script(SUBMIT_PATH, json(200, submitted(JOB)).stalled(STALL_MILLIS));
+
+        long started = System.nanoTime();
+        assertFails(QUICK, "The image service took too long to answer.");
+
+        assertGaveUpInTime(started);
+        assertEquals(List.of(SUBMIT), requests);
+    }
+
+    @Test
+    void downloadWhoseBodyStallsTimesOutAndTheRetryKeepsTheJob() throws Exception {
+        script(SUBMIT_PATH, json(200, submitted(JOB)));
+        script(STATUS_PATH, json(200, completed(JOB)));
+        script(DOWNLOAD_PATH, new Reply(200, "image/png", TestPng.card()).stalled(STALL_MILLIS));
+        DevMiniToolsRunCardRenderer renderer = renderer(QUICK);
+
+        long started = System.nanoTime();
+        RunCardException error = assertThrows(RunCardException.class,
+                () -> renderer.render(SUMMARY, BACKGROUND));
+
+        assertGaveUpInTime(started);
+        assertEquals("The finished card could not be downloaded.", error.getMessage());
+        byte[] card = TestPng.card();
+        script(DOWNLOAD_PATH, new Reply(200, "image/png", card));
+        assertArrayEquals(card, renderer.render(SUMMARY, BACKGROUND));
+        assertEquals(List.of(SUBMIT, CHECK, DOWNLOAD, CHECK, DOWNLOAD), requests);
+    }
+
+    @Test
+    void stalledBodyCannotOutlastTheWholeRendersDeadline() throws Exception {
+        script(SUBMIT_PATH, json(200, submitted(JOB)));
+        script(STATUS_PATH, json(200, completed(JOB)));
+        script(DOWNLOAD_PATH, new Reply(200, "image/png", TestPng.card()).stalled(STALL_MILLIS));
+        // Each request alone may take 30 s, but the whole render only 1 s, on the real clock.
+        RenderJobLimits limits = new RenderJobLimits(Duration.ofSeconds(30),
+                Duration.ofSeconds(1), POLL, 60);
+        DevMiniToolsRunCardRenderer renderer = new DevMiniToolsRunCardRenderer(
+                HttpClient.newHttpClient(), endpoint(), limits);
+
+        long started = System.nanoTime();
+        RunCardException error = assertThrows(RunCardException.class,
+                () -> renderer.render(SUMMARY, BACKGROUND));
+
+        assertGaveUpInTime(started);
+        assertEquals("The finished card could not be downloaded.", error.getMessage());
+        assertEquals(List.of(SUBMIT, CHECK, DOWNLOAD), requests);
     }
 
     @Test
@@ -446,6 +510,12 @@ class DevMiniToolsRunCardRendererTest {
         assertEquals(message, error.getMessage());
     }
 
+    private static void assertGaveUpInTime(long startedNanos) {
+        long tookMillis = Duration.ofNanos(System.nanoTime() - startedNanos).toMillis();
+        assertTrue(tookMillis < GAVE_UP_WITHIN_MILLIS,
+                "gave up after " + tookMillis + " ms, not before the stalled body finished");
+    }
+
     private DevMiniToolsRunCardRenderer renderer(RenderJobLimits limits) {
         return new DevMiniToolsRunCardRenderer(HttpClient.newHttpClient(), endpoint(), limits,
                 ticker);
@@ -480,7 +550,15 @@ class DevMiniToolsRunCardRendererTest {
         }
         exchange.sendResponseHeaders(reply.status, reply.body.length);
         try (OutputStream out = exchange.getResponseBody()) {
-            out.write(reply.body);
+            if (reply.stallMillis > 0) {
+                // The headers and the first byte go out at once; the rest is held back.
+                out.write(reply.body, 0, 1);
+                out.flush();
+                pause(reply.stallMillis);
+                out.write(reply.body, 1, reply.body.length - 1);
+            } else {
+                out.write(reply.body);
+            }
         } catch (IOException error) {
             // The client gave up waiting (the timeout tests); nothing to do.
         }
@@ -539,6 +617,7 @@ class DevMiniToolsRunCardRendererTest {
         private final byte[] body;
         private String retryAfter;
         private long delayMillis;
+        private long stallMillis;
 
         private Reply(int status, String type, byte[] body) {
             this.status = status;
@@ -556,12 +635,22 @@ class DevMiniToolsRunCardRendererTest {
             return this;
         }
 
+        /** Sends the headers and first byte at once, then holds the rest back this long. */
+        private Reply stalled(long millis) {
+            stallMillis = millis;
+            return this;
+        }
+
         private void waitBeforeAnswering() {
-            try {
-                Thread.sleep(delayMillis);
-            } catch (InterruptedException error) {
-                Thread.currentThread().interrupt();
-            }
+            pause(delayMillis);
+        }
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
         }
     }
 

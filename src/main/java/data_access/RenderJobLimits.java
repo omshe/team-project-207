@@ -15,9 +15,10 @@ public final class RenderJobLimits {
     /**
      * Creates the limits.
      *
-     * @param requestTimeout the longest wait for any one response; must be positive
+     * @param requestTimeout the longest any one request may take, until the last byte of its
+     *                       answer has arrived; must be positive
      * @param deadline       the longest a whole render may take, from submitting the card to
-     *                       downloading the image; must be positive
+     *                       the last byte of the image; must be positive
      * @param pollInterval   the shortest wait between two checks of the same job; must be
      *                       positive
      * @param maxPolls       the most times one render checks its job; must be at least 1
@@ -36,7 +37,7 @@ public final class RenderJobLimits {
     }
 
     /**
-     * Returns the longest wait for any one response.
+     * Returns the longest any one request may take, until the last byte of its answer.
      *
      * @return a positive duration
      */
