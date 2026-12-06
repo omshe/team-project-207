@@ -7,7 +7,10 @@ package interface_adapter.sound;
 public enum SoundEvent {
     /** A spell was cast. The subject is the spell's ID, such as {@code "fireball"}. */
     SPELL_CAST,
-    /** A cast was refused, so the spell fizzles. No subject. */
+    /**
+     * A drawing did not become a spell (it was not recognized, or the cast was refused), so
+     * the spell fizzles. No subject.
+     */
     SPELL_FAILED,
     /** A projectile hit an enemy. The subject is the projectile's type ID. */
     PROJECTILE_IMPACT,

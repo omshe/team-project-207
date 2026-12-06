@@ -1,6 +1,7 @@
 package interface_adapter.drawing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import interface_adapter.drawing.DrawingController.Event;
@@ -44,21 +45,33 @@ class RecognitionPresenterTest {
     }
 
     @Test
-    void displaysDistinctOutcomesAndDropsPendingCastsOnClose() {
+    void everyFailureFizzlesTheInkWithItsOwnReasonAndCloseDropsPendingCasts() {
         recognition.finish(submit(), Outcome.UNAVAILABLE, "chain_lightning");
         drain();
-        assertEquals("Recognized Chain Lightning. That spell isn't available yet.",
-                model.state().message());
+        assertEquals("Chain Lightning is not learned yet", model.state().message());
+        assertTrue(model.state().fizzled());
+        assertEquals(1, model.state().fading().size(), "the ink stays to fizzle");
         recognition.finish(submit(), Outcome.REDRAW, "");
         drain();
-        assertEquals("Couldn't recognize that drawing. Try again.", model.state().message());
+        assertEquals("Unknown rune", model.state().message());
+        assertTrue(model.state().fizzled());
         recognition.finish(submit(), Outcome.FAILED, "");
         drain();
-        assertEquals("Spell recognition is unavailable. Try again.", model.state().message());
+        assertEquals("Recognition failed. Try again", model.state().message());
+        assertTrue(model.state().fizzled());
         recognition.finish(submit(), Outcome.CAST, "fireball");
         display.closeSession();
         drain();
         assertTrue(casts.isEmpty());
+    }
+
+    @Test
+    void recognizedSpellIsQueuedWithoutFizzling() {
+        recognition.finish(submit(), Outcome.CAST, "fireball");
+        drain();
+        assertEquals(List.of("fireball 40.0 50.0"), casts);
+        assertFalse(model.state().fizzled());
+        assertEquals("", model.state().message());
     }
 
     private DrawingSubmission submit() {

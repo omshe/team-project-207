@@ -73,7 +73,7 @@ final class RunSurface {
         drawing = DrawingFeature.installRecognition(panel,
                 new MouseCastInput(Main.pointerCast(panel, casts, new FireballSpell().getId())),
                 run.getCasting().getAvailableSpellIds(),
-                (spell, x, y) -> casts.queueCast(spell, x, y));
+                (spell, x, y) -> casts.queueCast(spell, x, y), run.getSounds());
         drawing.ifPresentOrElse(feature -> feature.watchWindow(window), () -> {
             Main.installDevelopmentSpellInputs(panel, casts,
                     new CrystalBurstSpell().getId(), lightning.getId());

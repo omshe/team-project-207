@@ -47,7 +47,11 @@ public final class DrawingViewModel {
         changes.firePropertyChange("drawing", previous, next);
     }
 
-    /** Represents immutable live ink, frozen ink and feedback in a single view update. */
+    /**
+     * Represents immutable live ink, frozen ink and feedback in a single view update. Feedback
+     * is either a plain message or a fizzle: the frozen ink did not become a spell, and the
+     * message says why.
+     */
     public static final class State {
         private final boolean penDown;
         private final List<Path> live;
@@ -55,9 +59,16 @@ public final class DrawingViewModel {
         private final String message;
         private final long fadeStarted;
         private final long messageStarted;
+        private final boolean fizzled;
 
         State(List<Path> live, List<Path> fading, String message,
               long fadeStarted, long messageStarted, boolean penDown) {
+            this(live, fading, message, fadeStarted, messageStarted, penDown, false);
+        }
+
+        State(List<Path> live, List<Path> fading, String message,
+              long fadeStarted, long messageStarted, boolean penDown, boolean fizzled) {
+            this.fizzled = fizzled;
             this.penDown = penDown;
             this.live = List.copyOf(live);
             this.fading = List.copyOf(fading);
@@ -118,6 +129,17 @@ public final class DrawingViewModel {
          */
         public long messageStarted() {
             return messageStarted;
+        }
+
+        /**
+         * Returns whether the feedback is a fizzle: the frozen ink in {@link #fading()} did not
+         * become a spell, so the view breaks it up instead of fading it, and {@link #message()}
+         * says why.
+         *
+         * @return {@code true} for a fizzle; {@code false} for a plain message or none
+         */
+        public boolean fizzled() {
+            return fizzled;
         }
     }
 

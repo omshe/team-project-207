@@ -66,7 +66,8 @@ final class AudioFeature {
      */
     static Map<SoundCue, String> soundEffectFiles() {
         Map<SoundCue, String> files = new HashMap<>();
-        // Spells: each has its own cast sound; a refused cast fizzles.
+        // Spells: each has its own cast sound; a refused cast, or a drawing that is not
+        // recognized, fizzles.
         files.put(SoundCue.of(SoundEvent.SPELL_CAST, new FireballSpell().getId()),
                 SFX + "spell-fireball-cast.wav");
         files.put(SoundCue.of(SoundEvent.SPELL_CAST, new CrystalBurstSpell().getId()),

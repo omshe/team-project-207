@@ -33,7 +33,8 @@ class DrawingPresenterTest {
         assertTrue(model.state().live().isEmpty());
         assertEquals(1, model.state().fading().size());
         assertEquals(100, model.state().fadeStarted());
-        assertEquals("Drawing submitted", model.state().message());
+        assertEquals("", model.state().message(), "the fading ink is the only confirmation");
+        assertFalse(model.state().fizzled());
         controller.dispatch(Event.PRESS, viewport, 0, 0, 7);
         assertTrue(model.state().fading().isEmpty());
         assertTrue(model.state().message().isEmpty());
