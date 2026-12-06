@@ -26,5 +26,9 @@ public enum SoundEvent {
     /** The player lost health and is still standing. No subject. */
     PLAYER_HURT,
     /** The player's health reached 0. No subject. */
-    PLAYER_DEFEATED
+    PLAYER_DEFEATED,
+    /** The player's shield went up. No subject. */
+    SHIELD_RAISED,
+    /** The player's shield absorbed an attack, and broke for a while. No subject. */
+    SHIELD_BLOCKED
 }

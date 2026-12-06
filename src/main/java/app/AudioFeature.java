@@ -113,6 +113,9 @@ final class AudioFeature {
         files.put(SoundCue.of(SoundEvent.PLAYER_HEALED), SFX + "player-healed.wav");
         files.put(SoundCue.of(SoundEvent.PLAYER_HURT), SFX + "player-hurt.wav");
         files.put(SoundCue.of(SoundEvent.PLAYER_DEFEATED), SFX + "player-defeated.wav");
+        // The shield going up, and absorbing a blow or a missile as it breaks.
+        files.put(SoundCue.of(SoundEvent.SHIELD_RAISED), SFX + "shield-raise.wav");
+        files.put(SoundCue.of(SoundEvent.SHIELD_BLOCKED), SFX + "shield-block.wav");
         return files;
     }
 

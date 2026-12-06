@@ -53,6 +53,8 @@ Copied unchanged (44.1 kHz mono 16-bit WAV at -6 dB peak), renamed for the momen
 | `werebear-roar.wav` | The werebear roars as it enrages at half health | `Death Screams/Human/sfx_deathscream_human5.wav` |
 | `player-hurt.wav` | The wizard loses health | `General Sounds/Negative Sounds/sfx_sounds_damage2.wav` |
 | `player-defeated.wav` | The wizard falls | `General Sounds/Negative Sounds/sfx_sounds_negative1.wav` |
+| `shield-raise.wav` | The wizard's shield goes up | `General Sounds/Interactions/sfx_sounds_interaction14.wav` |
+| `shield-block.wav` | The shield absorbs an attack and breaks | `General Sounds/Impacts/sfx_sounds_impact8.wav` |
 | `player-healed.wav` | Clearing a wave heals the wizard | `General Sounds/Positive Sounds/sfx_sounds_powerup15.wav` |
 | `wave-started.wav` | A new wave starts | `Movement/Portals and Transitions/sfx_movement_portal5.wav` |
 | `menu-start.wav` | The arena appears (Play or Resume) | `General Sounds/Menu Sounds/sfx_menu_select2.wav` |

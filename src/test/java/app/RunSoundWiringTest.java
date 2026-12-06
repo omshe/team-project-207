@@ -15,11 +15,13 @@ import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.sound.SoundCue;
 import interface_adapter.sound.SoundEvent;
 import interface_adapter.sound.SoundViewModel;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import view.KeyboardInput;
 import view.ShieldKey;
@@ -97,5 +99,20 @@ class RunSoundWiringTest {
                 SoundCue.of(SoundEvent.ENEMY_ATTACK, Main.WEREBEAR, Main.WEREBEAR_ROAR)));
         assertEquals(1, Collections.frequency(cues,
                 SoundCue.of(SoundEvent.ENEMY_DEFEATED, Main.WEREBEAR)));
+    }
+
+    @Test
+    void holdingSpaceSoundsTheShieldGoingUpOnce() throws Exception {
+        JPanel surface = new JPanel();
+        ShieldKey space = new ShieldKey();
+        GameLoop loop = run.createLoop(new KeyboardInput(), space, surface);
+        loop.resume();
+        SwingUtilities.invokeAndWait(() -> space.keyPressed(
+                new KeyEvent(surface, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_SPACE, ' ')));
+
+        loop.tick();
+        loop.tick();
+
+        assertEquals(1, Collections.frequency(cues, SoundCue.of(SoundEvent.SHIELD_RAISED)));
     }
 }

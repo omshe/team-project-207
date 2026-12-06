@@ -25,6 +25,7 @@ import interface_adapter.sound.CastSoundPresenter;
 import interface_adapter.sound.ImpactSoundPresenter;
 import interface_adapter.sound.MeteorSoundPresenter;
 import interface_adapter.sound.PlayerSoundPresenter;
+import interface_adapter.sound.ShieldSoundPresenter;
 import interface_adapter.sound.SoundViewModel;
 import interface_adapter.sound.WaveSoundPresenter;
 import java.util.List;
@@ -98,7 +99,7 @@ final class RunConfiguration {
                 defeatTicks, spawnRandom, roster);
         InMemoryShieldDataAccessObject shieldData = Main.createShieldData(session);
         shield = new ShieldController(new RaiseShieldInteractor(shieldData,
-                new ShieldPresenter(shieldViewModel)));
+                new ShieldSoundPresenter(new ShieldPresenter(shieldViewModel), sounds)));
         CastSpellPresenter castPresenter = new CastSpellPresenter(castViewModel);
         casting = Main.createCastConfiguration(player, session.getEnemyWave(), terrain,
                 new CastPresenters(new CastSoundPresenter(castPresenter, sounds),
