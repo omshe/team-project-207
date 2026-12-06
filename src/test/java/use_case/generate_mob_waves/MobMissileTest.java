@@ -9,12 +9,16 @@ import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
 import entity.Shield;
+import entity.TestTerrain;
+import entity.TileMap;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Checks how the interactor flies mob missiles: they move, hit the player, or leave the world. */
 class MobMissileTest {
+    private static final TileMap OPEN_GROUND = TestTerrain.openGround(30, 20);
+
     private final Shield shield = new Shield();
 
     private final Player player = new Player(456, 296, 48, 4, 10);
@@ -89,7 +93,7 @@ class MobMissileTest {
         assertEquals(8, player.getHealth());
         assertTrue(player.isStunned());
         assertTrue(wave.getEnemyProjectiles().isEmpty());
-        player.move(0, 0);
+        player.move(0, 0, OPEN_GROUND);
         assertTrue(player.getX() > 456, "pushed along the arrow's flight");
     }
 
@@ -118,7 +122,7 @@ class MobMissileTest {
         // Like any blow, an absorbed missile still pushes the player along its flight.
         assertTrue(player.isStunned());
         assertFalse(player.isHurt(), "an absorbed missile does not make the player flinch");
-        player.move(0, 0);
+        player.move(0, 0, OPEN_GROUND);
         assertTrue(player.getX() < 456, "pushed left, away from the arrow");
         assertFalse(shield.isRaised());
         assertEquals(Shield.STANDARD_BREAK_TICKS, shield.getBrokenTicksLeft());
@@ -139,7 +143,7 @@ class MobMissileTest {
     @Test
     void turningToFaceTheMissileLetsTheShieldAbsorbIt() {
         // Step left: the player now faces left, and its left edge is at x 452.
-        player.move(-1, 0);
+        player.move(-1, 0, OPEN_GROUND);
         shield.update(true);
         arrowFromTheLeft(315);
 
@@ -203,7 +207,7 @@ class MobMissileTest {
         final double startX = player.getX();
 
         tick();
-        player.move(0, 0);
+        player.move(0, 0, OPEN_GROUND);
 
         assertEquals(8, player.getHealth());
         assertTrue(player.getX() > startX, "pushed right, away from the shot");

@@ -14,6 +14,7 @@ import entity.Projectile;
 import entity.ProjectileDefinition;
 import entity.ProjectileSpawn;
 import entity.ShardFan;
+import entity.TestTerrain;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -94,7 +95,7 @@ class CrystalBurstInteractorTest {
         for (int move = 0; move < 3; move++) {
             evader.pursue(new Hitbox(110, 200, 10, 10));
         }
-        data.player.move(1, 0);
+        data.player.move(1, 0, TestTerrain.openGround(30, 20));
         for (int tick = 0; tick < 30; tick++) {
             List<Projectile> before = List.copyOf(data.projectiles);
             double[] xs = new double[before.size()];

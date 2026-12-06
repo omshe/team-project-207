@@ -38,10 +38,24 @@ class DungeonMapTest {
             assertTrue(types.fromId(id).isWalkable(), "Expected walkable tile " + id);
         }
         for (int id = 500; id <= 832; id++) {
-            assertFalse(types.fromId(id).isWalkable(), "Expected blocked tile " + id);
+            assertEquals(MapTiles.WALKABLE_CLUTTER.contains(id), types.fromId(id).isWalkable(),
+                    "Only furniture and clutter in the blocked range is walkable, not " + id);
         }
         for (int id : List.of(99, 245, 499, 833)) {
             assertThrows(IllegalArgumentException.class, () -> types.fromId(id));
+        }
+    }
+
+    @Test
+    void onlyWallsTheVoidAndWaterBlockWalking() {
+        TileTypeRegistry types = MapBuilder.standardTileTypes();
+        // A barrel, a crate, a vase, a gold pile and the floor beside a table.
+        for (int id : List.of(641, 580, 562, 569, 592)) {
+            assertTrue(types.fromId(id).isWalkable(), "Expected walkable clutter " + id);
+        }
+        // The void, brick wall, a wall torch, a wall shield, a pillar, an arch and water.
+        for (int id : List.of(500, 515, 514, 516, 818, 831, 668, 781)) {
+            assertFalse(types.fromId(id).isWalkable(), "Expected blocked tile " + id);
         }
     }
 

@@ -10,6 +10,8 @@ import entity.EnemyWave;
 import entity.Hitbox;
 import entity.Player;
 import entity.Shield;
+import entity.TestTerrain;
+import entity.TileMap;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +26,7 @@ class MobCombatTest {
 
     private static final int WORLD_WIDTH = 960;
     private static final int WORLD_HEIGHT = 640;
+    private static final TileMap OPEN_GROUND = TestTerrain.openGround(30, 20);
     private static final int PLAYER_SIZE = 48;
     private static final double PLAYER_LEFT = 456;
     private static final double PLAYER_TOP = 296;
@@ -153,7 +156,7 @@ class MobCombatTest {
         assertTrue(player.isStunned(), "a blocked blow still pushes the player");
         assertFalse(player.isHurt(), "but the player does not flinch as if hit");
         while (player.isStunned()) {
-            player.move(1, 0);
+            player.move(1, 0, OPEN_GROUND);
         }
         assertEquals(PLAYER_LEFT - 32, player.getX(), 1e-9);
     }
@@ -311,7 +314,7 @@ class MobCombatTest {
         tickUntilFirstHit(interactor);
         assertTrue(player.isStunned());
         while (player.isStunned()) {
-            player.move(1, 0);
+            player.move(1, 0, OPEN_GROUND);
         }
 
         // The slime was to the right at the same height, so the push is straight left.

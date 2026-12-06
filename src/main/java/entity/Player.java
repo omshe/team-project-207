@@ -12,11 +12,16 @@ package entity;
  *
  * <p><b>Knockback.</b> {@link #knockBack(double, double, double, int)} pushes the player a set
  * distance over a set number of ticks. While the push lasts the player is <em>stunned</em>:
- * each {@link #move(int, int)} call slides it one equal part of the push and ignores the
- * requested direction, then control returns. A push on its own is harmless, such as a shove or
+ * each {@link #move(int, int, TileMap)} call slides it one equal part of the push and ignores
+ * the requested direction, then control returns. Walls, water and the map edge stop the push
+ * just as they stop walking. A push on its own is harmless, such as a shove or
  * a blow the player's shield took. {@link #takeHit(int, double, double, double, int)} is a
  * blow that lands: it removes health and pushes, and while that push lasts the player is
  * <em>hurt</em> ({@link #isHurt()}).
+ *
+ * <p><b>Two boxes.</b> Mobs and missiles hit the whole square box ({@link #getHitbox()}), but
+ * walls, water and the map edge stop only the feet ({@link #getFeetHitbox()}), so the wizard
+ * can walk right up to a wall with its head and body drawn over it.
  */
 public class Player {
     /** Health used by the constructor that does not take one: the game's starting health. */
@@ -25,6 +30,9 @@ public class Player {
     private double positionX;
     private double positionY;
     private final int size;
+    /** Size of the box at the bottom of the body that walls, water and the map edge stop. */
+    private final int feetWidth;
+    private final int feetHeight;
     private final double speed;
     private boolean facingLeft;
     private boolean moving;
@@ -66,7 +74,8 @@ public class Player {
     }
 
     /**
-     * Creates a fresh living player with saved health and no movement or knockback state.
+     * Creates a fresh living player with saved health and no movement or knockback state. Its
+     * whole box collides with the terrain.
      *
      * @param x normal starting x position in pixels
      * @param y normal starting y position in pixels
@@ -77,6 +86,30 @@ public class Player {
      * @throws IllegalArgumentException if maximum or initial health is out of range
      */
     public Player(double x, double y, int size, double speed, int maxHealth, int initialHealth) {
+        this(x, y, size, speed, maxHealth, initialHealth, size, size);
+    }
+
+    /**
+     * Creates a fresh living player whose feet, not its whole box, collide with the terrain. The
+     * feet are a box of the given size, centred along the bottom of the player box (see
+     * {@link #getFeetHitbox()}), so the rest of the body may overlap walls and water.
+     *
+     * @param x normal starting x position in pixels
+     * @param y normal starting y position in pixels
+     * @param size width and height of the player box in pixels
+     * @param speed movement distance per tick in pixels
+     * @param maxHealth positive maximum health
+     * @param initialHealth saved health, from one through maxHealth
+     * @param feetWidth width of the feet box in pixels, from 1 through {@code size}
+     * @param feetHeight height of the feet box in pixels, from 1 through {@code size}
+     * @throws IllegalArgumentException if maximum or initial health is out of range, or the feet
+     *     box is empty or larger than the player box
+     */
+    public Player(double x, double y, int size, double speed, int maxHealth, int initialHealth,
+                  int feetWidth, int feetHeight) {
+        if (feetWidth < 1 || feetWidth > size || feetHeight < 1 || feetHeight > size) {
+            throw new IllegalArgumentException("The feet must fit inside the player box.");
+        }
         if (maxHealth < 1) {
             throw new IllegalArgumentException("Player health must be at least 1, got "
                     + maxHealth);
@@ -87,26 +120,37 @@ public class Player {
         this.positionX = x;
         this.positionY = y;
         this.size = size;
+        this.feetWidth = feetWidth;
+        this.feetHeight = feetHeight;
         this.speed = speed;
         this.maxHealth = maxHealth;
         this.health = initialHealth;
     }
 
     /**
-     * Moves the player one tick in the given direction.
-     * dx and dy are -1, 0 or 1. Diagonal movement is normalized so it is not faster.
-     * Moving sideways turns the player to face that way; moving straight up or down keeps the old
-     * facing. A defeated player does not move. A stunned player ignores the direction and slides
-     * one tick of its knockback instead (see {@link #knockBack(double, double, double, int)}).
+     * Moves the player one tick in the given direction over the given terrain.
      *
-     * @param dx horizontal direction: -1 (left), 0 or 1 (right)
-     * @param dy vertical direction: -1 (up), 0 or 1 (down)
+     * <p>Diagonal movement is normalized so it is not faster. The step is taken along x first
+     * and then along y, and the terrain limits each part separately: the player's feet
+     * ({@link #getFeetHitbox()}) stop flush against non-walkable tiles and the map edge, and
+     * slide along them when moving diagonally. Moving sideways turns the player to face that
+     * way, even when the way is blocked; moving straight up or down keeps the old facing.
+     * {@link #isMoving()} reports whether a direction was requested, not whether the position
+     * changed.
+     *
+     * <p>A defeated player does not move. A stunned player ignores the direction and slides
+     * one tick of its knockback instead (see {@link #knockBack(double, double, double, int)}).
+     * The terrain limits that slide in the same way, so a blow never pushes the player into a
+     * wall, into water or off the map; the push still lasts its full number of ticks.
+     *
+     * @param dx      horizontal direction: -1 (left), 0 or 1 (right)
+     * @param dy      vertical direction: -1 (up), 0 or 1 (down)
+     * @param terrain the non-null map the player walks on
      */
-    public void move(int dx, int dy) {
+    public void move(int dx, int dy, TileMap terrain) {
         if (isAlive() && isStunned()) {
             moving = false;
-            positionX += knockbackStepX;
-            positionY += knockbackStepY;
+            step(knockbackStepX, knockbackStepY, terrain);
             knockbackTicksLeft = knockbackTicksLeft - 1;
             return;
         }
@@ -121,8 +165,13 @@ public class Player {
             facingLeft = false;
         }
         double length = Math.sqrt(dx * dx + dy * dy);
-        positionX += dx / length * speed;
-        positionY += dy / length * speed;
+        step(dx / length * speed, dy / length * speed, terrain);
+    }
+
+    /** Moves along x and then along y, each part stopping the feet at blocked terrain. */
+    private void step(double deltaX, double deltaY, TileMap terrain) {
+        positionX += terrain.limitHorizontalMove(getFeetHitbox(), deltaX);
+        positionY += terrain.limitVerticalMove(getFeetHitbox(), deltaY);
     }
 
     /** Keeps the player inside a world of the given size. */
@@ -141,6 +190,27 @@ public class Player {
 
     public int getSize() {
         return size;
+    }
+
+    /**
+     * Returns the player's whole square box, which mobs, missiles and spawn rules collide with.
+     *
+     * @return a new immutable hitbox at the current position
+     */
+    public Hitbox getHitbox() {
+        return new Hitbox(positionX, positionY, size, size);
+    }
+
+    /**
+     * Returns the box at the player's feet: the only part that walls, water and the map edge
+     * stop. It is centred along the bottom edge of {@link #getHitbox()}, and is the whole box
+     * for a player created without a feet size.
+     *
+     * @return a new immutable hitbox at the current position
+     */
+    public Hitbox getFeetHitbox() {
+        return new Hitbox(positionX + (size - feetWidth) / 2.0,
+                positionY + size - feetHeight, feetWidth, feetHeight);
     }
 
     /**

@@ -9,6 +9,8 @@ import entity.EnemyWave;
 import entity.Player;
 import entity.RunProgress;
 import entity.RunTimer;
+import entity.TestTerrain;
+import entity.TileMap;
 import interface_adapter.cast_spell.CastSpellController;
 import interface_adapter.enemy_wave.EnemyWaveController;
 import interface_adapter.game.GameController;
@@ -29,6 +31,7 @@ import view.KeyboardInput;
 
 /** Verifies loop notifications and snapshots taken after an in-progress tick has completed. */
 class RunTimingLoopTest {
+    private static final TileMap OPEN_GROUND = TestTerrain.openGround(1, 1);
     private static final int MAXIMUM_HEALTH = 10;
     private static final int SAVED_HEALTH = 4;
     private static final int SAVED_WAVE = 7;
@@ -41,9 +44,11 @@ class RunTimingLoopTest {
         Player player = new Player(0, 0, 1, 1, MAXIMUM_HEALTH);
         RunTimer timer = new RunTimer(0);
         AtomicLong now = new AtomicLong();
-        GameLoop loop = new GameLoop(new GameController(input -> player.move(0, 0)),
+        GameLoop loop = new GameLoop(
+                new GameController(input -> player.move(0, 0, OPEN_GROUND)),
                 new EnemyWaveController(input -> player.takeDamage(MAXIMUM_HEALTH)),
-                new CastSpellController(input -> player.takeDamage(0), () -> player.move(0, 0)),
+                new CastSpellController(input -> player.takeDamage(0),
+                        () -> player.move(0, 0, OPEN_GROUND)),
                 new KeyboardInput(), new JPanel(), new RunTimingController(
                         new RunTimingInteractor(player, timer, () -> now.get())));
         loop.resume();
@@ -76,7 +81,8 @@ class RunTimingLoopTest {
             insideTick.countDown();
             await(finishTick);
         }), new EnemyWaveController(input -> wave.startNextWave(List.of(enemy))),
-                new CastSpellController(input -> player.move(0, 0), () -> now.set(MILLION)),
+                new CastSpellController(input -> player.move(0, 0, OPEN_GROUND),
+                        () -> now.set(MILLION)),
                 new KeyboardInput(), new JPanel(), new RunTimingController(
                         new RunTimingInteractor(player, timer, () -> now.get())));
         loop.resume();
