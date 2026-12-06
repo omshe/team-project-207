@@ -15,7 +15,11 @@ import use_case.cast_spell.UpdateMeteorShowersOutputData;
 import use_case.cast_spell.UpdateProjectilesOutputBoundary;
 import use_case.cast_spell.UpdateProjectilesOutputData;
 
-/** Converts casting results and simulation outputs into values for the view. */
+/**
+ * Converts casting results and simulation outputs into values for the view. An accepted cast
+ * shows no message, since the spell itself and its sound show that it worked, and clears any
+ * earlier refusal; a refused cast shows the reason.
+ */
 public final class CastSpellPresenter
         implements CastSpellOutputBoundary, UpdateProjectilesOutputBoundary,
         UpdateMeteorShowersOutputBoundary {
@@ -42,7 +46,7 @@ public final class CastSpellPresenter
             }
             paths.add(new SpellPathDisplayData(path.getSpellId(), points));
         }
-        viewModel.presentCast("Cast " + outputData.getSpellName() + ".", paths);
+        viewModel.presentCast("", paths);
     }
 
     /** {@inheritDoc} */

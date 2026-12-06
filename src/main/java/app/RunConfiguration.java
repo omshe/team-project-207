@@ -60,6 +60,7 @@ final class RunConfiguration {
     private final RunTimingController timing;
     private final SaveRunProgressAccessInterface progress;
     private final InMemoryRunDataAccessObject runData;
+    private final SoundViewModel sounds;
 
     RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
                      TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
@@ -82,6 +83,7 @@ final class RunConfiguration {
                      TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
                      Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock,
                      RunDefeatOutputBoundary defeat, SoundViewModel sounds) {
+        this.sounds = sounds;
         this.session = session;
         Player player = session.getPlayer();
         gameViewModel = new GameViewModel(new GameState((int) player.getX(), (int) player.getY(),
@@ -151,6 +153,11 @@ final class RunConfiguration {
 
     SaveRunProgressAccessInterface getProgress() {
         return progress;
+    }
+
+    /** Returns where this run's sound presenters announce cues, for its drawing's fizzles. */
+    SoundViewModel getSounds() {
+        return sounds;
     }
 
     /** Returns this run's data for End a Run and Save Run Card, over the same clock as saves. */

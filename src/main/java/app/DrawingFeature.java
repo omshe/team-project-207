@@ -9,6 +9,8 @@ import interface_adapter.drawing.DrawingImageHandoffAdapter;
 import interface_adapter.drawing.DrawingPresenter;
 import interface_adapter.drawing.DrawingViewModel;
 import interface_adapter.drawing.RecognitionPresenter;
+import interface_adapter.sound.RecognitionSoundPresenter;
+import interface_adapter.sound.SoundViewModel;
 import java.awt.GraphicsConfiguration;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
@@ -122,9 +124,20 @@ final class DrawingFeature {
         worker.start();
     }
 
+    /** Installs recognition whose fizzles make no sound, such as in tests of the casting. */
     static Optional<DrawingFeature> installRecognition(GamePanel panel,
             MouseListener developmentInput, Set<String> spells,
             RecognitionPresenter.CastQueue casts) {
+        return installRecognition(panel, developmentInput, spells, casts, new SoundViewModel());
+    }
+
+    /**
+     * Installs recognition like the overload above; a drawing that does not become a spell
+     * also announces the fizzle on {@code sounds}.
+     */
+    static Optional<DrawingFeature> installRecognition(GamePanel panel,
+            MouseListener developmentInput, Set<String> spells,
+            RecognitionPresenter.CastQueue casts, SoundViewModel sounds) {
         if (Boolean.getBoolean("spellbook.developmentCasting")) {
             panel.addMouseListener(developmentInput);
             return Optional.empty();
@@ -132,7 +145,8 @@ final class DrawingFeature {
         final OnnxSpellRecognizer recognizer = new OnnxSpellRecognizer();
         final DrawingFeature feature = new DrawingFeature(panel,
                 display -> new RecognitionInteractor(recognizer, spells,
-                        new RecognitionPresenter(display, SwingUtilities::invokeLater, casts)),
+                        new RecognitionSoundPresenter(new RecognitionPresenter(display,
+                                SwingUtilities::invokeLater, casts), sounds)),
                 recognizer::warmUp, recognizer::close);
         return Optional.of(feature);
     }

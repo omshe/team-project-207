@@ -4,7 +4,11 @@ import java.util.concurrent.Executor;
 import use_case.prepare_spell.DrawingSubmission;
 import use_case.prepare_spell.RecognitionInteractor;
 
-/** Routes worker decisions to the active game session on the UI executor. */
+/**
+ * Routes worker decisions to the active game session on the UI executor. A recognized spell is
+ * queued to be cast; any other result makes the drawing fizzle, with a short reason: the rune
+ * was not recognized, the spell it matched cannot be cast yet, or recognition failed.
+ */
 public final class RecognitionPresenter implements RecognitionInteractor.Output {
     /** Queues an accepted cast for processing on the next game tick. */
     @FunctionalInterface
@@ -55,17 +59,17 @@ public final class RecognitionPresenter implements RecognitionInteractor.Output 
                 casts.enqueue(spell, submission.aim().horizontal(), submission.aim().vertical());
                 return;
             case REDRAW:
-                message = "Couldn't recognize that drawing. Try again.";
+                message = "Unknown rune";
                 break;
             case UNAVAILABLE:
-                message = "Recognized " + displayName(spell) + ". That spell isn't available yet.";
+                message = displayName(spell) + " is not learned yet";
                 break;
             case FAILED:
             default:
-                message = "Spell recognition is unavailable. Try again.";
+                message = "Recognition failed. Try again";
                 break;
         }
-        drawing.recognitionFeedback(submission.id(), message);
+        drawing.recognitionFizzled(submission.id(), message);
     }
 
     private static String displayName(String spell) {

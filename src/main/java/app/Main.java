@@ -607,8 +607,8 @@ public class Main {
 
     /** Builds the enemy display with boss portraits and sprites for every missile kind. */
     static EnemyWaveLayer createEnemyWaveLayer(EnemyWaveViewModel viewModel,
-                                               Map<String, EnemySprite> sprites, int width) {
-        BossHealthBar bossBar = new BossHealthBar(width, Map.of(WEREBEAR, "werebear-face.png"));
+                                               Map<String, EnemySprite> sprites) {
+        BossHealthBar bossBar = new BossHealthBar(Map.of(WEREBEAR, "werebear-face.png"));
         Map<String, MissileSprite> missiles = Map.of(
                 EnemyProjectile.DEFAULT_TYPE_ID, new ArrowSprite(),
                 SHOCKWAVE, new ShockwaveSprite());

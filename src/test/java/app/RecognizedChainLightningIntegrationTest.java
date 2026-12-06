@@ -81,7 +81,7 @@ class RecognizedChainLightningIntegrationTest {
             assertEquals(8, target.getHealth());
             assertEquals(1, model.drainPaths().size());
             assertTrue(model.getState().getProjectiles().isEmpty());
-            assertEquals("Cast Chain Lightning.", model.getState().getStatusMessage());
+            assertEquals("", model.getState().getStatusMessage(), "no refusal");
             casting.getController().tick();
             assertEquals(8, target.getHealth());
             assertTrue(model.drainPaths().isEmpty());

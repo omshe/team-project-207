@@ -70,7 +70,7 @@ class MeteorShowerWiringTest {
         assertEquals(2, model.getState().getProjectiles().size());
         assertEquals(1, model.getState().getMeteorShowers().size());
         assertEquals(240, model.getState().getMeteorShowers().get(0).getRadius());
-        assertEquals("Cast Meteor Shower.", model.getState().getStatusMessage());
+        assertEquals("", model.getState().getStatusMessage(), "no refusal");
         assertEquals(1, model.getState().getAnimationTick());
         assertEquals(1, model.getState().getMeteorAnimationTick());
         for (int i = 1; i <= 360; i++) {

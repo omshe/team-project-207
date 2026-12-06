@@ -16,7 +16,7 @@ painted viewport. Gameplay continues while the ink stays in surface coordinates.
 | 3 | Primary release inside the arena | Include the final location if it changed and submit the completed stroke once. |
 | 3a | Click or drag spanning less than six logical pixels | Clear the ink quietly without allocating a submission ID, queuing a drawing or showing redraw feedback. |
 | 3b | Nonfinite coordinates or a point beyond the 50,000-point limit | Clear the whole gesture and report the failure. Raw paths are never truncated. |
-| 4 | Queue accepts the snapshot | Show “Drawing submitted” for about one second. Live ink becomes a frozen 300 ms fade. |
+| 4 | Queue accepts the snapshot | Show no message. Live ink becomes a frozen 300 ms fade. |
 | 4a | Queue is full or closed | Clear ink and show retry feedback. Requests are neither overwritten nor retried automatically. |
 | 4b | Raster or consumer fails | Show delivery failure for the most recent visible submission only. A newer capture cannot be cleared by an older failure. |
 
@@ -80,8 +80,10 @@ compact recognition-config.json containing the exported labels and frozen thresh
 native resources after each prediction. The worker closes its session on exit.
 `RecognitionInteractor` compares an accepted ID with the casting registry.
 `RecognitionPresenter` delivers the decision on Swing's thread. A registered ID queues one
-cast for the game loop, an unavailable ID produces named feedback, and rejection prompts a
-redraw. Model failure shows a retry message. Closing a session discards pending results;
+cast for the game loop and shows no message. Every other outcome fizzles the fading ink
+where it was drawn, with "FIZZLE!", a reason and the fizzle sound: an unavailable ID names the
+spell ("Frost Lock is not learned yet"), rejection says "Unknown rune", and model failure
+says "Recognition failed. Try again". Closing a session discards pending results;
 starting a newer gesture suppresses obsolete drawing feedback while still allowing earlier
 accepted casts from the same active session.
 

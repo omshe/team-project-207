@@ -81,6 +81,11 @@ class WaveSoundPresenterTest {
                 ticksIntoAttack, new EnemyOutputData.Status(attackId, false, 0, false, false));
     }
 
+    private static EnemyOutputData boss(String typeId) {
+        return new EnemyOutputData(0, 0, SIZE, SIZE, true, false, false, 0, 20, 20, typeId,
+                false, 0, new EnemyOutputData.Status("", false, 0, false, true));
+    }
+
     private static SoundCue cue(SoundEvent event, String subjectId) {
         return SoundCue.of(event, subjectId);
     }
@@ -101,6 +106,17 @@ class WaveSoundPresenterTest {
         presenter.prepareSuccessView(tick(1, 0, calm(SLIME)));
 
         assertEquals(List.of(SoundCue.of(SoundEvent.WAVE_STARTED)), recorder.take());
+    }
+
+    @Test
+    void bossWaveSoundsTheBossWarningInsteadOfTheWaveStart() {
+        presenter.prepareSuccessView(tick(4, 0));
+        recorder.take();
+
+        presenter.prepareSuccessView(tick(5, 0, calm(SLIME), boss(WEREBEAR)));
+        presenter.prepareSuccessView(tick(5, 0, calm(SLIME), boss(WEREBEAR)));
+
+        assertEquals(List.of(cue(SoundEvent.BOSS_APPROACHING, WEREBEAR)), recorder.take());
     }
 
     @Test

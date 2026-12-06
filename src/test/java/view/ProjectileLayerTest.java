@@ -106,7 +106,7 @@ class ProjectileLayerTest {
         List<String> calls = new ArrayList<>();
         layer.whenStateChanges(() -> calls.add("repaint"));
 
-        viewModel.setStatusMessage("Cast Fireball.");
+        viewModel.setStatusMessage("Lower your shield to cast.");
         viewModel.updateProjectiles(1, List.of(), List.of());
 
         assertEquals(List.of("repaint", "repaint"), calls);
@@ -135,12 +135,52 @@ class ProjectileLayerTest {
         return new ProjectileImpactDisplayData("fireball", 50, 60);
     }
 
+    /** A refusal shows as a toast near the bottom and fades away two seconds later. */
+    @Test
+    void refusalShowsBrieflyAndAcceptedCastShowsNothing() {
+        viewModel.updateProjectiles(10, List.of(), List.of());
+        viewModel.setStatusMessage("Lower your shield to cast.");
+        viewModel.updateProjectiles(40, List.of(), List.of());
+        assertTrue(textPixels(paintScreen(layer)) > 0);
+
+        viewModel.updateProjectiles(10 + ProjectileLayer.MESSAGE_TICKS, List.of(), List.of());
+        assertEquals(0, textPixels(paintScreen(layer)));
+
+        viewModel.setStatusMessage("Lower your shield to cast.");
+        viewModel.updateProjectiles(200, List.of(), List.of());
+        viewModel.presentCast("", List.of());
+        assertEquals(0, textPixels(paintScreen(layer)), "an accepted cast clears it");
+    }
+
+    private static BufferedImage paintScreen(ProjectileLayer layer) {
+        BufferedImage image = new BufferedImage(960, 640, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            layer.paint(graphics, image.getWidth(), image.getHeight());
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    private static int textPixels(BufferedImage image) {
+        int found = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (image.getRGB(x, y) == FeedbackToast.TEXT.getRGB()) {
+                    found++;
+                }
+            }
+        }
+        return found;
+    }
+
     /** Paints into an off-screen image and releases its graphics context. */
     private static void paint(ProjectileLayer layer) {
         BufferedImage image = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = image.createGraphics();
         try {
-            layer.paint(graphics, image.getHeight());
+            layer.paint(graphics, image.getWidth(), image.getHeight());
         } finally {
             graphics.dispose();
         }

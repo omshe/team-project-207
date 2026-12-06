@@ -178,14 +178,14 @@ public class GamePanel extends JPanel {
         } finally {
             world.dispose();
         }
-        enemyWaveLayer.paintHud(g2, wave);
-        projectileLayer.paintHud(g2, getHeight(), spells);
+        enemyWaveLayer.paintHud(g2, wave, getWidth(), getHeight());
+        projectileLayer.paintHud(g2, getWidth(), getHeight(), spells);
         healthHud.draw(g2, state);
         if (shieldLayer != null) {
             shieldLayer.paintHud(g2);
         }
         if (drawingLayer != null) {
-            drawingLayer.paint(g2, getHeight());
+            drawingLayer.paint(g2, getWidth(), getHeight());
         }
         mapLayer.drawError(g2, getWidth());
         displayedViewport = camera;

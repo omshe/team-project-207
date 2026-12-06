@@ -103,7 +103,7 @@ class CastSpellWiringTest {
         assertEquals(1, storage.getProjectiles().size());
         assertEquals(492,
                 castViewModel.getState().getProjectiles().get(0).getCenterX());
-        assertEquals("Cast Fireball.", castViewModel.getState().getStatusMessage());
+        assertEquals("", castViewModel.getState().getStatusMessage(), "no refusal");
 
         loop.tick();
 

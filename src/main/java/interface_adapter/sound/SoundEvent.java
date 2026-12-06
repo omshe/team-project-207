@@ -7,7 +7,10 @@ package interface_adapter.sound;
 public enum SoundEvent {
     /** A spell was cast. The subject is the spell's ID, such as {@code "fireball"}. */
     SPELL_CAST,
-    /** A cast was refused, so the spell fizzles. No subject. */
+    /**
+     * A drawing did not become a spell (it was not recognized, or the cast was refused), so
+     * the spell fizzles. No subject.
+     */
     SPELL_FAILED,
     /** A projectile hit an enemy. The subject is the projectile's type ID. */
     PROJECTILE_IMPACT,
@@ -19,8 +22,13 @@ public enum SoundEvent {
     ENEMY_DEFEATED,
     /** An enemy's blow landed or its missile flew. The subject is the enemy's type ID. */
     ENEMY_ATTACK,
-    /** A new wave of enemies started. No subject. */
+    /** A new wave of enemies started, with no boss in it. No subject. */
     WAVE_STARTED,
+    /**
+     * A new wave started with a boss in it, so the boss warning sounds in place of
+     * {@link #WAVE_STARTED}. The subject is the boss's type ID, such as {@code "werebear"}.
+     */
+    BOSS_APPROACHING,
     /** The player regained health. No subject. */
     PLAYER_HEALED,
     /** The player lost health and is still standing. No subject. */

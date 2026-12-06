@@ -13,6 +13,10 @@ import use_case.generate_mob_waves.GenerateMobWavesOutputData;
  * builds the boss bar for the first living boss (its name is its type ID with a capital first
  * letter, such as "Werebear"), and counts presented ticks for animation timing. It holds no game
  * rules.
+ *
+ * <p>It also notes when each wave starts (the first result with a higher wave number), so the
+ * view can announce it once. A wave that starts with a boss in it is announced with a warning
+ * line naming the boss, such as "The Werebear approaches".
  */
 public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
     private final EnemyWaveViewModel viewModel;
@@ -20,6 +24,10 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
     /** The latest wave-clear reward, shown briefly by the view, and when it happened. */
     private String healText = "";
     private long healedOnTick;
+    /** The latest wave seen, when it started and the warning line for its boss, if any. */
+    private int waveNumber;
+    private long waveStartedOnTick;
+    private String bossWarning = "";
 
     /**
      * Creates the presenter.
@@ -80,9 +88,31 @@ public class EnemyWavePresenter implements GenerateMobWavesOutputBoundary {
             healedOnTick = presentedTicks;
         }
 
-        viewModel.setState(new EnemyWaveState(formatWaveLabel(outputData.getWaveNumber()),
-                statusMessage, enemies, presentedTicks, projectiles, healText,
-                presentedTicks - healedOnTick, bossBarFor(outputData.getEnemies())));
+        if (outputData.getWaveNumber() > waveNumber) {
+            waveStartedOnTick = presentedTicks;
+            bossWarning = bossWarningFor(outputData.getEnemies());
+        }
+        waveNumber = outputData.getWaveNumber();
+        String waveLabel = formatWaveLabel(waveNumber);
+        WaveBannerDisplayData banner = new WaveBannerDisplayData(waveLabel, bossWarning,
+                presentedTicks - waveStartedOnTick);
+
+        viewModel.setState(new EnemyWaveState(waveLabel, statusMessage, enemies, presentedTicks,
+                projectiles, healText, presentedTicks - healedOnTick,
+                bossBarFor(outputData.getEnemies()), banner));
+    }
+
+    /**
+     * The line announcing the first living boss of a wave that has just started, or an empty
+     * string if it has none.
+     */
+    private static String bossWarningFor(List<EnemyOutputData> enemies) {
+        for (EnemyOutputData enemy : enemies) {
+            if (enemy.isBoss() && !enemy.isDefeated()) {
+                return "The " + formatBossName(enemy.getTypeId()) + " approaches";
+            }
+        }
+        return "";
     }
 
     /** The bar for the first living boss, or {@code null} if no boss is alive. */

@@ -1,6 +1,7 @@
 # Audio credits
 
-All music and sound effects are by **Juhani Junkala** (published on OpenGameArt as
+All music and sound effects, except the boss warning siren (see "Made for this game" below),
+are by **Juhani Junkala** (published on OpenGameArt as
 SubspaceAudio) and released under **CC0** (public domain): they may be used, changed and shared
 without asking or crediting. We credit him anyway.
 
@@ -39,7 +40,7 @@ Copied unchanged (44.1 kHz mono 16-bit WAV at -6 dB peak), renamed for the momen
 | `spell-lightning-cast.wav` | Chain Lightning is cast | `Explosions/Clusters/sfx_exp_cluster4.wav` |
 | `spell-meteor-cast.wav` | Meteor Shower is cast | `Weapons/Grenade Whistles/sfx_wpn_grenadewhistle1.wav` |
 | `spell-meteor-impact.wav` | Each meteor of a shower strikes the ground | `Explosions/Shortest/sfx_exp_shortest_hard5.wav` |
-| `spell-fizzle.wav` | A cast is refused | `Weapons/Out of Ammo/sfx_wpn_noammo3.wav` |
+| `spell-fizzle.wav` | A cast is refused, or a drawing is not recognized as a spell | `Weapons/Out of Ammo/sfx_wpn_noammo3.wav` |
 | `enemy-hurt.wav` | A mob survives a hit | `General Sounds/Simple Damage Sounds/sfx_damage_hit2.wav` |
 | `slime-defeated.wav` | A slime is defeated; also any mob without its own sound | `Death Screams/Alien/sfx_deathscream_alien6.wav` |
 | `orc-defeated.wav` | An armored orc is defeated | `Death Screams/Human/sfx_deathscream_human11.wav` |
@@ -59,6 +60,15 @@ Copied unchanged (44.1 kHz mono 16-bit WAV at -6 dB peak), renamed for the momen
 | `wave-started.wav` | A new wave starts | `Movement/Portals and Transitions/sfx_movement_portal5.wav` |
 | `menu-start.wav` | The arena appears (Play or Resume) | `General Sounds/Menu Sounds/sfx_menu_select2.wav` |
 | `menu-pause.wav` | The pause menu appears | `General Sounds/Pause Sounds/sfx_sounds_pause3_in.wav` |
+
+## Made for this game
+
+| File | Plays when | How it was made |
+| --- | --- | --- |
+| `boss-warning.wav` | A wave starts with a boss in it (in place of `wave-started.wav`), while the WARNING banner shows | Synthesized for SpellBook: four rising square-wave wails (330 Hz up to 740 Hz over 0.3 s each, 0.08 s apart) over a square bass at 82.4 Hz, 4 ms fades against clicks, 1.52 s in all |
+
+`boss-warning.wav` is ours, released under CC0 like the rest. It uses the pack's format (44.1 kHz
+mono 16-bit PCM WAV, normalized to -6 dB peak) so it sits at the same loudness.
 
 To swap a sound, copy another file from the pack over the one above (same name), or point its
 cue at a new file in `app/AudioFeature.java`. Keep new files as PCM WAV: Java Sound plays it

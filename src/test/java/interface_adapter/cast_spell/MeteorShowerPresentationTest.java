@@ -36,7 +36,7 @@ class MeteorShowerPresentationTest {
         presenter.prepareSuccessView(new CastSpellOutputData("starburst", "Meteor Shower"));
         assertEquals(9, model.getState().getMeteorAnimationTick());
         assertEquals(1, model.getState().getMeteorShowers().size());
-        assertEquals("Cast Meteor Shower.", model.getState().getStatusMessage());
+        assertEquals("", model.getState().getStatusMessage());
         assertEquals(1, model.drainMeteorImpacts().size());
         assertEquals(1, model.drainPaths().size());
         assertEquals(1, model.drainImpacts().size());

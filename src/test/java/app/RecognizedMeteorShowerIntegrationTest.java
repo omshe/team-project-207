@@ -88,7 +88,7 @@ class RecognizedMeteorShowerIntegrationTest {
             assertTrue(model.getState().getProjectiles().isEmpty());
             assertTrue(model.drainPaths().isEmpty());
             assertTrue(model.drainMeteorImpacts().isEmpty());
-            assertEquals("Cast Meteor Shower.", model.getState().getStatusMessage());
+            assertEquals("", model.getState().getStatusMessage(), "no refusal");
         } finally {
             SwingUtilities.invokeAndWait(() -> {
                 if (feature[0] != null) {

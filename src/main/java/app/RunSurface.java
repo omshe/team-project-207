@@ -49,7 +49,7 @@ final class RunSurface {
         this.run = run;
         final KeyboardInput keyboard = new KeyboardInput();
         final ShieldKey shieldKey = new ShieldKey();
-        EnemyWaveLayer enemies = Main.createEnemyWaveLayer(run.getWaveViewModel(), sprites, width);
+        EnemyWaveLayer enemies = Main.createEnemyWaveLayer(run.getWaveViewModel(), sprites);
         ProjectileLayer flight = new ProjectileLayer(run.getCastViewModel(),
                 projectiles.getSprites());
         panel = new GamePanel(run.getGameViewModel(), PlayerSprite.wizard(), map, enemies,
@@ -73,7 +73,7 @@ final class RunSurface {
         drawing = DrawingFeature.installRecognition(panel,
                 new MouseCastInput(Main.pointerCast(panel, casts, new FireballSpell().getId())),
                 run.getCasting().getAvailableSpellIds(),
-                (spell, x, y) -> casts.queueCast(spell, x, y));
+                (spell, x, y) -> casts.queueCast(spell, x, y), run.getSounds());
         drawing.ifPresentOrElse(feature -> feature.watchWindow(window), () -> {
             Main.installDevelopmentSpellInputs(panel, casts,
                     new CrystalBurstSpell().getId(), lightning.getId());

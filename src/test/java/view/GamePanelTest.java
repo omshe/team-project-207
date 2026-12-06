@@ -43,14 +43,14 @@ class GamePanelTest {
             assertEquals(Color.GREEN.getRGB(), first.getRGB(133, 94));
             assertEquals(Color.CYAN.getRGB(), first.getRGB(152, 104));
             assertEquals(Color.WHITE.getRGB(), first.getRGB(120, 100));
-            assertTrue(hasWhiteText(first, 12, 120, 75, 145));
+            assertTrue(hasBadgeText(first));
 
             game.setState(state(32, 0, 16));
             BufferedImage next = paint(panel);
             assertEquals(Color.BLUE.getRGB(), next.getRGB(133, 94));
             assertEquals(Color.CYAN.getRGB(), next.getRGB(135, 104));
             assertEquals(Color.WHITE.getRGB(), next.getRGB(120, 100));
-            assertTrue(hasWhiteText(next, 12, 120, 75, 145));
+            assertTrue(hasBadgeText(next));
             assertEquals(Color.BLACK.getRGB(), next.getRGB(0, 0));
             panel.setSize(200, 160);
             assertNull(panel.getDisplayedViewport());
@@ -294,6 +294,21 @@ class GamePanelTest {
         for (int y = top; y < bottom; y++) {
             for (int x = left; x < right; x++) {
                 if (image.getRGB(x, y) == Color.WHITE.getRGB()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether the wave badge's cream lettering shows in its place under the health bar. */
+    private static boolean hasBadgeText(BufferedImage image) {
+        int badgeColor = new Color(255, 236, 200).getRGB();
+        int right = Math.min(image.getWidth(), EnemyWaveLayer.BADGE_LEFT + 80);
+        for (int y = EnemyWaveLayer.BADGE_BASELINE - 16; y <= EnemyWaveLayer.BADGE_BASELINE;
+                y++) {
+            for (int x = EnemyWaveLayer.BADGE_LEFT; x < right; x++) {
+                if (image.getRGB(x, y) == badgeColor) {
                     return true;
                 }
             }

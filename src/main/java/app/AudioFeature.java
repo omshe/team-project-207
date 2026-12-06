@@ -25,8 +25,9 @@ import view.SoundEffectPlayer;
  * plays where. {@code Main} calls {@link #load} once at startup to read every file, and the
  * application calls {@link #connect} to play them for its screens and sound cues.
  *
- * <p>The files are CC0 chiptune music and 8-bit sound effects by Juhani Junkala, under
- * {@code src/main/resources/audio} (see {@code audio/CREDITS.md} there). To change a sound,
+ * <p>The files are CC0 chiptune music and 8-bit sound effects by Juhani Junkala, plus a boss
+ * warning siren made for this game, under {@code src/main/resources/audio} (see
+ * {@code audio/CREDITS.md} there). To change a sound,
  * replace its file or point its cue at another file below. If this computer has no audio output
  * Java can use, the game runs silently.
  */
@@ -66,7 +67,8 @@ final class AudioFeature {
      */
     static Map<SoundCue, String> soundEffectFiles() {
         Map<SoundCue, String> files = new HashMap<>();
-        // Spells: each has its own cast sound; a refused cast fizzles.
+        // Spells: each has its own cast sound; a refused cast, or a drawing that is not
+        // recognized, fizzles.
         files.put(SoundCue.of(SoundEvent.SPELL_CAST, new FireballSpell().getId()),
                 SFX + "spell-fireball-cast.wav");
         files.put(SoundCue.of(SoundEvent.SPELL_CAST, new CrystalBurstSpell().getId()),
@@ -108,8 +110,10 @@ final class AudioFeature {
         files.put(werebearMove(Main.WEREBEAR_SLAM), SFX + "werebear-slam.wav");
         files.put(werebearMove(Main.WEREBEAR_LEAP), SFX + "werebear-leap-landing.wav");
         files.put(werebearMove(Main.WEREBEAR_ROAR), SFX + "werebear-roar.wav");
-        // The wave and the player.
+        // The wave and the player. A wave that brings a boss sounds the boss warning siren
+        // instead of the usual wave start.
         files.put(SoundCue.of(SoundEvent.WAVE_STARTED), SFX + "wave-started.wav");
+        files.put(SoundCue.of(SoundEvent.BOSS_APPROACHING), SFX + "boss-warning.wav");
         files.put(SoundCue.of(SoundEvent.PLAYER_HEALED), SFX + "player-healed.wav");
         files.put(SoundCue.of(SoundEvent.PLAYER_HURT), SFX + "player-hurt.wav");
         files.put(SoundCue.of(SoundEvent.PLAYER_DEFEATED), SFX + "player-defeated.wav");
