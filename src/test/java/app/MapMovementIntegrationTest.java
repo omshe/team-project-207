@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import data_access.FileMapDataAccessObject;
 import data_access.InMemoryCastSpellDataAccessObject;
 import data_access.InMemoryEnemyWaveDataAccessObject;
+import data_access.InMemoryUpdateGameDataAccessObject;
 import entity.CrystalBurstSpell;
 import entity.EnemyWave;
 import entity.FireballSpell;
@@ -40,6 +41,7 @@ import use_case.cast_spell.UpdateProjectilesInteractor;
 import use_case.generate_mob_waves.EdgeSpawnPositionStrategy;
 import use_case.generate_mob_waves.GenerateMobWavesInteractor;
 import use_case.generate_mob_waves.MobWaveSettings;
+import use_case.load_map.MapLoadingException;
 import use_case.update_game.UpdateGameInteractor;
 import view.ArrowSprite;
 import view.EnemyHealthBar;
@@ -71,8 +73,8 @@ class MapMovementIntegrationTest {
                 Player player = new Player(456, 296, 48, 4);
                 GameViewModel model = new GameViewModel(new GameState(456, 296, 48,
                         PlayerAnimation.IDLE, false, 0, 10, 10));
-                GameController controller = new GameController(
-                        new UpdateGameInteractor(player, 960, 640, new GamePresenter(model)));
+                GameController controller = new GameController(new UpdateGameInteractor(
+                        player, levelOneArena(), 960, 640, new GamePresenter(model)));
                 EnemyWaveViewModel enemies = new EnemyWaveViewModel();
                 final EnemyWaveController enemyController = enemyController(player, enemies);
                 GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
@@ -104,14 +106,15 @@ class MapMovementIntegrationTest {
     }
 
     @Test
-    void doesNotAddPlayerWaterCollision() throws Exception {
+    void stopsTheWizardAtTheWaterEdge() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
+            // Water starts at column 22 (x = 704) on rows 4 and 5 of level1.txt.
             MapLayer layer = loadMap();
-            Player player = new Player(700, 128, 48, 4);
-            GameViewModel model = new GameViewModel(new GameState(700, 128, 48,
+            Player player = new Player(650, 128, 48, 4);
+            GameViewModel model = new GameViewModel(new GameState(650, 128, 48,
                     PlayerAnimation.IDLE, false, 0, 10, 10));
-            GameController controller = new GameController(
-                    new UpdateGameInteractor(player, 960, 640, new GamePresenter(model)));
+            GameController controller = new GameController(new UpdateGameInteractor(
+                    player, levelOneArena(), 960, 640, new GamePresenter(model)));
             GamePanel panel = new GamePanel(model, PlayerSprite.wizard(), layer,
                     new EnemyWaveLayer(new EnemyWaveViewModel(), Map.of("slime", new SlimeSprite()),
                             new EnemyHealthBar(), new ArrowSprite()),
@@ -119,10 +122,13 @@ class MapMovementIntegrationTest {
             KeyboardInput keyboard = new KeyboardInput();
 
             keyboard.keyPressed(key(panel, KeyEvent.KEY_PRESSED, KeyEvent.VK_D));
-            tick(controller, keyboard);
+            for (int step = 0; step < 5; step++) {
+                tick(controller, keyboard);
+            }
             keyboard.keyReleased(key(panel, KeyEvent.KEY_RELEASED, KeyEvent.VK_D));
 
-            assertEquals(704, model.getState().getPlayerX());
+            assertEquals(704 - 48, model.getState().getPlayerX());
+            assertEquals(704 - 48, player.getX(), 1e-9);
             BufferedImage image = paint(panel);
             assertWizardDrawn(image, model.getState());
             assertEquals(Color.BLUE.getRGB(), image.getRGB(832, 128));
@@ -135,8 +141,8 @@ class MapMovementIntegrationTest {
         EnemyWave wave = new EnemyWave();
         GameViewModel game = new GameViewModel(new GameState(648, 136, 48,
                 PlayerAnimation.IDLE, false, 0, 10, 10));
-        GameController movement = new GameController(
-                new UpdateGameInteractor(player, 960, 640, new GamePresenter(game)));
+        GameController movement = new GameController(new UpdateGameInteractor(
+                player, levelOneArena(), 960, 640, new GamePresenter(game)));
         EnemyWaveViewModel enemies = new EnemyWaveViewModel();
         EnemyWaveController waves = enemyController(player, wave, enemies);
         CastSpellViewModel spells = new CastSpellViewModel();
@@ -203,6 +209,50 @@ class MapMovementIntegrationTest {
         edgeMovement.tick(false, true, false, true);
         assertEquals(3984, model.getState().getPlayerX());
         assertEquals(2640, model.getState().getPlayerY());
+    }
+
+    @Test
+    void stopsTheWizardAtTheDungeonWallsInEveryDirection() throws Exception {
+        TileMap dungeon = new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                .load("dungeon1.txt");
+        // Crossing the whole 4032 px wide map takes 1008 ticks at 4 px a tick, so every walk
+        // below reaches a wall long before it ends.
+        int walkTicks = dungeon.getWidthInPixels() / 4 + 1;
+        int[][] directions = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+        for (int[] direction : directions) {
+            InMemoryEnemyWaveDataAccessObject session = Main.createSession("dungeon1.txt",
+                    dungeon);
+            Player player = session.getPlayer();
+            GameController movement = Main.createMovementController(player, dungeon,
+                    playerViewModel(player));
+            boolean up = direction[1] < 0;
+            boolean down = direction[1] > 0;
+            boolean left = direction[0] < 0;
+            boolean right = direction[0] > 0;
+            for (int tick = 0; tick < walkTicks; tick++) {
+                movement.tick(up, down, left, right);
+                assertTrue(session.isWalkable(player.getHitbox()),
+                        "The wizard walked onto a wall or water at " + player.getX() + ", "
+                                + player.getY());
+            }
+            double stoppedX = player.getX();
+            double stoppedY = player.getY();
+            movement.tick(up, down, left, right);
+            assertEquals(stoppedX, player.getX(), 0);
+            assertEquals(stoppedY, player.getY(), 0);
+            // Stopped flush against the wall: the wizard's leading edge sits on a tile border.
+            double leadingEdge = stoppedY;
+            if (down) {
+                leadingEdge = stoppedY + player.getSize();
+            }
+            if (left) {
+                leadingEdge = stoppedX;
+            }
+            if (right) {
+                leadingEdge = stoppedX + player.getSize();
+            }
+            assertEquals(0, leadingEdge % 32, 0);
+        }
     }
 
     @Test
@@ -299,6 +349,17 @@ class MapMovementIntegrationTest {
     private static MapLayer loadMap() {
         return new MapBuilder().build("level1.txt", 32,
                 Map.of(0, "/tiles/water.png", 1, "/tiles/dirt.png"), message -> fail(message));
+    }
+
+    /** Gives the movement use case the same level1.txt terrain that {@link #loadMap} draws. */
+    private static InMemoryUpdateGameDataAccessObject levelOneArena() {
+        try {
+            return new InMemoryUpdateGameDataAccessObject(
+                    new FileMapDataAccessObject(MapBuilder.standardTileTypes(), 32)
+                            .load("level1.txt"));
+        } catch (MapLoadingException error) {
+            return fail(error.getMessage());
+        }
     }
 
     private static KeyEvent key(GamePanel panel, int eventId, int keyCode) {

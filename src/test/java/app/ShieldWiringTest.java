@@ -68,7 +68,8 @@ class ShieldWiringTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        GameController movement = new GameController(new UpdateGameInteractor(player, 960, 640,
+        GameController movement = new GameController(new UpdateGameInteractor(player,
+                () -> ChainLightningWiringTest.terrain(), 960, 640,
                 new GamePresenter(gameViewModel)));
         ShieldController shieldController = new ShieldController(
                 new RaiseShieldInteractor(shieldData, new ShieldPresenter(shieldViewModel)));

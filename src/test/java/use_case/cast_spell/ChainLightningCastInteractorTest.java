@@ -10,6 +10,7 @@ import entity.ChainLightningSpell;
 import entity.Enemy;
 import entity.Hitbox;
 import entity.Player;
+import entity.TestTerrain;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -102,7 +103,7 @@ class ChainLightningCastInteractorTest {
         cast(100, 0);
         moving.pursue(new Hitbox(player.getX(), player.getY(),
                 player.getSize(), player.getSize()));
-        player.move(1, 0);
+        player.move(1, 0, TestTerrain.openGround(30, 20));
         List<SpellPathOutputData.Point> points = output.result.getPaths().get(0).getPoints();
         assertEquals(0, points.get(0).getX());
         assertEquals(100, points.get(1).getX());
