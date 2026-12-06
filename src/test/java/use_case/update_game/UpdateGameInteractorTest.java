@@ -187,6 +187,24 @@ class UpdateGameInteractorTest {
     }
 
     @Test
+    void knockbackStopsAtTheWaterEdgeAndIgnoresTheKeys() {
+        Player pushed = new Player(40, 32, 16, 4);
+        UpdateGameInteractor nearWater = new UpdateGameInteractor(pushed,
+                new InMemoryTerrain(WATER_COLUMN), 960, 640, presenter);
+        pushed.takeHit(1, 1, 0, 32, 4);
+
+        for (int tick = 0; tick < 4; tick++) {
+            nearWater.execute(new UpdateGameInputData(-1, 0));
+            assertTrue(presenter.last.getPlayerX() + 16 <= 64 + 1e-9,
+                    "the push must not carry the player into the water");
+        }
+
+        assertEquals(48, presenter.last.getPlayerX(), 1e-9);
+        assertFalse(presenter.last.isPlayerMoving());
+        assertFalse(pushed.isStunned());
+    }
+
+    @Test
     void outputReportsDefeatOnlyAtZeroHealth() {
         assertFalse(new UpdateGameOutputData(0, 0, 48, false, false, 1, 10, false)
                 .isPlayerDefeated());

@@ -13,7 +13,8 @@ package entity;
  * <p><b>Knockback.</b> {@link #knockBack(double, double, double, int)} pushes the player a set
  * distance over a set number of ticks. While the push lasts the player is <em>stunned</em>:
  * each {@link #move(int, int, TileMap)} call slides it one equal part of the push and ignores
- * the requested direction, then control returns. A push on its own is harmless, such as a shove or
+ * the requested direction, then control returns. Walls, water and the map edge stop the push
+ * just as they stop walking. A push on its own is harmless, such as a shove or
  * a blow the player's shield took. {@link #takeHit(int, double, double, double, int)} is a
  * blow that lands: it removes health and pushes, and while that push lasts the player is
  * <em>hurt</em> ({@link #isHurt()}).
@@ -104,6 +105,8 @@ public class Player {
      *
      * <p>A defeated player does not move. A stunned player ignores the direction and slides
      * one tick of its knockback instead (see {@link #knockBack(double, double, double, int)}).
+     * The terrain limits that slide in the same way, so a blow never pushes the player into a
+     * wall, into water or off the map; the push still lasts its full number of ticks.
      *
      * @param dx      horizontal direction: -1 (left), 0 or 1 (right)
      * @param dy      vertical direction: -1 (up), 0 or 1 (down)
@@ -112,8 +115,7 @@ public class Player {
     public void move(int dx, int dy, TileMap terrain) {
         if (isAlive() && isStunned()) {
             moving = false;
-            positionX += knockbackStepX;
-            positionY += knockbackStepY;
+            step(knockbackStepX, knockbackStepY, terrain);
             knockbackTicksLeft = knockbackTicksLeft - 1;
             return;
         }

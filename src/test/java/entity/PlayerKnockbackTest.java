@@ -10,6 +10,11 @@ import org.junit.jupiter.api.Test;
 /** Checks the knockback push and the stun that comes with it. */
 class PlayerKnockbackTest {
     private static final TileMap OPEN_GROUND = TestTerrain.openGround(30, 20);
+    /** Water fills column 2 (x 64..96) of a 128 x 96 map. */
+    private static final TileMap WATER_COLUMN = TestTerrain.fromRows(
+            "1101",
+            "1101",
+            "1101");
     private static final double TOLERANCE = 1e-9;
 
     private final Player player = new Player(100, 100, 48, 4, 10);
@@ -92,6 +97,48 @@ class PlayerKnockbackTest {
         assertEquals(110, player.getX(), TOLERANCE);
         assertEquals(96, player.getY(), TOLERANCE);
         assertFalse(player.isStunned());
+    }
+
+    @Test
+    void pushStopsFlushAgainstWaterButLastsItsFullTime() {
+        Player nearWater = new Player(40, 32, 16, 4, 10);
+        nearWater.knockBack(1, 0, 32, 4);
+
+        nearWater.move(0, 0, WATER_COLUMN);
+        assertEquals(48, nearWater.getX(), TOLERANCE);
+        nearWater.move(0, 0, WATER_COLUMN);
+        nearWater.move(0, 0, WATER_COLUMN);
+        assertEquals(48, nearWater.getX(), TOLERANCE);
+        assertTrue(nearWater.isStunned(), "pressed against the water, the push still lasts");
+
+        nearWater.move(0, 0, WATER_COLUMN);
+        assertFalse(nearWater.isStunned());
+        assertEquals(48, nearWater.getX(), TOLERANCE);
+        assertEquals(32, nearWater.getY(), TOLERANCE);
+    }
+
+    @Test
+    void diagonalPushSlidesAlongWater() {
+        Player nearWater = new Player(44, 40, 16, 4, 10);
+        nearWater.knockBack(3, 4, 10, 1);
+
+        nearWater.move(0, 0, WATER_COLUMN);
+
+        assertEquals(48, nearWater.getX(), TOLERANCE);
+        assertEquals(48, nearWater.getY(), TOLERANCE);
+    }
+
+    @Test
+    void pushStopsAtTheMapEdge() {
+        Player nearEdge = new Player(8, 100, 48, 4, 10);
+        nearEdge.knockBack(-1, 0, 32, 4);
+
+        for (int tick = 0; tick < 4; tick++) {
+            nearEdge.move(0, 0, OPEN_GROUND);
+        }
+
+        assertEquals(0, nearEdge.getX(), TOLERANCE);
+        assertFalse(nearEdge.isStunned());
     }
 
     @Test

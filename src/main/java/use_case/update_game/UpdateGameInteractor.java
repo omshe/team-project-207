@@ -7,7 +7,8 @@ import entity.Player;
  * current arena, where non-walkable terrain blocks them, and keep them inside the world; then
  * report where they are, how much health they have and whether a hit is knocking them back. A
  * defeated player stays where it is, and a stunned one slides with its knockback instead of
- * following the keys (see {@link Player#move(int, int, entity.TileMap)}).
+ * following the keys, stopping at blocked terrain in the same way
+ * (see {@link Player#move(int, int, entity.TileMap)}).
  */
 public class UpdateGameInteractor implements UpdateGameInputBoundary {
     private final Player player;
