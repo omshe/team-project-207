@@ -16,7 +16,7 @@ without asking or crediting. We credit him anyway.
 | --- | --- | --- |
 | `menu-theme.wav` | Main menu | `Title Screen.wav` |
 | `arena-theme.wav` | Arena (quieter behind the pause menu) | `Level 1.wav` |
-| `death-theme.wav` | From the moment the wizard falls | `Ending.wav` |
+| `death-theme.wav` | Death screen, from the moment the wizard falls | `Ending.wav` |
 
 Each track was mixed down to mono and resampled from 44.1 kHz to 22.05 kHz 16-bit (macOS
 `afconvert`, best quality), which keeps all three at 5.5 MB instead of 23 MB. The tracks loop

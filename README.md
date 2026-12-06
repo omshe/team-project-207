@@ -1581,33 +1581,41 @@ loaded `TileMap` that is drawn: `Main` reads the starting map once through a
 ### Architecture (Music and sound effects, Jordan)
 
 User Stories 13 and 14. Sound presents the results of existing use cases (Start a Run, Cast a
-Spell, Generate Mob Waves, the player's tick), the way sprites do, so it adds no use case,
-interactor or game rule. Each sound presenter wraps the presenter that draws a result: it passes
+Spell, Generate Mob Waves, Raise a Shield, the player's tick), the way sprites do, so it adds no
+use case, interactor or game rule. Each sound presenter wraps the presenter that draws a result: it passes
 every result on unchanged, then announces the moments worth hearing on a `SoundViewModel`, and
 two view classes play them.
 
-- `interface_adapter/sound`: `SoundEvent` (spell cast or refused, projectile impact, mob hurt,
-  defeated or attacking, wave started, player healed, hurt or defeated) and `SoundCue` (an event
-  plus the spell, projectile type or mob type it is about); `SoundViewModel` (announces each cue
-  to its listeners); `CastSoundPresenter`, `ImpactSoundPresenter`, `WaveSoundPresenter` and
-  `PlayerSoundPresenter` (wrap the cast, projectile, mob-wave and player presenters). The wave
-  presenter sounds a mob's hurt or defeat on the one tick its timer is first presented (1), an
-  attack on the tick the orc's axe lands or the archer's arrow flies, at most once per kind of
-  mob per tick, and nothing while the wave stands frozen after the player's defeat. The player
-  presenter sounds a hurt when health drops, or the defeat when it reaches 0.
+- `interface_adapter/sound`: `SoundEvent` (spell cast or refused, projectile impact, meteor
+  impact, mob hurt, defeated or attacking, wave started, player healed, hurt or defeated, shield
+  raised or blocked) and `SoundCue` (an event plus the spell, projectile type or mob type it is
+  about, and optionally a detail such as which attack: `ENEMY_ATTACK(werebear/slam)`);
+  `SoundViewModel` (announces each cue to its listeners); `CastSoundPresenter`,
+  `ImpactSoundPresenter`, `MeteorSoundPresenter`, `WaveSoundPresenter`, `ShieldSoundPresenter`
+  and `PlayerSoundPresenter` (wrap the cast, projectile, meteor shower, mob-wave, shield and
+  player presenters). The wave presenter sounds a mob's hurt or defeat on the one tick its timer
+  is first presented (1), and an attack on the ticks listed for it: the orc's axe landing, the
+  archer's arrow flying, and the werebear's swipe, both claws of its combo, its slam, its leap
+  landing and its roar. It sounds each at most once per kind of mob per tick, and nothing while
+  the wave stands frozen after the player's defeat. The meteor presenter sounds one impact on
+  each tick a meteor lands. The shield presenter sounds the shield going up, and a block when a
+  new break starts (the shield breaks exactly when it absorbs a hit). The player presenter
+  sounds a hurt when health drops, or the defeat when it reaches 0.
 - `view`: `SoundEffect` and `MusicTrack` (what each player needs from a sound), `AudioClip` (a
   classpath WAV in a Java Sound `Clip`; loading it returns empty when the computer has no audio
   output, so the game runs silently, and fails at startup if the file is missing),
-  `SoundEffectPlayer` (cue -> sound, falling back to the event's general sound, plus a sound
-  when the arena or the pause menu appears) and `MusicPlayer` (the menu theme on the main menu,
-  the arena theme in the arena and quieter behind the pause menu, and the death theme on every
-  screen once the player falls; returning to the playing track only changes its volume, so
-  pausing keeps the music's place).
-- `app`: `AudioFeature` is the sound sheet (which file plays for each cue and screen, and the
-  orc's strike and archer's release ticks from `Main`); `install` loads the clips and starts the
-  players. `Main` wraps the presenters, calls `AudioFeature.install` before the window opens (a
-  missing sound file is reported like any other startup error), and starts the music once the
-  window shows.
+  `SoundEffectPlayer` (cue -> sound, falling back from the detail to the subject's sound and
+  then to the event's general sound, plus a sound when the arena or the pause menu appears) and
+  `MusicPlayer` (the menu theme on the main menu, the arena theme in the arena and quieter behind
+  the pause menu, and the death theme on the death screen, quieter while the run is left;
+  returning to the playing track only changes its volume, so pausing keeps the music's place).
+- `app`: `AudioFeature` is the sound sheet (which file plays for each cue and screen, and on
+  which ticks of each attack, from `Main`'s timings). `Main` calls `AudioFeature.load()` before
+  the window opens (a missing sound file is reported like any other startup error);
+  `RunApplication` owns the one `SoundViewModel`, calls `connect` to start the players, and
+  starts the music once the window shows. `RunConfiguration` wraps each run's presenters with
+  the sound presenters, so every new or continued run starts with fresh ones. Applications and
+  runs built by tests stay silent.
 - Files: `src/main/resources/audio/music` and `audio/sfx`, CC0 chiptunes and 8-bit effects by
   Juhani Junkala (sources and processing in `audio/CREDITS.md`). They are WAV because Java Sound
   plays PCM WAV without extra libraries; MP3 or OGG would need a decoder dependency, and MP3
@@ -1615,7 +1623,8 @@ two view classes play them.
   22.05 kHz mono, 5.5 MB for all three tracks.
 - To change a sound, replace its file in `audio/sfx` (same name) or point its cue at another
   file in `AudioFeature.soundEffectFiles()`. A new spell, projectile or mob uses its event's
-  general sound until it gets its own; `AudioFeatureTest` fails if a current one has none.
+  general sound until it gets its own; `AudioFeatureTest` fails if a current one has none
+  (it reads the spells from the game's cast registry), or if a werebear move has none.
 
 ---
 
