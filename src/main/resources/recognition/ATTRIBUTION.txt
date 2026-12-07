@@ -9,7 +9,7 @@ License: Creative Commons Attribution 4.0 International (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
 Original license notice: https://github.com/googlecreativelab/quickdraw-dataset/blob/master/LICENSE
 
-Changes by the SpellBook project: class-compatibility screening, bounded visual
+Changes by the Spellbound project: class-compatibility screening, bounded visual
 audit, exact-geometry duplicate grouping, deterministic selection and splitting,
 normalization and antialiased rasterization. Square examples are rotated and
 vertically stretched as explicitly derived Crystal Burst supplementation.

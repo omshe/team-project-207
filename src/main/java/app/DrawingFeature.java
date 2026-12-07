@@ -138,7 +138,7 @@ final class DrawingFeature {
     static Optional<DrawingFeature> installRecognition(GamePanel panel,
             MouseListener developmentInput, Set<String> spells,
             RecognitionPresenter.CastQueue casts, SoundViewModel sounds) {
-        if (Boolean.getBoolean("spellbook.developmentCasting")) {
+        if (Boolean.getBoolean("spellbound.developmentCasting")) {
             panel.addMouseListener(developmentInput);
             return Optional.empty();
         }

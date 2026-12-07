@@ -174,7 +174,7 @@ class ChainLightningWiringTest {
 
     @Test
     void drawingModeKeepsShortcutsDisabledAndDevelopmentModeInstallsBoth() throws Exception {
-        final String property = "spellbook.developmentCasting";
+        final String property = "spellbound.developmentCasting";
         final String previous = System.getProperty(property);
         try {
             SwingUtilities.invokeAndWait(() -> {

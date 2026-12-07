@@ -15,7 +15,7 @@ import view.GamePanel;
 
 /** Checks the drawing behavior at this layer. */
 class DrawingFeatureTest {
-    private static final String MODE = "spellbook.developmentCasting";
+    private static final String MODE = "spellbound.developmentCasting";
 
     @Test
     void onlyTheSelectedModeReceivesPrimaryMouseInput() throws Exception {

@@ -123,7 +123,7 @@ class MeteorShowerRenderingTest {
 
     @Test
     void actualRendererInspectionCanBeExportedWithoutRunningTheGame() throws Exception {
-        String destination = System.getProperty("spellbook.meteorInspection");
+        String destination = System.getProperty("spellbound.meteorInspection");
         if (destination == null) {
             return;
         }

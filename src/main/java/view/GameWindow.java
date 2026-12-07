@@ -15,7 +15,7 @@ public class GameWindow extends JFrame {
      * @param content view whose preferred size determines the window's content area
      */
     public GameWindow(JComponent content) {
-        super("SpellBook");
+        super("Spellbound");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setResizable(false);
         add(content);
@@ -46,6 +46,6 @@ public class GameWindow extends JFrame {
      */
     public static void showStartupError(String message) {
         JOptionPane.showMessageDialog(
-                null, message, "Cannot start SpellBook", JOptionPane.ERROR_MESSAGE);
+                null, message, "Cannot start Spellbound", JOptionPane.ERROR_MESSAGE);
     }
 }

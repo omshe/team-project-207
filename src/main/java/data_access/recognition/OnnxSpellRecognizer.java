@@ -88,7 +88,7 @@ public final class OnnxSpellRecognizer implements RecognitionInteractor.Model, A
         if (!"vector-64-v1".equals(config.get("preprocessing").getAsString())) {
             throw new IOException("Unsupported recognition preprocessing version");
         }
-        final byte[] model = verified("spellbook.onnx", config.get("onnx_sha256").getAsString());
+        final byte[] model = verified("spellbound.onnx", config.get("onnx_sha256").getAsString());
         policy = new FrozenPolicy(config.getAsJsonArray("labels"),
                 config.getAsJsonObject("thresholds"));
         inputName = config.get("input").getAsString();

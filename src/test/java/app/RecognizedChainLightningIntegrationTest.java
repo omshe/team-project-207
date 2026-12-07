@@ -40,7 +40,7 @@ class RecognizedChainLightningIntegrationTest {
                 Main.createProjectileConfiguration(new FireballSpell(), new CrystalBurstSpell()));
         final CountDownLatch enqueued = new CountDownLatch(1);
         final DrawingFeature[] feature = new DrawingFeature[1];
-        final String property = "spellbook.developmentCasting";
+        final String property = "spellbound.developmentCasting";
         final String previous = System.getProperty(property);
         try {
             System.clearProperty(property);

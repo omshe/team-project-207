@@ -1,4 +1,4 @@
-# SpellBook dungeon level: 126 columns x 84 rows, 32-pixel tiles (4032 x 2688 px world).
+# Spellbound dungeon level: 126 columns x 84 rows, 32-pixel tiles (4032 x 2688 px world).
 # Built from the Craftpix "Free 2D Top-Down Pixel Dungeon Asset Pack" tiles. Each ID
 # is one finished 32 x 32 image in /tiles/dungeon/<ID>.png, with every art layer of
 # that square already drawn in.
