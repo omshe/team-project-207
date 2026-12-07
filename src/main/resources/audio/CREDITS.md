@@ -65,7 +65,7 @@ Copied unchanged (44.1 kHz mono 16-bit WAV at -6 dB peak), renamed for the momen
 
 | File | Plays when | How it was made |
 | --- | --- | --- |
-| `boss-warning.wav` | A wave starts with a boss in it (in place of `wave-started.wav`), while the WARNING banner shows | Synthesized for SpellBook: four rising square-wave wails (330 Hz up to 740 Hz over 0.3 s each, 0.08 s apart) over a square bass at 82.4 Hz, 4 ms fades against clicks, 1.52 s in all |
+| `boss-warning.wav` | A wave starts with a boss in it (in place of `wave-started.wav`), while the WARNING banner shows | Synthesized for Spellbound: four rising square-wave wails (330 Hz up to 740 Hz over 0.3 s each, 0.08 s apart) over a square bass at 82.4 Hz, 4 ms fades against clicks, 1.52 s in all |
 
 `boss-warning.wav` is ours, released under CC0 like the rest. It uses the pack's format (44.1 kHz
 mono 16-bit PCM WAV, normalized to -6 dB peak) so it sits at the same loudness.

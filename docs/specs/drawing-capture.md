@@ -21,7 +21,7 @@ painted viewport. Gameplay continues while the ink stays in surface coordinates.
 | 4b | Raster or consumer fails | Show delivery failure for the most recent visible submission only. A newer capture cannot be cleared by an older failure. |
 
 Drawing mode is the default. To test spells directly, launch with the VM option
-`-Dspellbook.developmentCasting=true`. In development casting mode, left-click
+`-Dspellbound.developmentCasting=true`. In development casting mode, left-click
 requests Fireball and a fresh E press requests Crystal Burst toward the cursor.
 
 ## Values and responsibilities

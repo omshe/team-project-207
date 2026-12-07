@@ -13,7 +13,7 @@ rotation correction and historical evaluation results.
 
 The trained model runs locally through ONNX Runtime's Java API. Players do not
 need Python, Colab, a GPU or a recognition server. The existing model is
-[`spellbook.onnx`](../src/main/resources/recognition/spellbook.onnx), with its label
+[`spellbound.onnx`](../src/main/resources/recognition/spellbound.onnx), with its label
 mapping and frozen rejection settings in
 [`recognition-config.json`](../src/main/resources/recognition/recognition-config.json).
 
@@ -127,7 +127,7 @@ model, policy and public Java integration fixtures, so they are not duplicated.
 
 Public data: [Google Creative Lab's Quick, Draw! Dataset](https://github.com/googlecreativelab/quickdraw-dataset),
 licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-SpellBook applied filtering, duplicate removal, selection/splitting, rasterization,
+Spellbound applied filtering, duplicate removal, selection/splitting, rasterization,
 rotation, scaling and square-to-diamond derivation. Retain the existing game/data
 attribution; no endorsement is implied. No private drawings, reviews, participant
 identifiers or per-person results are published.

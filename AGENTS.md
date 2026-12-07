@@ -1,4 +1,4 @@
-# AGENTS.md — SpellBook (CSC207 team project)
+# AGENTS.md — Spellbound (CSC207 team project)
 
 Java 11 + Swing, built with Maven. Run with `mvn compile exec:java -Dexec.mainClass=app.Main`.
 

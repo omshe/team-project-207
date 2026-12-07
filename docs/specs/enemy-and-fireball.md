@@ -1,4 +1,4 @@
-# SpellBook: Enemy, Spell & Map Spec
+# Spellbound: Enemy, Spell & Map Spec
 
 2026-11-16 · Jordan Lin
 
@@ -324,7 +324,7 @@ separate responsibilities under README Use Cases 3 and 4.
 
 ### Development input
 
-Normal play uses drawing. Launching with `-Dspellbook.developmentCasting=true` replaces
+Normal play uses drawing. Launching with `-Dspellbound.developmentCasting=true` replaces
 drawing input with development controls: left-click Fireball, fresh E press Crystal Burst,
 and fresh F press Chain Lightning. All capture the pointer through the displayed camera and
 queue one fixed world aim. E/F repeat presses do not cast until release; an inaccessible,

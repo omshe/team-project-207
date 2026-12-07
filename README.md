@@ -13,7 +13,7 @@ your team will find it easier to prepare for the final presentation
 at the end of the term.
 
 # Project Name
-SpellBook
+Spellbound
 
 ## Team Information
 
@@ -1057,7 +1057,7 @@ stays fixed while you move. A drawing that casts nothing fizzles out where you d
 with "FIZZLE!" and the reason (an unknown rune, a spell you have not learned yet, or a
 recognition failure); a refused cast shows why for two seconds near the bottom of the screen.
 
-To test spells directly, launch with `-Dspellbook.developmentCasting=true`
+To test spells directly, launch with `-Dspellbound.developmentCasting=true`
 (IntelliJ Run Configuration → VM options). This selects development input in place of drawing:
 
 | Control | Cast |
