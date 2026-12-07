@@ -1253,9 +1253,11 @@ the arena is the active screen, so nothing moves behind the menu or the pause me
 - `view`: `ScreenDeck` (a layered panel: full screens are `CardLayout` cards, and an overlay
   screen such as `PAUSED` is drawn on top of its base screen; it gives the active screen focus and
   disposes the window after an approved close), `MainMenuPanel` (the title screen; see
-  [Title screen](#architecture-title-screen-jordan)), `PausePanel` (dims the frozen arena; Paused title, Resume
-  and Quit; Escape resumes), `PauseKey` (binds plain Escape to pause after the drawing listener has
-  had a chance to consume it) and `MenuButton` (the shared menu button style).
+  [Title screen](#architecture-title-screen-jordan)), `PausePanel` (dims the frozen arena and
+  letters Paused in the title screen's gold over Resume and Quit, drawn as the title and death
+  screens' `TitleMenuItem` choices with the fireball cursor; Resume is highlighted each time it
+  opens, Enter or a click picks but Space does not, and Escape resumes) and `PauseKey` (binds plain
+  Escape to pause after the drawing listener has had a chance to consume it).
   `PlayerSprite.wizard(scale)` draws the same wizard at any scale. `KeyboardInput.focus()` releases
   held keys when the arena loses focus, so the wizard does not keep walking after a pause.
 - `app`: `GameLoop.pause()` / `resume()` stop and restart ticks without catching up on paused
