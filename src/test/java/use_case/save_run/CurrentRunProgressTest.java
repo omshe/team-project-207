@@ -1,6 +1,7 @@
 package use_case.save_run;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import entity.Enemy;
@@ -21,6 +22,16 @@ class CurrentRunProgressTest {
 
     private final Player player = new Player(0, 0, 1, 1, MAXIMUM_HEALTH, SAVED_HEALTH);
     private final RunTimer timer = new RunTimer(SAVED_MILLIS);
+
+    @Test
+    void runNeedsIdentity() {
+        EnemyWave wave = new EnemyWave();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new CurrentRunProgress(null, player, wave, timer));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CurrentRunProgress(" ", player, wave, timer));
+    }
 
     @Test
     void unusedMenuSessionHasNoProgressButStartedUnspawnedRunSavesWaveOne() {

@@ -328,6 +328,34 @@ class BossCombatFlowTest {
     }
 
     @Test
+    void shoveAfterBlowThatDefeatsThePlayerPushesNothing() {
+        // The mob's claw takes the player's last health, then its body shoves: a defeated
+        // player is not pushed at all.
+        addMob();
+        action = (enemy, context) -> {
+            context.hitPlayer(10, enemy.getHitbox());
+            context.shovePlayer(enemy.getHitbox());
+        };
+
+        tick();
+
+        assertEquals(0, player.getHealth());
+        assertFalse(player.isStunned());
+    }
+
+    @Test
+    void groundPathReachesSmallTargetOnlyOnItsLastStep() {
+        // Tiny boxes 100 px apart: they only touch once the slide reaches the target itself.
+        addMob();
+        action = (enemy, context) -> pathChecks.add(context.hasGroundPath(
+                new Hitbox(100, 300, 2, 2), new Hitbox(200, 300, 2, 2)));
+
+        tick();
+
+        assertEquals(List.of(true), pathChecks);
+    }
+
+    @Test
     void groundPathIsClearOnlyIfNoWallIsInTheWay() {
         addMob();
         action = (enemy, context) -> {
