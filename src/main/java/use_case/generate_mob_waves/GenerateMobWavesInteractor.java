@@ -351,14 +351,16 @@ public class GenerateMobWavesInteractor implements GenerateMobWavesInputBoundary
      * Returns whether a box can slide in a straight line from {@code from} until it touches
      * {@code to}, staying on standable ground. The path is checked in steps no longer than
      * {@link #GROUND_PATH_STEP}, each sweeping the whole rectangle the box slides through, so
-     * not even a wall corner can hide between two checks.
+     * not even a wall corner can hide between two checks. The slide ends with the box centred
+     * on {@code to}, where it always touches it, so a path that is clear up to the last step
+     * reaches it.
      */
     private boolean hasGroundPath(Hitbox from, Hitbox to) {
         double towardX = to.getCenterX() - from.getCenterX();
         double towardY = to.getCenterY() - from.getCenterY();
         int steps = Math.max(1, (int) Math.ceil(Math.hypot(towardX, towardY)
                 / GROUND_PATH_STEP));
-        for (int step = 0; step <= steps; step++) {
+        for (int step = 0; step < steps; step++) {
             double share = (double) step / steps;
             Hitbox along = new Hitbox(from.getX() + towardX * share,
                     from.getY() + towardY * share, from.getWidth(), from.getHeight());

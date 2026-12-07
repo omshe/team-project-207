@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Checks the boss's close-range moves: the aimed swipe, the lunging combo whose dash commits to
- * where the player was, and the roar.
+ * where the player was, and the roar; and where the leap can land.
  */
 class BossMovesTest {
     private static final double TOLERANCE = 1e-9;
@@ -232,6 +232,15 @@ class BossMovesTest {
         assertFalse(boss.isAttacking());
         assertTrue(context.hits.isEmpty());
         assertEquals("roar", roar.getName());
+    }
+
+    @Test
+    void leapFindsNoLandingWhenTheBossIsCentredOnThePlayer() {
+        // With no direction from the boss to the player, there is no side to land on.
+        LeapMove leap = new LeapMove("leap", 2, 16, 2, 4, 2, 48);
+        Enemy boss = new Enemy("werebear", 300 - 7.5, 100 - 4.5, 63, 57, 1, 25);
+
+        assertTrue(leap.findLanding(boss, context).isEmpty());
     }
 
     @Test
