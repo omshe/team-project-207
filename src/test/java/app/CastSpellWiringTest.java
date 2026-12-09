@@ -57,7 +57,11 @@ class CastSpellWiringTest {
     private JPanel surface;
     private GameLoop loop;
 
-    /** Wires shared entities and an off-screen mouse-input surface as Main does. */
+    /**
+     * Wires shared entities and an off-screen mouse-input surface as Main does.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @BeforeEach
     void setUp() throws Exception {
         CastSpellPresenter presenter = new CastSpellPresenter(castViewModel);
@@ -88,7 +92,11 @@ class CastSpellWiringTest {
         loop = new GameLoop(movement, enemies, casting, keyboard, surface);
     }
 
-    /** Movement runs before launch, and a consumed press never repeats on later ticks. */
+    /**
+     * Movement runs before launch, and a consumed press never repeats on later ticks.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void clickLaunchesAfterPlayerMovementAndOnlyOnce() throws Exception {
         press(800, 320);
@@ -112,7 +120,11 @@ class CastSpellWiringTest {
                 castViewModel.getState().getProjectiles().get(0).getCenterX());
     }
 
-    /** Casting sees the same enemies as pursuit, and one hit defeats the enemy it reaches. */
+    /**
+     * Casting sees the same enemies as pursuit, and one hit defeats the enemy it reaches.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void enemyContactRemovesFlightDefeatsTheEnemyAndDeliversOneImpact() throws Exception {
         Enemy enemy = new Enemy(520, 310, 20, 20, 2);
@@ -137,7 +149,11 @@ class CastSpellWiringTest {
         assertEquals(3, wave.getActiveEnemies().size());
     }
 
-    /** Flight passes its original aim point and eventually exits without an impact. */
+    /**
+     * Flight passes its original aim point and eventually exits without an impact.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void flightContinuesPastAimUntilWorldExit() throws Exception {
         // Waves now start on the first tick; keep the only mob in a corner, out of the shot.
@@ -159,7 +175,11 @@ class CastSpellWiringTest {
         assertTrue(castViewModel.getState().getProjectiles().isEmpty());
     }
 
-    /** Aiming at the player's center updates feedback without launching a projectile. */
+    /**
+     * Aiming at the player's center updates feedback without launching a projectile.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void coincidentAimShowsFailureFeedback() throws Exception {
         press(480, 320);
@@ -171,7 +191,11 @@ class CastSpellWiringTest {
                 castViewModel.getState().getStatusMessage());
     }
 
-    /** Several clicks can create coexisting projectiles through the real pipeline. */
+    /**
+     * Several clicks can create coexisting projectiles through the real pipeline.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void multipleClicksLaunchIndependentProjectiles() throws Exception {
         press(800, 320);

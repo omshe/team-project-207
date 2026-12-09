@@ -21,17 +21,29 @@ public final class CastSpellInputData {
         this.targetWorldY = targetWorldY;
     }
 
-    /** Returns the requested spell identifier. */
+    /**
+     * Returns the requested spell identifier.
+     *
+     * @return the spell identifier
+     */
     public String getSpellId() {
         return spellId;
     }
 
-    /** Returns the fixed horizontal aim coordinate in world pixels. */
+    /**
+     * Returns the fixed horizontal aim coordinate in world pixels.
+     *
+     * @return the aim point's x, in world pixels
+     */
     public double getTargetWorldX() {
         return targetWorldX;
     }
 
-    /** Returns the fixed vertical aim coordinate in world pixels. */
+    /**
+     * Returns the fixed vertical aim coordinate in world pixels.
+     *
+     * @return the aim point's y, in world pixels
+     */
     public double getTargetWorldY() {
         return targetWorldY;
     }

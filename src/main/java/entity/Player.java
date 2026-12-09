@@ -174,20 +174,40 @@ public class Player {
         positionY += terrain.limitVerticalMove(getFeetHitbox(), deltaY);
     }
 
-    /** Keeps the player inside a world of the given size. */
+    /**
+     * Keeps the player inside a world of the given size.
+     *
+     * @param worldWidth the world's width, in pixels
+     * @param worldHeight the world's height, in pixels
+     */
     public void clampTo(int worldWidth, int worldHeight) {
         positionX = Math.max(0, Math.min(positionX, worldWidth - size));
         positionY = Math.max(0, Math.min(positionY, worldHeight - size));
     }
 
+    /**
+     * Returns the player's horizontal position.
+     *
+     * @return the x of the player box's top-left corner, in pixels
+     */
     public double getX() {
         return positionX;
     }
 
+    /**
+     * Returns the player's vertical position.
+     *
+     * @return the y of the player box's top-left corner, in pixels
+     */
     public double getY() {
         return positionY;
     }
 
+    /**
+     * Returns the player's size.
+     *
+     * @return the width and height of the player box, in pixels
+     */
     public int getSize() {
         return size;
     }
@@ -375,12 +395,20 @@ public class Player {
         return maxHealth;
     }
 
-    /** True if the player last turned left; players start facing right. */
+    /**
+     * True if the player last turned left; players start facing right.
+     *
+     * @return true if the player faces left
+     */
     public boolean isFacingLeft() {
         return facingLeft;
     }
 
-    /** True if the player was asked to move on the most recent tick. */
+    /**
+     * True if the player was asked to move on the most recent tick.
+     *
+     * @return true if the player was asked to move on the most recent tick
+     */
     public boolean isMoving() {
         return moving;
     }

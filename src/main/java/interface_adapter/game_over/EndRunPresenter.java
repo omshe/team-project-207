@@ -41,6 +41,9 @@ public class EndRunPresenter implements EndRunOutputBoundary {
     /**
      * Formats a time as whole minutes and seconds, rounding down: {@code "42s"} under a
      * minute, otherwise for example {@code "3m 07s"}.
+     *
+     * @param time the run time to format
+     * @return the formatted time
      */
     static String formatTime(Duration time) {
         long totalSeconds = time.getSeconds();

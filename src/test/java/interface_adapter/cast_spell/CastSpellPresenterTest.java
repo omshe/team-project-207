@@ -22,7 +22,13 @@ class CastSpellPresenterTest {
     private final CastSpellViewModel viewModel = new CastSpellViewModel();
     private final CastSpellPresenter presenter = new CastSpellPresenter(viewModel);
 
-    /** Flight display uses the hitbox center and rotation derived from velocity. */
+    /**
+     * Flight display uses the hitbox center and rotation derived from velocity.
+     *
+     * @param velocityX the projectile's horizontal displacement per tick
+     * @param velocityY the projectile's vertical displacement per tick
+     * @param expectedAngle the rotation the presenter should show, in radians
+     */
     @ParameterizedTest
     @CsvSource({
             "3, 4, 0.9272952180016122",

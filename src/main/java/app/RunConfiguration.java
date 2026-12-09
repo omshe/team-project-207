@@ -69,7 +69,20 @@ final class RunConfiguration {
                 spawnRandom, roster, clock, null);
     }
 
-    /** Assembles a silent run: nothing listens to its sound cues. */
+    /**
+     * Assembles a silent run: nothing listens to its sound cues.
+     *
+     * @param runId identifier of the run, kept when its progress is saved
+     * @param elapsedMillis play time already on the run's timer, in milliseconds; 0 for a new run
+     * @param session the run's shared player, enemy wave and shield
+     * @param terrain the map the player walks on and mobs path over
+     * @param projectiles the projectile registries for the run's spells
+     * @param defeatTicks how many ticks a defeated mob stays in the wave before it is removed
+     * @param spawnRandom where the randomness for spawn positions comes from
+     * @param roster which mobs each wave brings
+     * @param clock the time source the run timer reads
+     * @param defeat what to notify when the player is defeated, or {@code null} for nothing
+     */
     RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
                      TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
                      Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock,
@@ -78,7 +91,21 @@ final class RunConfiguration {
                 roster, clock, defeat, new SoundViewModel());
     }
 
-    /** Assembles a run whose sound presenters announce cues on {@code sounds}. */
+    /**
+     * Assembles a run whose sound presenters announce cues on {@code sounds}.
+     *
+     * @param runId identifier of the run, kept when its progress is saved
+     * @param elapsedMillis play time already on the run's timer, in milliseconds; 0 for a new run
+     * @param session the run's shared player, enemy wave and shield
+     * @param terrain the map the player walks on and mobs path over
+     * @param projectiles the projectile registries for the run's spells
+     * @param defeatTicks how many ticks a defeated mob stays in the wave before it is removed
+     * @param spawnRandom where the randomness for spawn positions comes from
+     * @param roster which mobs each wave brings
+     * @param clock the time source the run timer reads
+     * @param defeat what to notify when the player is defeated, or {@code null} for nothing
+     * @param sounds where the run's sound presenters announce cues
+     */
     RunConfiguration(String runId, long elapsedMillis, InMemoryEnemyWaveDataAccessObject session,
                      TileMap terrain, ProjectileConfiguration projectiles, int defeatTicks,
                      Random spawnRandom, WaveRoster roster, MonotonicTimeSource clock,
@@ -120,7 +147,15 @@ final class RunConfiguration {
         return createLoop(keyboard, shieldKey, panel, null);
     }
 
-    /** Builds the run's loop; endRun, if given, ends the run once timing has counted a tick. */
+    /**
+     * Builds the run's loop; endRun, if given, ends the run once timing has counted a tick.
+     *
+     * @param keyboard where the held movement keys are read from each tick
+     * @param shieldKey where the held shield key is read from each tick
+     * @param panel the panel to repaint after each tick
+     * @param endRun the controller that ends the run, or {@code null} to never end it
+     * @return a new loop over this run's controllers, not yet started
+     */
     GameLoop createLoop(KeyboardInput keyboard, ShieldKey shieldKey, JPanel panel,
                         EndRunController endRun) {
         return new GameLoop(movement, shield, shieldKey, waves, casting.getController(),
@@ -155,12 +190,20 @@ final class RunConfiguration {
         return progress;
     }
 
-    /** Returns where this run's sound presenters announce cues, for its drawing's fizzles. */
+    /**
+     * Returns where this run's sound presenters announce cues, for its drawing's fizzles.
+     *
+     * @return the view model this run's sound cues are announced on
+     */
     SoundViewModel getSounds() {
         return sounds;
     }
 
-    /** Returns this run's data for End a Run and Save Run Card, over the same clock as saves. */
+    /**
+     * Returns this run's data for End a Run and Save Run Card, over the same clock as saves.
+     *
+     * @return the run data over this run's player, wave and timer
+     */
     InMemoryRunDataAccessObject getRunData() {
         return runData;
     }

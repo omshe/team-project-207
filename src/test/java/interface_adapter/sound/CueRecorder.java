@@ -16,7 +16,11 @@ final class CueRecorder {
         return sounds;
     }
 
-    /** Returns the cues announced since the last call, and forgets them. */
+    /**
+     * Returns the cues announced since the last call, and forgets them.
+     *
+     * @return the cues announced since the last call, in order
+     */
     List<SoundCue> take() {
         List<SoundCue> taken = List.copyOf(cues);
         cues.clear();

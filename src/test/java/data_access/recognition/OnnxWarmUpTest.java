@@ -11,7 +11,11 @@ import org.junit.jupiter.api.Test;
 
 /** Checks that startup prepares the real native session without altering recognition results. */
 class OnnxWarmUpTest {
-    /** Repeated warm-up and real inference reuse the initialized native session. */
+    /**
+     * Repeated warm-up and real inference reuse the initialized native session.
+     *
+     * @throws Exception if the model, its session field or the test fixtures cannot be loaded
+     */
     @Test
     void warmUpPreparesAndReusesTheSessionForRealRecognition() throws Exception {
         final Field sessionField = OnnxSpellRecognizer.class.getDeclaredField("session");

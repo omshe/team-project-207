@@ -124,7 +124,16 @@ final class DrawingFeature {
         worker.start();
     }
 
-    /** Installs recognition whose fizzles make no sound, such as in tests of the casting. */
+    /**
+     * Installs recognition whose fizzles make no sound, such as in tests of the casting.
+     *
+     * @param panel the game surface that drawings are captured on
+     * @param developmentInput the mouse casting input installed instead in development casting mode
+     * @param spells identifiers of the spells a recognized drawing may cast
+     * @param casts where accepted casts are queued for the next game tick
+     * @return the installed feature, or empty in development casting mode, where {@code
+     *     developmentInput} is installed instead
+     */
     static Optional<DrawingFeature> installRecognition(GamePanel panel,
             MouseListener developmentInput, Set<String> spells,
             RecognitionPresenter.CastQueue casts) {
@@ -134,6 +143,14 @@ final class DrawingFeature {
     /**
      * Installs recognition like the overload above; a drawing that does not become a spell
      * also announces the fizzle on {@code sounds}.
+     *
+     * @param panel the game surface that drawings are captured on
+     * @param developmentInput the mouse casting input installed instead in development casting mode
+     * @param spells identifiers of the spells a recognized drawing may cast
+     * @param casts where accepted casts are queued for the next game tick
+     * @param sounds where a fizzled drawing's sound cue is announced
+     * @return the installed feature, or empty in development casting mode, where {@code
+     *     developmentInput} is installed instead
      */
     static Optional<DrawingFeature> installRecognition(GamePanel panel,
             MouseListener developmentInput, Set<String> spells,

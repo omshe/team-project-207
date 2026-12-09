@@ -38,26 +38,56 @@ public class GameState {
         this.playerMaxHealth = playerMaxHealth;
     }
 
+    /**
+     * Returns where the player's left edge is drawn.
+     *
+     * @return world x of the player's left edge, rounded for display
+     */
     public int getPlayerX() {
         return playerX;
     }
 
+    /**
+     * Returns where the player's top edge is drawn.
+     *
+     * @return world y of the player's top edge, rounded for display
+     */
     public int getPlayerY() {
         return playerY;
     }
 
+    /**
+     * Returns the player's size.
+     *
+     * @return the width and height of the player box, in pixels
+     */
     public int getPlayerSize() {
         return playerSize;
     }
 
+    /**
+     * Returns which animation to play.
+     *
+     * @return the player's current animation
+     */
     public PlayerAnimation getPlayerAnimation() {
         return playerAnimation;
     }
 
+    /**
+     * Reports whether to draw the player mirrored.
+     *
+     * @return true if the player faces left
+     */
     public boolean isPlayerFacingLeft() {
         return playerFacingLeft;
     }
 
+    /**
+     * Returns how long the current animation has been playing.
+     *
+     * @return the number of ticks, 0 on the animation's first tick
+     */
     public int getPlayerAnimationTick() {
         return playerAnimationTick;
     }

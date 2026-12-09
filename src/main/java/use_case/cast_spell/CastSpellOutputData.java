@@ -35,12 +35,20 @@ public final class CastSpellOutputData {
         this.paths = List.copyOf(paths);
     }
 
-    /** Returns the launched spell's identifier. */
+    /**
+     * Returns the launched spell's identifier.
+     *
+     * @return the spell's identifier
+     */
     public String getSpellId() {
         return spellId;
     }
 
-    /** Returns the launched spell's display name. */
+    /**
+     * Returns the launched spell's display name.
+     *
+     * @return the spell's display name
+     */
     public String getSpellName() {
         return spellName;
     }

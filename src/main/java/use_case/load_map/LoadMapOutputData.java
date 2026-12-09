@@ -17,11 +17,20 @@ public final class LoadMapOutputData {
         this.tileSize = tileSize;
     }
 
-    /** Returns a fresh copy so callers cannot change this snapshot. */
+    /**
+     * Returns a fresh copy so callers cannot change this snapshot.
+     *
+     * @return a copy of the terrain IDs, arranged as rows then columns
+     */
     public int[][] getTileIds() {
         return copyGrid(tileIds);
     }
 
+    /**
+     * Returns the tile size.
+     *
+     * @return the width and height of each tile, in pixels
+     */
     public int getTileSize() {
         return tileSize;
     }

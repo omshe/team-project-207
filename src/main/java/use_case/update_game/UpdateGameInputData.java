@@ -16,10 +16,20 @@ public class UpdateGameInputData {
         this.moveY = moveY;
     }
 
+    /**
+     * Returns the requested horizontal direction.
+     *
+     * @return -1 for left, 1 for right, 0 for no horizontal movement
+     */
     public int getMoveX() {
         return moveX;
     }
 
+    /**
+     * Returns the requested vertical direction.
+     *
+     * @return -1 for up, 1 for down, 0 for no vertical movement
+     */
     public int getMoveY() {
         return moveY;
     }

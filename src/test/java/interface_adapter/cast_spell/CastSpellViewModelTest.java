@@ -132,7 +132,11 @@ class CastSpellViewModelTest {
         assertEquals(List.of(impact), viewModel.drainImpacts());
     }
 
-    /** A publishing thread and rendering consumer cannot lose or duplicate events. */
+    /**
+     * A publishing thread and rendering consumer cannot lose or duplicate events.
+     *
+     * @throws Exception if the producer or consumer thread fails or times out
+     */
     @Test
     void concurrentPublishingAndDrainingPreserveEveryImpact() throws Exception {
         List<ProjectileImpactDisplayData> expected = new ArrayList<>();

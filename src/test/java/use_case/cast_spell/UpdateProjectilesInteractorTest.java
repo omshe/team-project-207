@@ -72,6 +72,15 @@ class UpdateProjectilesInteractorTest {
 
     /**
      * Verifies contact between tick endpoints in each cardinal direction.
+     *
+     * @param x the projectile's starting left edge
+     * @param y the projectile's starting top edge
+     * @param velocityX the projectile's horizontal displacement per tick
+     * @param velocityY the projectile's vertical displacement per tick
+     * @param enemyX the enemy's left edge
+     * @param enemyY the enemy's top edge
+     * @param impactX the expected x of the impact's centre
+     * @param impactY the expected y of the impact's centre
      */
     @ParameterizedTest
     @CsvSource({
@@ -242,6 +251,11 @@ class UpdateProjectilesInteractorTest {
 
     /**
      * Verifies silent expiration across every world edge.
+     *
+     * @param x the projectile's starting left edge
+     * @param y the projectile's starting top edge
+     * @param velocityX the projectile's horizontal displacement per tick
+     * @param velocityY the projectile's vertical displacement per tick
      */
     @ParameterizedTest
     @CsvSource({

@@ -48,7 +48,12 @@ final class MapTiles {
         return new TileTypeRegistry(types);
     }
 
-    /** Selects an image once for each terrain ID present in the loaded map. */
+    /**
+     * Selects an image once for each terrain ID present in the loaded map.
+     *
+     * @param state the loaded map whose terrain IDs need images
+     * @return the absolute classpath image path for each terrain ID in the map
+     */
     static Map<Integer, String> imagesFor(MapState state) {
         Map<Integer, String> paths = new HashMap<>();
         for (int row = 0; row < state.getRowCount(); row++) {

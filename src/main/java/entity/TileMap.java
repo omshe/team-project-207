@@ -54,27 +54,47 @@ public final class TileMap {
         }
     }
 
-    /** Returns the number of columns in the grid. */
+    /**
+     * Returns the number of columns in the grid.
+     *
+     * @return the number of columns in the grid
+     */
     public int getColumnCount() {
         return tiles[0].length;
     }
 
-    /** Returns the number of rows in the grid. */
+    /**
+     * Returns the number of rows in the grid.
+     *
+     * @return the number of rows in the grid
+     */
     public int getRowCount() {
         return tiles.length;
     }
 
-    /** Returns the width and height of a tile in pixels. */
+    /**
+     * Returns the width and height of a tile in pixels.
+     *
+     * @return the width and height of a tile, in pixels
+     */
     public int getTileSize() {
         return tileSize;
     }
 
-    /** Returns the map width in pixels. */
+    /**
+     * Returns the map width in pixels.
+     *
+     * @return the map width, in pixels
+     */
     public int getWidthInPixels() {
         return getColumnCount() * tileSize;
     }
 
-    /** Returns the map height in pixels. */
+    /**
+     * Returns the map height in pixels.
+     *
+     * @return the map height, in pixels
+     */
     public int getHeightInPixels() {
         return getRowCount() * tileSize;
     }

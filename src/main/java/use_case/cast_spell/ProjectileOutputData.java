@@ -68,37 +68,65 @@ public final class ProjectileOutputData {
         return projectileTypeId;
     }
 
-    /** Returns the spell identifier. */
+    /**
+     * Returns the spell identifier.
+     *
+     * @return the spell identifier
+     */
     public String getSpellId() {
         return spellId;
     }
 
-    /** Returns the left edge in world pixels. */
+    /**
+     * Returns the left edge in world pixels.
+     *
+     * @return the left edge, in world pixels
+     */
     public double getX() {
         return positionX;
     }
 
-    /** Returns the top edge in world pixels. */
+    /**
+     * Returns the top edge in world pixels.
+     *
+     * @return the top edge, in world pixels
+     */
     public double getY() {
         return positionY;
     }
 
-    /** Returns the hitbox width in pixels. */
+    /**
+     * Returns the hitbox width in pixels.
+     *
+     * @return the hitbox width, in pixels
+     */
     public double getWidth() {
         return width;
     }
 
-    /** Returns the hitbox height in pixels. */
+    /**
+     * Returns the hitbox height in pixels.
+     *
+     * @return the hitbox height, in pixels
+     */
     public double getHeight() {
         return height;
     }
 
-    /** Returns the horizontal displacement per tick. */
+    /**
+     * Returns the horizontal displacement per tick.
+     *
+     * @return the horizontal displacement per tick, in pixels
+     */
     public double getVelocityX() {
         return velocityX;
     }
 
-    /** Returns the vertical displacement per tick. */
+    /**
+     * Returns the vertical displacement per tick.
+     *
+     * @return the vertical displacement per tick, in pixels
+     */
     public double getVelocityY() {
         return velocityY;
     }

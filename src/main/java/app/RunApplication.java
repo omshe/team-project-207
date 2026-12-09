@@ -81,7 +81,21 @@ final class RunApplication {
     private final GameOverFeature gameOver;
     private final Optional<MusicPlayer> music;
 
-    /** Assembles the application with saves in the working directory, playing {@code audio}. */
+    /**
+     * Assembles the application with saves in the working directory, playing {@code audio}.
+     *
+     * @param mapName the starting map's resource name
+     * @param terrain the loaded terrain for that map
+     * @param map the drawn layer of that map
+     * @param projectiles the projectile registries for the run's spells
+     * @param sprites each mob kind's artwork, by type ID
+     * @param defeatTicks how many ticks a defeated mob stays in the wave before it is removed
+     * @param width the screen width, in pixels
+     * @param height the screen height, in pixels
+     * @param maximumHealth positive health limit that loaded saves are checked against
+     * @param menuScale how many times larger than its sprite the main menu draws the wizard
+     * @param audio the sounds and music to play
+     */
     RunApplication(String mapName, TileMap terrain, MapLayer map,
                    ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
                    int defeatTicks, int width, int height, int maximumHealth, int menuScale,
@@ -90,7 +104,21 @@ final class RunApplication {
                 maximumHealth, menuScale, Path.of("."), audio);
     }
 
-    /** Assembles a silent application with saves beneath the supplied project directory. */
+    /**
+     * Assembles a silent application with saves beneath the supplied project directory.
+     *
+     * @param mapName the starting map's resource name
+     * @param terrain the loaded terrain for that map
+     * @param map the drawn layer of that map
+     * @param projectiles the projectile registries for the run's spells
+     * @param sprites each mob kind's artwork, by type ID
+     * @param defeatTicks how many ticks a defeated mob stays in the wave before it is removed
+     * @param width the screen width, in pixels
+     * @param height the screen height, in pixels
+     * @param maximumHealth positive health limit that loaded saves are checked against
+     * @param menuScale how many times larger than its sprite the main menu draws the wizard
+     * @param projectDirectory directory containing the project's saves directory
+     */
     RunApplication(String mapName, TileMap terrain, MapLayer map,
                    ProjectileConfiguration projectiles, Map<String, EnemySprite> sprites,
                    int defeatTicks, int width, int height, int maximumHealth, int menuScale,

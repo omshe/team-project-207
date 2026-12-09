@@ -71,17 +71,29 @@ public final class CastSpellState {
         this.messageTick = messageTick;
     }
 
-    /** Returns the snapshot shown before casting or simulation has run. */
+    /**
+     * Returns the snapshot shown before casting or simulation has run.
+     *
+     * @return a snapshot at tick 0 with no message and no projectiles
+     */
     public static CastSpellState empty() {
         return new CastSpellState(0, "", List.of());
     }
 
-    /** Returns the completed simulation tick used for flight animation. */
+    /**
+     * Returns the completed simulation tick used for flight animation.
+     *
+     * @return the completed simulation tick
+     */
     public long getAnimationTick() {
         return animationTick;
     }
 
-    /** Returns feedback for the player, or an empty string. */
+    /**
+     * Returns feedback for the player, or an empty string.
+     *
+     * @return the feedback text, or an empty string
+     */
     public String getStatusMessage() {
         return statusMessage;
     }
@@ -95,7 +107,11 @@ public final class CastSpellState {
         return messageTick;
     }
 
-    /** Returns an unmodifiable list of immutable projectile display values. */
+    /**
+     * Returns an unmodifiable list of immutable projectile display values.
+     *
+     * @return the projectiles to draw
+     */
     public List<ProjectileDisplayData> getProjectiles() {
         return projectiles;
     }

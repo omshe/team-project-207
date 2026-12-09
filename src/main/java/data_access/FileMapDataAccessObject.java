@@ -57,7 +57,15 @@ public final class FileMapDataAccessObject implements MapDataAccessInterface {
         }
     }
 
-    /** Parses rows from a caller-owned reader; the caller is responsible for closing it. */
+    /**
+     * Parses rows from a caller-owned reader; the caller is responsible for closing it.
+     *
+     * @param reader the open map text to parse; it is left open
+     * @param mapName the map's name, used in error messages
+     * @return the parsed terrain
+     * @throws MapLoadingException if the text cannot be read, has no tiles, has rows of different
+     *     lengths, or holds an invalid tile ID
+     */
     TileMap parse(BufferedReader reader, String mapName) throws MapLoadingException {
         List<TileType[]> rows = new ArrayList<>();
         int columnCount = 0;

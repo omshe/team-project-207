@@ -34,6 +34,9 @@ public class SpriteAnimation {
     /**
      * The frame to show after the animation has played for the given number of ticks. Loops
      * forever.
+     *
+     * @param tick how many ticks the animation has played; must not be negative
+     * @return the frame for that tick
      */
     public BufferedImage frameAt(int tick) {
         int index = (tick / ticksPerFrame) % frames.length;

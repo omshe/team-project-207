@@ -36,22 +36,47 @@ public class UpdateGameOutputData {
         this.playerHurt = playerHurt;
     }
 
+    /**
+     * Returns the player's horizontal position.
+     *
+     * @return the player's x (top-left corner), in pixels
+     */
     public double getPlayerX() {
         return playerX;
     }
 
+    /**
+     * Returns the player's vertical position.
+     *
+     * @return the player's y (top-left corner), in pixels
+     */
     public double getPlayerY() {
         return playerY;
     }
 
+    /**
+     * Returns the player's size.
+     *
+     * @return the width and height of the player box, in pixels
+     */
     public int getPlayerSize() {
         return playerSize;
     }
 
+    /**
+     * Reports whether the player was asked to move this tick.
+     *
+     * @return true if the player was asked to move this tick
+     */
     public boolean isPlayerMoving() {
         return playerMoving;
     }
 
+    /**
+     * Reports whether the player faces left.
+     *
+     * @return true if the player faces left
+     */
     public boolean isPlayerFacingLeft() {
         return playerFacingLeft;
     }

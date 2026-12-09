@@ -75,18 +75,38 @@ public class KeyboardInput extends KeyAdapter {
         }
     }
 
+    /**
+     * Reports whether an up key is held.
+     *
+     * @return true while W or the up arrow is held
+     */
     public boolean isUp() {
         return up;
     }
 
+    /**
+     * Reports whether a down key is held.
+     *
+     * @return true while S or the down arrow is held
+     */
     public boolean isDown() {
         return down;
     }
 
+    /**
+     * Reports whether a left key is held.
+     *
+     * @return true while A or the left arrow is held
+     */
     public boolean isLeft() {
         return left;
     }
 
+    /**
+     * Reports whether a right key is held.
+     *
+     * @return true while D or the right arrow is held
+     */
     public boolean isRight() {
         return right;
     }

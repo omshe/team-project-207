@@ -62,12 +62,20 @@ public final class MapLayer {
         }
     }
 
-    /** Subscribes a view to repaint when the map state changes. */
+    /**
+     * Subscribes a view to repaint when the map state changes.
+     *
+     * @param listener the view to notify
+     */
     public void addPropertyChangeListener(PropertyChangeListener listener) {
         viewModel.addPropertyChangeListener(listener);
     }
 
-    /** Removes a view's subscription when that view is detached. */
+    /**
+     * Removes a view's subscription when that view is detached.
+     *
+     * @param listener the view to stop notifying
+     */
     public void removePropertyChangeListener(PropertyChangeListener listener) {
         viewModel.removePropertyChangeListener(listener);
     }

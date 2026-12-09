@@ -17,10 +17,20 @@ public class GameViewModel {
         this.state = initialState;
     }
 
+    /**
+     * Returns the latest snapshot; safe to call from any thread.
+     *
+     * @return the snapshot the view should draw
+     */
     public GameState getState() {
         return state;
     }
 
+    /**
+     * Replaces the snapshot the view draws; safe to call from any thread.
+     *
+     * @param state the new snapshot
+     */
     public void setState(GameState state) {
         this.state = state;
     }

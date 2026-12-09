@@ -26,6 +26,10 @@ public interface ProjectileSprite {
      */
     void drawImpact(Graphics2D graphics, ProjectileImpactDisplayData impact, int frameIndex);
 
-    /** Returns the positive number of frames in one impact animation. */
+    /**
+     * Returns the positive number of frames in one impact animation.
+     *
+     * @return the number of impact frames, at least 1
+     */
     int getImpactFrameCount();
 }

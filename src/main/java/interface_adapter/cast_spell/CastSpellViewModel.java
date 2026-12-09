@@ -19,7 +19,11 @@ public final class CastSpellViewModel {
     private final List<MeteorImpactDisplayData> pendingMeteorImpacts = new ArrayList<>();
     private CastSpellState state = CastSpellState.empty();
 
-    /** Returns the latest immutable snapshot without consuming any impacts. */
+    /**
+     * Returns the latest immutable snapshot without consuming any impacts.
+     *
+     * @return the latest snapshot
+     */
     public synchronized CastSpellState getState() {
         return state;
     }

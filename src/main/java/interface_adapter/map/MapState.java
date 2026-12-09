@@ -34,12 +34,22 @@ public final class MapState {
         return tileIds.length > 0;
     }
 
-    /** Returns a fresh copy so callers cannot change this snapshot. */
+    /**
+     * Returns a fresh copy so callers cannot change this snapshot.
+     *
+     * @return a copy of the terrain IDs, arranged as rows then columns
+     */
     public int[][] getTileIds() {
         return copyGrid(tileIds);
     }
 
-    /** Returns a terrain ID at a valid, zero-based column and row. */
+    /**
+     * Returns a terrain ID at a valid, zero-based column and row.
+     *
+     * @param col zero-based column
+     * @param row zero-based row
+     * @return the terrain ID at that cell
+     */
     public int getTileId(int col, int row) {
         return tileIds[row][col];
     }
@@ -56,22 +66,47 @@ public final class MapState {
         return tileIds[0].length;
     }
 
+    /**
+     * Returns the number of tile rows.
+     *
+     * @return the grid height, or zero for the empty initial state
+     */
     public int getRowCount() {
         return tileIds.length;
     }
 
+    /**
+     * Returns the tile size.
+     *
+     * @return the tile width and height in pixels, or zero for the empty initial state
+     */
     public int getTileSize() {
         return tileSize;
     }
 
+    /**
+     * Returns the map width.
+     *
+     * @return the map width in pixels, or zero for the empty initial state
+     */
     public int getWidthInPixels() {
         return getColumnCount() * tileSize;
     }
 
+    /**
+     * Returns the map height.
+     *
+     * @return the map height in pixels, or zero for the empty initial state
+     */
     public int getHeightInPixels() {
         return getRowCount() * tileSize;
     }
 
+    /**
+     * Returns the loading error.
+     *
+     * @return the error text, or an empty string when there is no error
+     */
     public String getErrorMessage() {
         return errorMessage;
     }

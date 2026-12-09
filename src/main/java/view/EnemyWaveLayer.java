@@ -144,7 +144,12 @@ public class EnemyWaveLayer {
         paintHud(graphics, state, DEFAULT_SCREEN_WIDTH, DEFAULT_SCREEN_HEIGHT);
     }
 
-    /** Returns the snapshot drawn in world space so its heading can be drawn above the scene. */
+    /**
+     * Returns the snapshot drawn in world space so its heading can be drawn above the scene.
+     *
+     * @param graphics where to draw, in world coordinates
+     * @return the wave snapshot that was drawn
+     */
     EnemyWaveState paintWorld(Graphics2D graphics) {
         EnemyWaveState state = viewModel.getState();
 

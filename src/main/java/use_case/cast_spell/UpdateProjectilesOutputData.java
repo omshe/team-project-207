@@ -26,17 +26,29 @@ public final class UpdateProjectilesOutputData {
         this.impacts = List.copyOf(impacts);
     }
 
-    /** Returns the completed tick number. */
+    /**
+     * Returns the completed tick number.
+     *
+     * @return the completed tick number
+     */
     public long getTick() {
         return tick;
     }
 
-    /** Returns unmodifiable snapshots of the surviving projectiles. */
+    /**
+     * Returns unmodifiable snapshots of the surviving projectiles.
+     *
+     * @return the surviving projectiles
+     */
     public List<ProjectileOutputData> getProjectiles() {
         return projectiles;
     }
 
-    /** Returns the unmodifiable impact events generated during this tick only. */
+    /**
+     * Returns the unmodifiable impact events generated during this tick only.
+     *
+     * @return the impacts from this tick only
+     */
     public List<ProjectileImpactOutputData> getImpacts() {
         return impacts;
     }

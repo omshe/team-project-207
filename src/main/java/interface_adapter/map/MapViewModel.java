@@ -8,10 +8,20 @@ public final class MapViewModel {
     private volatile MapState state = new MapState();
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
+    /**
+     * Returns the latest map state; safe to call from any thread.
+     *
+     * @return the state the view should draw
+     */
     public MapState getState() {
         return state;
     }
 
+    /**
+     * Replaces the map state without notifying listeners; see {@link #firePropertyChanged()}.
+     *
+     * @param state the new state
+     */
     public void setState(MapState state) {
         this.state = state;
     }

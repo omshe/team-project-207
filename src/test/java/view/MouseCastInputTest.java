@@ -28,7 +28,11 @@ class MouseCastInputTest {
     private final MouseCastInput input = new MouseCastInput(controller, "fireball");
     private JPanel surface;
 
-    /** Registers the adapter on an off-screen surface using Swing's event thread. */
+    /**
+     * Registers the adapter on an off-screen surface using Swing's event thread.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @BeforeEach
     void setUp() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -39,7 +43,11 @@ class MouseCastInputTest {
         });
     }
 
-    /** Mouse input queues the captured coordinates until the game thread processes them. */
+    /**
+     * Mouse input queues the captured coordinates until the game thread processes them.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void leftPressQueuesOneRequestWithoutRunningUseCases() throws Exception {
         send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, 120, 80, 0);
@@ -57,7 +65,12 @@ class MouseCastInputTest {
         assertEquals(1, updateCalls);
     }
 
-    /** Middle and right presses must not create casting requests. */
+    /**
+     * Middle and right presses must not create casting requests.
+     *
+     * @param button the pressed mouse button, middle or right
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @ParameterizedTest
     @ValueSource(ints = {MouseEvent.BUTTON2, MouseEvent.BUTTON3})
     void otherMouseButtonsAreIgnored(int button) throws Exception {
@@ -69,7 +82,11 @@ class MouseCastInputTest {
         assertEquals(1, updateCalls);
     }
 
-    /** Holding, dragging, releasing, and clicking cannot repeat the original cast. */
+    /**
+     * Holding, dragging, releasing, and clicking cannot repeat the original cast.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void onePressDoesNotRepeatAcrossOtherMouseEventsOrTicks() throws Exception {
         send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, 120, 80, 0);
@@ -91,7 +108,11 @@ class MouseCastInputTest {
         assertEquals(5, updateCalls);
     }
 
-    /** Each separate left-button press supplies its own captured aim point. */
+    /**
+     * Each separate left-button press supplies its own captured aim point.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void separatePressesProduceSeparateRequestsInOrder() throws Exception {
         send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1, 100, 150, 0);
@@ -111,7 +132,11 @@ class MouseCastInputTest {
         assertEquals(350, requests.get(1).getTargetWorldY());
     }
 
-    /** The application supplies spell selection; the mouse adapter forwards it unchanged. */
+    /**
+     * The application supplies spell selection; the mouse adapter forwards it unchanged.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @Test
     void spellIdentifierComesFromApplicationConfiguration() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

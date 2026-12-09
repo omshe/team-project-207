@@ -167,6 +167,12 @@ final class BossWarningBanner {
     /**
      * Draws one strip of diagonal yellow-and-black stripes, built at half size and doubled so
      * the diagonals step in whole 2 px pixels, with a dark line along each edge.
+     *
+     * @param graphics where to draw
+     * @param top the strip's top edge, in pixels
+     * @param width the strip's width, in pixels
+     * @param offset how many half-size pixels the stripes are shifted along; changing it each tick
+     *     makes them move
      */
     static void drawStripes(Graphics2D graphics, int top, int width, int offset) {
         int cellsWide = (width + PIXEL - 1) / PIXEL;

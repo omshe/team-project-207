@@ -66,7 +66,12 @@ public final class ProjectileLayer {
         paintHud(graphics, panelWidth, panelHeight, state);
     }
 
-    /** Advances impact playback once and draws world effects using a single casting snapshot. */
+    /**
+     * Advances impact playback once and draws world effects using a single casting snapshot.
+     *
+     * @param graphics where to draw, in world coordinates
+     * @return the casting snapshot that was drawn, to pass to {@link #paintHud}
+     */
     CastSpellState paintWorld(Graphics2D graphics) {
         List<ProjectileImpactDisplayData> newImpacts = viewModel.drainImpacts();
         CastSpellState state = viewModel.getState();
@@ -104,6 +109,11 @@ public final class ProjectileLayer {
     /**
      * Draws the latest refusal as a toast that fades out {@value #MESSAGE_TICKS} ticks after it
      * appeared, in screen coordinates.
+     *
+     * @param graphics where to draw, in screen coordinates
+     * @param panelWidth the panel's width, in pixels
+     * @param panelHeight the panel's height, in pixels
+     * @param state the casting snapshot drawn this frame, from {@link #paintWorld}
      */
     void paintHud(Graphics2D graphics, int panelWidth, int panelHeight, CastSpellState state) {
         double age = (double) (state.getAnimationTick() - state.getMessageTick())

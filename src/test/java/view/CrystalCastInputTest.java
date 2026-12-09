@@ -27,7 +27,11 @@ class CrystalCastInputTest {
     private PointerSurface surface;
     private CrystalCastInput input;
 
-    /** Creates the adapter on Swing's thread with a deterministic pointer source. */
+    /**
+     * Creates the adapter on Swing's thread with a deterministic pointer source.
+     *
+     * @throws Exception if work on Swing's event thread fails or is interrupted
+     */
     @BeforeEach
     void setUp() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

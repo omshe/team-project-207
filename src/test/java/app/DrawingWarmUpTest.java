@@ -24,7 +24,11 @@ class DrawingWarmUpTest {
     private static final int WAIT_SECONDS = 5;
     private static final int TEST_SECONDS = 10;
 
-    /** Early drawings wait in FIFO order while Swing remains responsive during initialization. */
+    /**
+     * Early drawings wait in FIFO order while Swing remains responsive during initialization.
+     *
+     * @throws Exception if waiting on the worker or Swing's event thread fails or is interrupted
+     */
     @Test
     @Timeout(TEST_SECONDS)
     void warmUpRunsBeforeDeliveryWithoutBlockingSwingOrCreatingDrawings() throws Exception {
@@ -63,7 +67,11 @@ class DrawingWarmUpTest {
         assertSame(session.initializationThread.get(), session.releaseThread.get());
     }
 
-    /** A startup failure does not kill delivery or publish a synthetic drawing. */
+    /**
+     * A startup failure does not kill delivery or publish a synthetic drawing.
+     *
+     * @throws Exception if waiting on the worker or Swing's event thread fails or is interrupted
+     */
     @Test
     @Timeout(TEST_SECONDS)
     void failedWarmUpStillDeliversTheFirstRealDrawing() throws Exception {
@@ -82,7 +90,11 @@ class DrawingWarmUpTest {
         assertSame(session.initializationThread.get(), session.releaseThread.get());
     }
 
-    /** Closing during native startup returns promptly and defers cleanup to the owner worker. */
+    /**
+     * Closing during native startup returns promptly and defers cleanup to the owner worker.
+     *
+     * @throws Exception if waiting on the worker or Swing's event thread fails or is interrupted
+     */
     @Test
     @Timeout(TEST_SECONDS)
     void closeDuringWarmUpDiscardsWaitingDrawingsAndReleasesOnTheWorker() throws Exception {

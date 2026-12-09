@@ -49,17 +49,29 @@ public final class ProjectileImpactDisplayData {
         return projectileTypeId;
     }
 
-    /** Returns the impacting spell's identifier. */
+    /**
+     * Returns the impacting spell's identifier.
+     *
+     * @return the spell's identifier
+     */
     public String getSpellId() {
         return spellId;
     }
 
-    /** Returns the horizontal impact center in world pixels. */
+    /**
+     * Returns the horizontal impact center in world pixels.
+     *
+     * @return the impact center's x, in world pixels
+     */
     public double getCenterX() {
         return centerX;
     }
 
-    /** Returns the vertical impact center in world pixels. */
+    /**
+     * Returns the vertical impact center in world pixels.
+     *
+     * @return the impact center's y, in world pixels
+     */
     public double getCenterY() {
         return centerY;
     }

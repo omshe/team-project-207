@@ -112,7 +112,12 @@ final class RunCardHtml {
         return escaped.toString();
     }
 
-    /** Formats a time as {@code "42s"} under a minute, otherwise for example {@code "3m 07s"}. */
+    /**
+     * Formats a time as {@code "42s"} under a minute, otherwise for example {@code "3m 07s"}.
+     *
+     * @param time the run time to format
+     * @return the time in whole minutes and seconds, rounded down
+     */
     static String formatTime(Duration time) {
         long totalSeconds = time.getSeconds();
         long minutes = totalSeconds / SECONDS_PER_MINUTE;

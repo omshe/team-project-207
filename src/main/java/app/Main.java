@@ -360,13 +360,25 @@ public class Main {
                 audio).show();
     }
 
-    /** Builds shield storage over the same player and shield used by the run's combat. */
+    /**
+     * Builds shield storage over the same player and shield used by the run's combat.
+     *
+     * @param session the run's shared entities
+     * @return shield storage over the session's player and shield
+     */
     static InMemoryShieldDataAccessObject createShieldData(
             InMemoryEnemyWaveDataAccessObject session) {
         return new InMemoryShieldDataAccessObject(session.getPlayer(), session.getShield());
     }
 
-    /** Prepares fresh shared entities and validates the configured starting position. */
+    /**
+     * Prepares fresh shared entities and validates the configured starting position.
+     *
+     * @param mapName the map's resource name, which decides where the wizard starts
+     * @param terrain the loaded terrain for that map
+     * @return a new session with a full-health player at the map's starting position
+     * @throws IllegalArgumentException if the starting position is not entirely on walkable ground
+     */
     static InMemoryEnemyWaveDataAccessObject createSession(String mapName, TileMap terrain) {
         return createSession(mapName, terrain, PLAYER_MAX_HEALTH, new EnemyWave());
     }
@@ -396,6 +408,12 @@ public class Main {
     /**
      * Builds fresh entities at the normal spawn with saved health, a pending saved wave, and
      * the enemies defeated before the save still counted.
+     *
+     * @param mapName the map's resource name, which decides where the wizard starts
+     * @param terrain the loaded terrain for that map
+     * @param progress the saved run whose health, wave and defeated count are restored
+     * @return a new session restored from {@code progress}
+     * @throws IllegalArgumentException if the starting position is not entirely on walkable ground
      */
     static InMemoryEnemyWaveDataAccessObject createRestoredSession(String mapName,
                                                                   TileMap terrain,
@@ -404,7 +422,20 @@ public class Main {
                 new EnemyWave(progress.getWaveNumber(), progress.getEnemiesDefeated()));
     }
 
-    /** Assembles a continued run without starting its loop or replacing the current screen. */
+    /**
+     * Assembles a continued run without starting its loop or replacing the current screen.
+     *
+     * @param mapName the map's resource name, which decides where the wizard starts
+     * @param terrain the loaded terrain for that map
+     * @param progress the saved run to continue, including its ID and play time
+     * @param projectiles the projectile registries for the run's spells
+     * @param defeatTicks how many ticks a defeated mob stays in the wave before it is removed
+     * @param spawnRandom where the randomness for spawn positions comes from
+     * @param roster which mobs each wave brings
+     * @param clock the time source the run timer reads
+     * @return the continued run, ready to be shown and started
+     * @throws IllegalArgumentException if the starting position is not entirely on walkable ground
+     */
     static RunConfiguration createContinuedRun(String mapName, TileMap terrain,
                                                RunProgress progress,
                                                ProjectileConfiguration projectiles, int defeatTicks,
@@ -471,6 +502,13 @@ public class Main {
      * Builds the cast registry for a player whose shield is never raised, such as in tests of
      * the spells alone. A real run passes its shield storage from {@link #createShieldData}
      * instead, so the shield it blocks with also stops casting.
+     *
+     * @param player the wizard who casts
+     * @param wave the enemies the spells can hit
+     * @param terrain the map, whose walls and water stop lightning and whose size bounds flight
+     * @param viewModel where cast results, projectiles and impacts are shown
+     * @param projectiles the projectile registries for the run's spells
+     * @return the controller and interactors for every spell
      */
     static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
             TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles) {
@@ -481,6 +519,14 @@ public class Main {
     /**
      * Builds the common registry without adding instant spells to projectile definitions.
      * Every spell is refused while the player's shield is up (Use Case 11).
+     *
+     * @param player the wizard who casts
+     * @param wave the enemies the spells can hit
+     * @param terrain the map, whose walls and water stop lightning and whose size bounds flight
+     * @param viewModel where cast results, projectiles and impacts are shown
+     * @param projectiles the projectile registries for the run's spells
+     * @param shieldStatus whether the player's shield is up, which refuses every cast
+     * @return the controller and interactors for every spell
      */
     static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
             TileMap terrain, CastSpellViewModel viewModel, ProjectileConfiguration projectiles,
@@ -493,6 +539,15 @@ public class Main {
     /**
      * Builds the common registry like the overload above, sending cast results, each tick's
      * projectiles and each tick's meteor showers to the presenters given.
+     *
+     * @param player the wizard who casts
+     * @param wave the enemies the spells can hit
+     * @param terrain the map, whose walls and water stop lightning and whose size bounds flight
+     * @param presenters where cast results, each tick's projectiles and each tick's meteor showers
+     *     are sent
+     * @param projectiles the projectile registries for the run's spells
+     * @param shieldStatus whether the player's shield is up, which refuses every cast
+     * @return the controller and interactors for every spell
      */
     static CastSpellConfiguration createCastConfiguration(Player player, EnemyWave wave,
             TileMap terrain, CastPresenters presenters, ProjectileConfiguration projectiles,
@@ -530,7 +585,14 @@ public class Main {
                         terrain.getWidthInPixels(), terrain.getHeightInPixels()));
     }
 
-    /** Adds temporary shortcuts only when the caller selected development casting mode. */
+    /**
+     * Adds temporary shortcuts only when the caller selected development casting mode.
+     *
+     * @param panel the game surface the shortcut keys are added to
+     * @param controller the controller the shortcuts queue their casts on
+     * @param crystalId identifier of the crystal burst spell cast at the pointer
+     * @param lightningId identifier of the chain lightning spell cast at the pointer
+     */
     static void installDevelopmentSpellInputs(GamePanel panel, CastSpellController controller,
                                               String crystalId, String lightningId) {
         CrystalCastInput crystal = new CrystalCastInput(panel,
@@ -605,7 +667,13 @@ public class Main {
                 WEREBEAR_HEALTH, new ShovingBehavior(moves), true, BOSS_CLEAR_HEAL);
     }
 
-    /** Builds the enemy display with boss portraits and sprites for every missile kind. */
+    /**
+     * Builds the enemy display with boss portraits and sprites for every missile kind.
+     *
+     * @param viewModel the wave state to draw
+     * @param sprites each mob kind's artwork, by type ID
+     * @return the layer that draws mobs, their health bars, missiles and the boss bar
+     */
     static EnemyWaveLayer createEnemyWaveLayer(EnemyWaveViewModel viewModel,
                                                Map<String, EnemySprite> sprites) {
         BossHealthBar bossBar = new BossHealthBar(Map.of(WEREBEAR, "werebear-face.png"));

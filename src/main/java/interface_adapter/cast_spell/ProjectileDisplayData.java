@@ -62,32 +62,56 @@ public final class ProjectileDisplayData {
         return projectileTypeId;
     }
 
-    /** Returns the spell identifier. */
+    /**
+     * Returns the spell identifier.
+     *
+     * @return the spell identifier
+     */
     public String getSpellId() {
         return spellId;
     }
 
-    /** Returns the horizontal hitbox center in world pixels. */
+    /**
+     * Returns the horizontal hitbox center in world pixels.
+     *
+     * @return the hitbox center's x, in world pixels
+     */
     public double getCenterX() {
         return centerX;
     }
 
-    /** Returns the vertical hitbox center in world pixels. */
+    /**
+     * Returns the vertical hitbox center in world pixels.
+     *
+     * @return the hitbox center's y, in world pixels
+     */
     public double getCenterY() {
         return centerY;
     }
 
-    /** Returns the hitbox width in pixels. */
+    /**
+     * Returns the hitbox width in pixels.
+     *
+     * @return the hitbox width, in pixels
+     */
     public double getWidth() {
         return width;
     }
 
-    /** Returns the hitbox height in pixels. */
+    /**
+     * Returns the hitbox height in pixels.
+     *
+     * @return the hitbox height, in pixels
+     */
     public double getHeight() {
         return height;
     }
 
-    /** Returns the rotation in radians from the rightward direction. */
+    /**
+     * Returns the rotation in radians from the rightward direction.
+     *
+     * @return the rotation, in radians
+     */
     public double getAngleRadians() {
         return angleRadians;
     }

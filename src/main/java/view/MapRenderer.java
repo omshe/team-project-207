@@ -61,7 +61,11 @@ public final class MapRenderer {
         return cachedImage;
     }
 
-    /** Returns the loading or rendering error for the latest state, or an empty string. */
+    /**
+     * Returns the loading or rendering error for the latest state, or an empty string.
+     *
+     * @return the error text, or an empty string
+     */
     public String getErrorMessage() {
         return errorMessage;
     }

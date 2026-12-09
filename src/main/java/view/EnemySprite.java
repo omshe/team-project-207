@@ -324,7 +324,12 @@ public class EnemySprite {
         return sheet.getFrame(frame);
     }
 
-    /** A copy of the frame with every visible pixel mixed toward red; clear pixels stay clear. */
+    /**
+     * A copy of the frame with every visible pixel mixed toward red; clear pixels stay clear.
+     *
+     * @param original the frame to tint; it is left unchanged
+     * @return a new, tinted copy of the frame
+     */
     static BufferedImage tintRed(BufferedImage original) {
         BufferedImage tinted = new BufferedImage(original.getWidth(), original.getHeight(),
                 BufferedImage.TYPE_INT_ARGB);

@@ -134,7 +134,11 @@ class CastSpellControllerTest {
         assertEquals(List.of("cast:null", "update"), calls);
     }
 
-    /** A producer thread queues requests while execution stays on the tick caller. */
+    /**
+     * A producer thread queues requests while execution stays on the tick caller.
+     *
+     * @throws InterruptedException if the test is interrupted while waiting for the producer
+     */
     @Test
     void workerInputRunsOnlyWhenTheGameThreadTicks() throws InterruptedException {
         Thread producer = new Thread(() -> {

@@ -28,7 +28,15 @@ public final class MapBuilder {
         return MapTiles.registry();
     }
 
-    /** Prepares a bundled map with the images used by its terrain. */
+    /**
+     * Prepares a bundled map with the images used by its terrain.
+     *
+     * @param mapSource where the map is loaded from
+     * @param mapName name of the map resource to load
+     * @param tileSize positive width and height of each tile in pixels
+     * @param showError non-null callback that displays a startup failure
+     * @return the prepared layer, or null if map loading or image preparation fails
+     */
     MapLayer build(MapDataAccessInterface mapSource, String mapName, int tileSize,
                    Consumer<String> showError) {
         return prepare(mapSource, mapName, tileSize, state -> MapTiles.imagesFor(state), showError);

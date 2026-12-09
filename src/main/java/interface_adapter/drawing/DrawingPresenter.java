@@ -93,6 +93,9 @@ public final class DrawingPresenter implements DrawingCaptureOutputBoundary {
     /**
      * Shows that the visible submitted drawing did not become a spell: its frozen ink fizzles
      * and the reason is shown with it. A result for an older drawing is ignored.
+     *
+     * @param id the identifier of the submitted drawing
+     * @param reason the short reason shown with the fizzle
      */
     void recognitionFizzled(long id, String reason) {
         if (id == visibleId) {

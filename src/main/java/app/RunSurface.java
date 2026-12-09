@@ -92,7 +92,11 @@ final class RunSurface {
         return gameOverPanel;
     }
 
-    /** Whether this surface's run has ended (the player fell); read it on Swing's thread. */
+    /**
+     * Whether this surface's run has ended (the player fell); read it on Swing's thread.
+     *
+     * @return true once the player has fallen and the run has ended
+     */
     boolean isOver() {
         return run.getRunData().getRun().isOver();
     }
